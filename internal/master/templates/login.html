@@ -1,10 +1,10 @@
 {{define "content"}}
 <h1>{{if eq .Area "admin"}}Admin-Anmeldung{{else}}Anmelden{{end}}</h1>
-<p class="sub">{{if eq .Area "admin"}}Verwaltung aller Server, Slaves und Accounts{{else}}Zugang zu deinen Gameservern{{end}}</p>
+<p class="sub">{{if eq .Area "admin"}}Verwaltung aller Server, Slaves und Benutzer{{else}}Zugang zu deinen Gameservern{{end}}</p>
 <form method="post" class="box">
   <div class="f"><label for="n">Benutzername</label><input id="n" name="name" value="{{.D.Name}}" autocomplete="username" required autofocus></div>
   <div class="f"><label for="p">Passwort</label><input id="p" type="password" name="password" autocomplete="current-password" required></div>
-  {{if eq .Area "admin"}}<div class="f"><label for="c">Code aus der Authenticator-App</label><input id="c" name="code" inputmode="numeric" autocomplete="one-time-code"><div class="hint">Beim ersten Mal leer lassen.</div></div>{{end}}
+  <div class="f"><label for="c">Code aus der Authentifikator-App</label><input id="c" name="code" inputmode="numeric" autocomplete="one-time-code"><div class="hint">{{if eq .Area "admin"}}Beim ersten Mal leer lassen.{{else}}Nur nötig, wenn du ihn unter „Mein Konto“ eingerichtet hast.{{end}}</div></div>
   <p><a href="{{prefix .Area}}/forgot">Passwort vergessen?</a></p>
   <button class="p" style="width:100%">Anmelden</button>
 </form>

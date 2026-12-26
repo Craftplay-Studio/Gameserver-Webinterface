@@ -155,7 +155,7 @@ func (w *Web) extrasPage(rw http.ResponseWriter, _ *http.Request, s *session) {
 		o = *cur
 	}
 	o.Password = "" // never sent back
-	w.render(rw, s, "extras", page{Title: "Extras", Active: "extras",
+	w.render(rw, s, "extras", page{Title: "Einstellungen", Active: "extras",
 		D: map[string]any{"Curse": w.packs.key() != "", "Discord": w.store.secret("discord") != "", "Offsite": o, "On": w.offsite() != nil, "Slaves": slaves}})
 }
 

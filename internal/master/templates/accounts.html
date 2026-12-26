@@ -1,5 +1,5 @@
 {{define "content"}}
-<h1>Accounts</h1>
+<h1>Benutzerverwaltung</h1>
 <div class="box flush">
 <table>
   <tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Server</th><th>Letzte Anmeldung</th><th></th></tr>
@@ -8,7 +8,7 @@
   {{end}}
 </table>
 </div>
-<h2>Neuer Account</h2>
+<h2>Neuer Benutzer</h2>
 <form method="post" action="/admin/accounts" class="box">
   <div class="cols">
     <div class="f"><label for="n">Benutzername</label><input id="n" name="name" required></div>
@@ -16,7 +16,7 @@
     <div class="f"><label for="r">Rolle</label><select id="r" name="role"><option value="user">User</option><option value="admin">Administrator</option></select></div>
     <div class="f"><label for="p">Startpasswort</label><input id="p" type="password" name="password" minlength="10" autocomplete="new-password" required><div class="hint">Muss bei der ersten Anmeldung geändert werden.</div></div>
   </div>
-  <button class="p">Account anlegen</button>
+  <button class="p">Benutzer anlegen</button>
 </form>
 <p class="hint">Server weist du auf der Seite des jeweiligen Servers zu.</p>
 {{end}}

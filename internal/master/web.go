@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -89,6 +90,10 @@ func NewWeb(s *Store, publicURL string) (*Web, error) {
 		"gb1": func(mb int) string {
 			return strings.Replace(strconv.FormatFloat(float64(mb)/1024, 'f', 1, 64), ".", ",", 1)
 		},
+		// settings are the pages below "Einstellungen".
+		"settings": func(active string) bool {
+			return slices.Contains([]string{"slaves", "email", "steam", "extras"}, active)
+		},
 		"add": func(a, b int) int { return a + b },
 		"pct": func(a, b int) int {
 			if b <= 0 {
@@ -156,6 +161,9 @@ func (w *Web) Handler() http.Handler {
 		m.HandleFunc("POST "+p+"/forgot", w.forgot(area))
 		m.HandleFunc("GET "+p+"/password", w.auth(area, w.passwordForm))
 		m.HandleFunc("POST "+p+"/password", w.auth(area, w.changePassword))
+		m.HandleFunc("POST "+p+"/password/email", w.auth(area, w.changeEmail))
+		m.HandleFunc("POST "+p+"/password/app", w.auth(area, w.changeTOTP))
+		m.HandleFunc("POST "+p+"/password/app-off", w.auth(area, w.removeTOTP))
 		m.HandleFunc("POST "+p+"/logout", w.auth(area, w.logout))
 		m.HandleFunc("GET "+p+"/server/{id}", w.auth(area, w.serverPage))
 		m.HandleFunc("POST "+p+"/server/{id}/{action}", w.auth(area, w.serverAction))
@@ -190,6 +198,9 @@ func (w *Web) Handler() http.Handler {
 	admin("POST /admin/accounts/{id}", w.updateAccount)
 	admin("POST /admin/accounts/{id}/delete", w.deleteAccount)
 	admin("POST /admin/accounts/{id}/view", w.viewAccount)
+	admin("GET /admin/settings", func(rw http.ResponseWriter, r *http.Request, _ *session) {
+		http.Redirect(rw, r, "/admin/slaves", http.StatusSeeOther)
+	})
 	admin("GET /admin/email", w.emailForm)
 	admin("POST /admin/email", w.saveEmail)
 	admin("GET /admin/log", w.auditLog)
@@ -288,9 +299,9 @@ func (w *Web) auth(area string, h func(http.ResponseWriter, *http.Request, *sess
 			http.Redirect(rw, r, "/admin/2fa", http.StatusSeeOther)
 			return
 		}
-		// The password belongs to the user, an administrator sets a new one
-		// under "Accounts".
-		if s.actor != nil && strings.HasSuffix(r.URL.Path, "/password") {
+		// "Mein Konto" belongs to the user, an administrator changes it under
+		// "Benutzerverwaltung".
+		if s.actor != nil && strings.HasPrefix(r.URL.Path, "/password") {
 			http.Redirect(rw, r, "/", http.StatusSeeOther)
 			return
 		}

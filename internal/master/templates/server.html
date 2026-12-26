@@ -165,7 +165,7 @@
   <select name="source" aria-label="Quelle" style="width:auto">{{range .Sources}}<option value="{{.ID}}" {{if eq .ID $.D.Pack.Source.ID}}selected{{end}}>{{.Name}}</option>{{end}}</select>
   <input type="search" name="q" value="{{.Query}}" placeholder="Modpack suchen, leer für beliebte" aria-label="Modpack suchen" maxlength="80" style="flex:1;width:auto">
   <button class="p">Suchen</button>
-  {{if and .NoCurse (eq $.Area "admin")}}<span class="hint">CurseForge braucht einen API-Key unter <a href="/admin/extras">Extras</a>.</span>{{end}}
+  {{if and .NoCurse (eq $.Area "admin")}}<span class="hint">CurseForge braucht einen API-Key unter <a href="/admin/extras">Einstellungen</a>.</span>{{end}}
 </form>
 {{if .Project}}
 <form method="post" action="{{$base}}/modpack" class="box">

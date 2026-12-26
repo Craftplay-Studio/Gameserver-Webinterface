@@ -12,11 +12,11 @@ Installation: [docs/INSTALL.md](docs/INSTALL.md). Konzept: [docs/Konzept.pdf](do
 ## Bauen und testen (Linux, Go 1.27)
 
     go test ./...
-    packaging/build-deb.sh 0.11.0     # erzeugt dist/*.deb und dist/*.tar.gz
+    packaging/build-deb.sh 0.12.0     # erzeugt dist/*.deb und dist/*.tar.gz
 
 ## Stand: Stufe 9
 
-Vorhanden: beide Logins (Administratoren mit zweitem Faktor), Accounts mit Rechten pro
+Vorhanden: beide Logins (Authentifikator für Administratoren Pflicht, für User freiwillig), Accounts mit Rechten pro
 Server, "Passwort vergessen", Slaves mit Name und RAM-Grenze, Einrichtungsassistent mit
 über 120 Spielvorlagen und eigener App-ID, Windows-Server über Wine (zum Beispiel ARK:
 Survival Ascended, V Rising, Enshrouded), Minecraft Java (Vanilla und Paper) samt Java,

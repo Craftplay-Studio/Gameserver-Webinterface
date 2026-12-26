@@ -182,7 +182,7 @@ func TestWholeFlow(t *testing.T) {
 
 	// A user, who must change the start password.
 	_, _, body = admin.post("/admin/accounts", "name", "lena", "email", "lena@example.de", "role", "user", "password", "start-password-1")
-	want(t, body, "Der Account ist angelegt.")
+	want(t, body, "Der Benutzer ist angelegt.")
 	lena, _ := store.UserByName("lena")
 	lid := strconv.FormatInt(lena.ID, 10)
 

@@ -5,8 +5,8 @@
   <div class="f"><label for="e">E-Mail-Adresse</label><input id="e" type="email" name="email" value="{{.D.Email}}" required></div>
   <div class="f"><label for="r">Rolle</label><select id="r" name="role"><option value="user">User</option><option value="admin" {{if eq .D.Role "admin"}}selected{{end}}>Administrator</option></select></div>
   <div class="f"><label for="p">Neues Startpasswort</label><input id="p" type="password" name="password" minlength="10" autocomplete="new-password"><div class="hint">Leer lassen, um das Passwort zu behalten.</div></div>
-  {{if eq .D.Role "admin"}}<p><label class="inline"><input type="checkbox" name="reset2fa" value="1"> Zweiten Faktor zurücksetzen (neues Handy)</label></p>{{end}}
+  {{if .D.TOTP}}<p><label class="inline"><input type="checkbox" name="reset2fa" value="1"> Authentifikator zurücksetzen (Handy verloren)</label></p>{{end}}
   <button class="p">Speichern</button>
 </form>
-<form method="post" action="/admin/accounts/{{.D.ID}}/delete" class="box" style="max-width:520px"><button class="r">Account löschen</button><div class="hint">Seine Gameserver bleiben erhalten und gehen an dich.</div></form>
+<form method="post" action="/admin/accounts/{{.D.ID}}/delete" class="box" style="max-width:520px"><button class="r">Benutzer löschen</button><div class="hint">Seine Gameserver bleiben erhalten und gehen an dich.</div></form>
 {{end}}

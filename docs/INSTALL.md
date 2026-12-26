@@ -1,7 +1,7 @@
 # Installation auf Ubuntu 24.04
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.11.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.12.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
@@ -18,8 +18,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.11.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.11.0-linux-amd64.tar.gz && cd gsw-0.11.0
+    scp gsw-0.12.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.12.0-linux-amd64.tar.gz && cd gsw-0.12.0
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -68,10 +68,10 @@ Zertifikat und der Browser warnt.
 
 ### 2. Master
 
-    scp gsw-master_0.11.0_amd64.deb root@MASTER-IP:/root/
+    scp gsw-master_0.12.0_amd64.deb root@MASTER-IP:/root/
     ssh root@MASTER-IP
     ss -tlnp | grep ':8443'          # keine Ausgabe = Port ist frei
-    apt install ./gsw-master_0.11.0_amd64.deb
+    apt install ./gsw-master_0.12.0_amd64.deb
     gsw-master setup
     ufw allow 8443/tcp               # nur falls ufw aktiv ist
 
@@ -80,9 +80,9 @@ Port oder Zertifikat änderst du später durch erneutes `gsw-master setup`.
 
 ### 3. Slave (auf jedem Gameserver-Rechner, auch der Master-Rechner ist möglich)
 
-    scp gsw-slave_0.11.0_amd64.deb root@SLAVE-IP:/root/
+    scp gsw-slave_0.12.0_amd64.deb root@SLAVE-IP:/root/
     ssh root@SLAVE-IP
-    apt install ./gsw-slave_0.11.0_amd64.deb
+    apt install ./gsw-slave_0.12.0_amd64.deb
     gsw-slave setup                  # oder: gsw-slave setup --user NAME --listen :9440
 
 `setup` legt den User an (Standard `gameserver`), richtet die Dienste ein und zeigt
@@ -103,12 +103,17 @@ Laufen Master und Slave auf demselben Rechner, ist die Adresse des Slaves `127.0
 ## Im Webinterface (beide Varianten)
 
 1. `https://panel.example.de:8443/admin/login` öffnen. Beim ersten Mal den Code leer lassen,
-   dann den QR-Code mit einer Authenticator-App scannen.
-2. **E-Mail**: SMTP-Zugang eintragen und Testmail senden.
-3. **Slaves**: Name, Adresse, Port, Key und maximalen Arbeitsspeicher eintragen.
+   dann den QR-Code mit einer Authentifikator-App scannen.
+2. **Einstellungen** → **E-Mail-Server**: SMTP-Zugang eintragen und Testmail senden.
+3. **Einstellungen** → **Slaves**: Name, Adresse, Port, Key und maximalen Arbeitsspeicher eintragen.
 4. **Server** → **Server erstellen**.
-5. **Accounts**: User anlegen. Zugriff gibst du auf der Seite des jeweiligen Servers. „Als User ansehen“
+5. **Einstellungen** → **Steam-Login**: nur nötig für Spiele, die einen Steam-Account brauchen.
+6. **Benutzerverwaltung**: User anlegen. Zugriff gibst du auf der Seite des jeweiligen Servers. „Als User ansehen“
    zeigt dir die Oberfläche genau so, wie dieser User sie sieht.
+
+Ein Klick auf den Namen oben rechts öffnet **Mein Konto**. Dort ändern User und Administratoren ihr Passwort,
+ihre E-Mail-Adresse und ihren Authentifikator. Für User ist er freiwillig, für Administratoren Pflicht. Hat
+ein User sein Handy verloren, setzt du den Authentifikator in der Benutzerverwaltung zurück.
 
 ## Update auf eine neue Version
 
@@ -116,7 +121,7 @@ Als User, erst auf jedem Slave-Rechner, dann auf dem Master-Rechner:
 
     export XDG_RUNTIME_DIR=/run/user/$(id -u)
     cp -a ~/.local/share/gsw-master ~/gsw-sicherung-$(date +%F)    # nur auf dem Master
-    tar xzf gsw-0.11.0-linux-amd64.tar.gz && cd gsw-0.11.0
+    tar xzf gsw-0.12.0-linux-amd64.tar.gz && cd gsw-0.12.0
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 
@@ -129,7 +134,7 @@ einem Neustart an.
 
 - **Backups** liegen auf dem Slave in `~/backups/ID/`. Gesichert wird der ganze Serverordner samt
   Spieldateien, bei CS2 also rund 70 GB pro Backup. Der Server ist solange gestoppt.
-- **Steam-Zugänge** brauchen zum Beispiel DayZ und Arma 3 (alle stehen auf der Seite „Steam“). Das Passwort liegt verschlüsselt auf
+- **Steam-Zugänge** brauchen zum Beispiel DayZ und Arma 3 (alle stehen unter „Einstellungen“ → „Steam-Login“). Das Passwort liegt verschlüsselt auf
   dem Master und geht nur an den Slave. Der Schlüssel dazu liegt auf demselben Rechner.
 
 ## Mods aus dem Steam Workshop
@@ -194,13 +199,13 @@ einem Neustart an.
 - Manche Modpacks sind nur für Spieler gemacht und stürzen als Server ab. Dann hilft das Backup oder
   „Modpack entfernen“.
 - **Technic:** angeboten werden nur Modpacks, zu denen der Autor Dateien für Server veröffentlicht hat.
-- **CurseForge** verlangt einen eigenen API-Key. Er wird unter „Extras“ eingetragen, verschlüsselt
+- **CurseForge** verlangt einen eigenen API-Key. Er wird unter „Einstellungen“ eingetragen, verschlüsselt
   gespeichert und keinem User gezeigt. Installiert werden Versionen mit Serverpaket.
 - Für Modpacks brauchen Master und Slave Zugriff auf `api.modrinth.com`, `api.feed-the-beast.com`,
   `api.technicpack.net` und `api.curseforge.com`, der Slave dazu auf die Dateiserver dieser Anbieter und
   der Mod-Loader. Mit einer Firewall ohne Regeln für ausgehende Verbindungen ist nichts zu tun.
 
-## Zeitpläne, Dateimanager, Extras
+## Zeitpläne, Dateimanager, Discord, Backup-Kopien
 
 - **Zeitplan** (Reiter am Server): Backup, Neustart oder Update zu einer Uhrzeit an gewählten
   Wochentagen. Es gilt die Uhr des Master-Rechners (`timedatectl`). Bei Backups legst du fest,
@@ -208,7 +213,7 @@ einem Neustart an.
 - **Dateien** (Reiter am Server): hochladen, herunterladen, umbenennen, löschen, ZIP und tar.gz
   entpacken (bei gestopptem Server, gleichnamige Dateien werden ersetzt). User brauchen
   dafür ein eigenes Recht. Es erlaubt, Programme hochzuladen, die dann auf dem Slave laufen.
-- **Extras** (Menü): Discord-Webhook und ein zweiter Ort für Backups per SFTP. Bei einer Hetzner
+- **Einstellungen** → **Discord, Backups, CurseForge**: Discord-Webhook und ein zweiter Ort für Backups per SFTP. Bei einer Hetzner
   Storage Box ist der Port 23. Beim ersten Speichern wird der Schlüssel des Speicherorts
   angezeigt, den du zur Bestätigung einträgst.
 

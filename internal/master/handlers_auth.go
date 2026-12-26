@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 )
@@ -47,22 +46,24 @@ func (w *Web) login(area string) http.HandlerFunc {
 			((area == areaAdmin && u.Role == RoleAdmin) || (area == areaUser && u.Role == RoleUser))
 		target := area
 		var step int64
-		if ok && area == areaAdmin {
-			if u.TOTP == nil {
-				target = areaEnroll
-			} else {
-				secret, err := w.store.Open(u.TOTP)
-				if err != nil {
-					fatal(rw, err)
-					return
-				}
-				step, ok = checkTOTP(secret, r.PostFormValue("code"), u.TOTPStep, time.Now())
+		failed := "Anmeldung fehlgeschlagen."
+		if ok && u.TOTP != nil { // users may do without, administrators may not
+			secret, err := w.store.Open(u.TOTP)
+			if err != nil {
+				fatal(rw, err)
+				return
 			}
+			code := strings.ReplaceAll(r.PostFormValue("code"), " ", "")
+			if step, ok = checkTOTP(secret, code, u.TOTPStep, time.Now()); code == "" && area == areaUser {
+				failed = "Dieses Konto braucht auch den Code aus der Authentifikator-App."
+			}
+		} else if ok && area == areaAdmin {
+			target = areaEnroll
 		}
 		if !ok {
 			w.limit.add(k)
 			w.limit.add(ip)
-			deny("Anmeldung fehlgeschlagen.")
+			deny(failed)
 			return
 		}
 		w.limit.reset(k)
@@ -114,14 +115,12 @@ func (w *Web) pendingSecret(u User) (string, error) {
 }
 
 func (w *Web) showEnroll(rw http.ResponseWriter, s *session, msg string) {
-	secret, err := w.pendingSecret(s.user)
+	d, err := w.enrollData(s.user)
 	if err != nil {
 		fatal(rw, err)
 		return
 	}
-	uri := "otpauth://totp/" + url.PathEscape("Gameserver:"+s.user.Name) + "?secret=" + secret + "&issuer=Gameserver"
-	w.render(rw, nil, "enroll", page{Title: "Zweiten Faktor einrichten", Area: areaAdmin, Err: msg,
-		D: enrollData{secret, qrDataURL(uri)}})
+	w.render(rw, nil, "enroll", page{Title: "Authentifikator einrichten", Area: areaAdmin, Err: msg, D: d})
 }
 
 func (w *Web) enrollForm(rw http.ResponseWriter, r *http.Request) {
@@ -151,10 +150,9 @@ func (w *Web) enroll(rw http.ResponseWriter, r *http.Request) {
 		w.showEnroll(rw, s, "Der Code passt nicht. Stimmt die Uhrzeit auf Server und Handy?")
 		return
 	}
-	_, err = w.store.db.Exec("UPDATE users SET totp=?, totp_step=?, last_login=? WHERE id=?",
-		w.store.Seal(secret), step, time.Now().Unix(), s.user.ID)
+	err = w.setTOTP(s.user, w.store.Seal(secret), step)
 	if err == nil {
-		_, err = w.store.db.Exec("DELETE FROM settings WHERE k=?", "totp-pending-"+s.user.Name)
+		_, err = w.store.db.Exec("UPDATE users SET last_login=? WHERE id=?", time.Now().Unix(), s.user.ID)
 	}
 	if err == nil {
 		_, err = w.store.db.Exec("DELETE FROM sessions WHERE token=?", s.hash)
@@ -184,10 +182,6 @@ func (w *Web) logout(rw http.ResponseWriter, r *http.Request, s *session) {
 	http.Redirect(rw, r, to, http.StatusSeeOther)
 }
 
-func (w *Web) passwordForm(rw http.ResponseWriter, _ *http.Request, s *session) {
-	w.render(rw, s, "password", page{Title: "Mein Konto", Active: "account"})
-}
-
 func checkNewPassword(a, b string) error {
 	if len([]rune(a)) < MinPassword {
 		return errors.New("Das Passwort braucht mindestens 10 Zeichen.")
@@ -196,35 +190,6 @@ func checkNewPassword(a, b string) error {
 		return errors.New("Die beiden Eingaben sind nicht gleich.")
 	}
 	return nil
-}
-
-func (w *Web) changePassword(rw http.ResponseWriter, r *http.Request, s *session) {
-	pw := r.PostFormValue("new")
-	var err error
-	k := "pw|" + s.user.Name
-	switch {
-	case w.limit.blocked(k, 5):
-		err = errors.New("Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.")
-	case !CheckPassword(s.user.PwHash, r.PostFormValue("old")):
-		w.limit.add(k)
-		err = errors.New("Das bisherige Passwort ist falsch.")
-	default:
-		err = checkNewPassword(pw, r.PostFormValue("repeat"))
-	}
-	if err == nil {
-		err = w.store.SetPassword(s.user.ID, pw, false)
-	}
-	if err != nil {
-		w.render(rw, s, "password", page{Title: "Mein Konto", Active: "account", Err: err.Error()})
-		return
-	}
-	// SetPassword ended all sessions, so open a new one.
-	if err := w.startSession(rw, s.user, s.area); err != nil {
-		fatal(rw, err)
-		return
-	}
-	s.user.MustChange = false
-	w.render(rw, s, "password", page{Title: "Mein Konto", Active: "account", OK: "Das Passwort ist geändert."})
 }
 
 func (w *Web) forgotForm(area string) http.HandlerFunc {

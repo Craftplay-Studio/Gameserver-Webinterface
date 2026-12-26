@@ -176,7 +176,7 @@ func (w *Web) accounts(rw http.ResponseWriter, _ *http.Request, s *session) {
 		_ = w.store.db.QueryRow("SELECT COUNT(*) FROM perms WHERE user_id=?", u.ID).Scan(&n)
 		rows = append(rows, accountRow{u, n})
 	}
-	w.render(rw, s, "accounts", page{Title: "Accounts", Active: "accounts", D: rows})
+	w.render(rw, s, "accounts", page{Title: "Benutzerverwaltung", Active: "accounts", D: rows})
 }
 
 // viewAccount opens the user area as the given user. The admin session stays.
@@ -207,9 +207,9 @@ func (w *Web) createAccount(rw http.ResponseWriter, r *http.Request, s *session)
 		err = uniqueErr(err)
 	}
 	if err == nil {
-		w.store.Audit(s.who(), "Account „"+name+"“ angelegt")
+		w.store.Audit(s.who(), "Benutzer „"+name+"“ angelegt")
 	}
-	w.redirect(rw, r, s, "/admin/accounts", "Der Account ist angelegt.", err)
+	w.redirect(rw, r, s, "/admin/accounts", "Der Benutzer ist angelegt.", err)
 }
 
 func (w *Web) account(rw http.ResponseWriter, r *http.Request) (User, bool) {
@@ -224,7 +224,7 @@ func (w *Web) account(rw http.ResponseWriter, r *http.Request) (User, bool) {
 
 func (w *Web) accountForm(rw http.ResponseWriter, r *http.Request, s *session) {
 	if u, ok := w.account(rw, r); ok {
-		w.render(rw, s, "account", page{Title: "Account " + u.Name, Active: "accounts", D: u})
+		w.render(rw, s, "account", page{Title: "Benutzer " + u.Name, Active: "accounts", D: u})
 	}
 }
 
@@ -256,7 +256,7 @@ func (w *Web) updateAccount(rw http.ResponseWriter, r *http.Request, s *session)
 		}
 	}
 	if err == nil {
-		w.store.Audit(s.who(), "Account „"+name+"“ geändert")
+		w.store.Audit(s.who(), "Benutzer „"+name+"“ geändert")
 	}
 	w.redirect(rw, r, s, "/admin/accounts/"+r.PathValue("id"), "Gespeichert.", err)
 }
@@ -268,14 +268,14 @@ func (w *Web) deleteAccount(rw http.ResponseWriter, r *http.Request, s *session)
 	}
 	var err error
 	if u.ID == s.user.ID {
-		err = errors.New("Den eigenen Account kannst du nicht löschen.")
+		err = errors.New("Dein eigenes Konto kannst du nicht löschen.")
 	} else {
 		err = w.store.DeleteUser(u.ID, s.user.ID)
 	}
 	if err == nil {
-		w.store.Audit(s.who(), "Account „"+u.Name+"“ gelöscht")
+		w.store.Audit(s.who(), "Benutzer „"+u.Name+"“ gelöscht")
 	}
-	w.redirect(rw, r, s, "/admin/accounts", "Der Account ist gelöscht. Seine Server gehören jetzt dir.", err)
+	w.redirect(rw, r, s, "/admin/accounts", "Der Benutzer ist gelöscht. Seine Server gehören jetzt dir.", err)
 }
 
 // --- email ---
