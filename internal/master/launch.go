@@ -87,7 +87,7 @@ func (w *Web) startRequest(v serverRow) proto.StartRequest {
 	}
 	vars["SLOTS"] = strconv.Itoa(cmp.Or(v.Slots, v.Game.DefaultSlots, 1))
 	vars["HEAP"] = strconv.Itoa(v.RAMMB * 4 / 5) // Java needs memory beside its heap
-	req := proto.StartRequest{Command: v.Command, Vars: vars, Env: v.Game.Env, MemoryMB: v.RAMMB, Dir: v.Game.Dir, QueryKind: v.Game.QueryKind, Wine: v.Game.Wine}
+	req := proto.StartRequest{Command: v.Command, Vars: vars, Env: v.Game.Env, MemoryMB: v.RAMMB, Dir: v.Game.Dir, QueryKind: v.Game.QueryKind, Wine: v.Game.Wine, Stop: v.Game.Stop}
 	for _, f := range initFiles(v) {
 		if f.CopyFrom == "" {
 			req.Init = append(req.Init, f)

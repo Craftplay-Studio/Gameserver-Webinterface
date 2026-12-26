@@ -26,7 +26,11 @@ type Launch struct {
 	// Stdin is a named pipe for console commands.
 	Stdin string `json:"stdin"`
 	Wine  bool   `json:"wine,omitempty"` // a Windows program, Argv starts with Wine
+	Stop  string `json:"stop,omitempty"` // console command that ends the server
 }
+
+// asked says whether the server has to be asked to end.
+func (l Launch) asked() bool { return l.Wine || l.Stop != "" }
 
 func readLaunch(file string) (l Launch, err error) {
 	b, err := os.ReadFile(file)
@@ -83,10 +87,10 @@ func Exec(launchFile string) error {
 		}
 		return err
 	}
-	if l.Wine {
+	if l.asked() {
 		go func() {
 			<-stop
-			interruptWine(t)
+			t.askToEnd(l)
 		}()
 	}
 	err = t.wait()
@@ -184,6 +188,7 @@ type proc struct {
 	cmd    *exec.Cmd
 	done   chan struct{}
 	failed bool
+	stop   func()
 }
 
 func NewProcess() *Process { return &Process{procs: map[int64]*proc{}} }
@@ -202,6 +207,10 @@ func (p *Process) Start(id int64, launchFile string, _ int) error {
 	}
 	cmd := t.cmd
 	pr := &proc{cmd: cmd, done: make(chan struct{})}
+	pr.stop = func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGINT) }
+	if l.asked() {
+		pr.stop = func() { t.askToEnd(l) }
+	}
 	p.mu.Lock()
 	p.procs[id] = pr
 	p.mu.Unlock()
@@ -223,7 +232,7 @@ func (p *Process) Stop(id int64) error {
 	if pr == nil {
 		return nil
 	}
-	_ = syscall.Kill(-pr.cmd.Process.Pid, syscall.SIGINT)
+	pr.stop()
 	select {
 	case <-pr.done:
 		return nil

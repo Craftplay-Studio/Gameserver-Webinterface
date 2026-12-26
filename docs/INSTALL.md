@@ -1,7 +1,7 @@
 # Installation auf Ubuntu 24.04
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.8.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.9.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
@@ -18,8 +18,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.8.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.8.0-linux-amd64.tar.gz && cd gsw-0.8.0
+    scp gsw-0.9.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.9.0-linux-amd64.tar.gz && cd gsw-0.9.0
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -68,10 +68,10 @@ Zertifikat und der Browser warnt.
 
 ### 2. Master
 
-    scp gsw-master_0.8.0_amd64.deb root@MASTER-IP:/root/
+    scp gsw-master_0.9.0_amd64.deb root@MASTER-IP:/root/
     ssh root@MASTER-IP
     ss -tlnp | grep ':8443'          # keine Ausgabe = Port ist frei
-    apt install ./gsw-master_0.8.0_amd64.deb
+    apt install ./gsw-master_0.9.0_amd64.deb
     gsw-master setup
     ufw allow 8443/tcp               # nur falls ufw aktiv ist
 
@@ -80,9 +80,9 @@ Port oder Zertifikat änderst du später durch erneutes `gsw-master setup`.
 
 ### 3. Slave (auf jedem Gameserver-Rechner, auch der Master-Rechner ist möglich)
 
-    scp gsw-slave_0.8.0_amd64.deb root@SLAVE-IP:/root/
+    scp gsw-slave_0.9.0_amd64.deb root@SLAVE-IP:/root/
     ssh root@SLAVE-IP
-    apt install ./gsw-slave_0.8.0_amd64.deb
+    apt install ./gsw-slave_0.9.0_amd64.deb
     gsw-slave setup                  # oder: gsw-slave setup --user NAME --listen :9440
 
 `setup` legt den User an (Standard `gameserver`), richtet die Dienste ein und zeigt
@@ -116,7 +116,7 @@ Als User, erst auf jedem Slave-Rechner, dann auf dem Master-Rechner:
 
     export XDG_RUNTIME_DIR=/run/user/$(id -u)
     cp -a ~/.local/share/gsw-master ~/gsw-sicherung-$(date +%F)    # nur auf dem Master
-    tar xzf gsw-0.8.0-linux-amd64.tar.gz && cd gsw-0.8.0
+    tar xzf gsw-0.9.0-linux-amd64.tar.gz && cd gsw-0.9.0
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 
@@ -159,6 +159,15 @@ einem Neustart an.
 - Einige Programme schreiben ihre Meldungen in eine Protokolldatei. Die Konsole zeigt dann diese Datei.
 - Spiele ohne Vorlage: „Eigene App-ID (Windows)“ wählen und den Startbefehl eintragen. Server, die das
   .NET Framework brauchen (zum Beispiel Space Engineers), laufen nicht.
+
+## Minecraft Bedrock, TeamSpeak, FiveM und RedM
+
+- **Minecraft Bedrock:** einmalig mit root `apt install libcurl4t64`. Der Spielport muss für UDP und TCP
+  offen sein. Steht der Slave hinter einem Router, in den Einstellungen die öffentliche IP-Adresse eintragen.
+- **TeamSpeak:** beim ersten Start steht in der Konsole ein Berechtigungsschlüssel (`token=…`). Damit wird
+  man im TeamSpeak-Programm Administrator. Dort werden auch Name, Passwort und Slots eingestellt.
+- **FiveM und RedM:** vor dem ersten Start unter `portal.cfx.re` einen kostenlosen Lizenzschlüssel anlegen und in
+  den Einstellungen eintragen. Der Spielport muss für UDP und TCP offen sein.
 
 ## Modpacks für Minecraft
 

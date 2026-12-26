@@ -124,7 +124,7 @@ func tabs(v serverRow, admin bool) []option {
 		{"start", "Startbefehl", v.Perm.StartCmd},
 		{"files", "Config-Editor", v.Perm.Files},
 		{"mods", "Mods", v.Perm.Mods && v.Game.Mods != ""},
-		{"modpacks", "Modpacks", v.Perm.Mods && v.Game.Source != ""},
+		{"modpacks", "Modpacks", v.Perm.Mods && v.Game.Minecraft()},
 		{"manager", "Dateien", v.Perm.Manager},
 		{"backups", "Backups", v.Perm.Backups},
 		{"schedule", "Zeitplan", v.Perm.Backups || v.Perm.Start || v.Perm.Update},
@@ -421,7 +421,7 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 		}
 		msg = "Die Mod wurde entfernt. Das wirkt ab dem nächsten Start."
 	case "modpack", "modpack-remove":
-		if v.Game.Source == "" {
+		if !v.Game.Minecraft() {
 			err = errors.New("Modpacks gibt es nur für Minecraft.")
 			break
 		}

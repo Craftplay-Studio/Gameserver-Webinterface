@@ -18,6 +18,7 @@ type terminal struct {
 	cmd    *exec.Cmd
 	output chan struct{} // closed when all output is in the log
 	close  func()
+	input  io.Writer // typed input, not for Wine
 }
 
 func openPTY() (master, side *os.File, err error) {
@@ -67,7 +68,7 @@ func startTerminal(l Launch) (*terminal, error) {
 	env := append([]string{"TERM=xterm"}, l.Env...)
 	cmd := &exec.Cmd{Path: l.Argv[0], Args: l.Argv, Env: env, Dir: l.Dir, Stdin: side, Stdout: side, Stderr: side,
 		SysProcAttr: &syscall.SysProcAttr{Setsid: true, Setctty: true}}
-	t := &terminal{cmd: cmd, output: make(chan struct{})}
+	t := &terminal{cmd: cmd, output: make(chan struct{}), input: master}
 	t.close = func() {
 		master.Close()
 		logf.Close()

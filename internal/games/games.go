@@ -40,7 +40,7 @@ type Template struct {
 	SlotSetting  *PortSetting // or the line of a configuration file
 	Query        string       // port variable that answers Steam server queries
 	QueryOffset  int
-	QueryKind    string // "" for Steam or "minecraft"
+	QueryKind    string // "" for Steam, "minecraft", "bedrock" or "fivem"
 	RCON         string // how the remote console is switched on: "source", "ark", "rust", "palworld", "zomboid"
 
 	Fields       []Field          // settings form
@@ -57,7 +57,8 @@ type Template struct {
 	AppMod   string // mod of the Half-Life server (app 90)
 	Windows  bool   // the depot is marked as Windows
 	Wine     bool   // a Windows server that runs with Wine
-	Source   string // proto.SourceMinecraft or proto.SourcePaper instead of Steam
+	Source   string // one of the proto.Source constants instead of Steam
+	Stop     string // console command that ends the server, "" for a signal
 	EULA     string // address of terms the administrator has to accept
 	Packages string // Ubuntu packages the server needs on the slave
 	Forms    []Form // files whose other values also appear in the settings form
@@ -76,6 +77,11 @@ func (t Template) HasSlots() bool {
 
 // Custom says whether the administrator gives the app ID and start command.
 func (t Template) Custom() bool { return t.ID == Custom.ID || t.ID == CustomWindows.ID }
+
+// Minecraft says whether it is the Java edition, which takes modpacks.
+func (t Template) Minecraft() bool {
+	return t.Source == proto.SourceMinecraft || t.Source == proto.SourcePaper
+}
 
 // Steam says whether the game is installed with SteamCMD.
 func (t Template) Steam() bool { return t.Source == "" }
@@ -169,6 +175,7 @@ var Templates = []Template{
 func init() {
 	Templates = append(Templates, more...)
 	Templates = append(Templates, minecraft...)
+	Templates = append(Templates, platforms...)
 	Templates = append(Templates, catalogTemplates()...)
 	Templates = append(Templates, windowsGames()...)
 	slices.SortStableFunc(Templates, func(a, b Template) int {

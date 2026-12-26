@@ -37,15 +37,16 @@ type Agent struct {
 	runner  Runner
 	Version string
 
-	mu      sync.Mutex
-	jobs    map[int64]*job     // running or failed tasks
-	answers map[int64][]string // remote console, newest last
-	steam   sync.Mutex         // one SteamCMD at a time
-	wine    sync.Mutex         // one download of Wine
+	mu         sync.Mutex
+	jobs       map[int64]*job     // running or failed tasks
+	answers    map[int64][]string // remote console, newest last
+	playerLogs map[int64]*playerLog
+	steam      sync.Mutex // one SteamCMD at a time
+	wine       sync.Mutex // one download of Wine
 }
 
 func NewAgent(cfg Config, token string, r Runner, version string) (*Agent, error) {
-	a := &Agent{cfg: cfg, token: token, runner: r, Version: version, jobs: map[int64]*job{}, answers: map[int64][]string{}}
+	a := &Agent{cfg: cfg, token: token, runner: r, Version: version, jobs: map[int64]*job{}, answers: map[int64][]string{}, playerLogs: map[int64]*playerLog{}}
 	for _, d := range []string{a.serverRoot(), filepath.Join(cfg.Home, "backups"), filepath.Join(cfg.State, "run"),
 		filepath.Join(cfg.State, "logs"), filepath.Join(cfg.State, "installed"), filepath.Join(cfg.State, "desired")} {
 		if err := os.MkdirAll(d, 0o750); err != nil {
@@ -228,9 +229,16 @@ func (a *Agent) status(id int64) proto.ServerStatus {
 		switch s.State {
 		case proto.StateRunning:
 			s.MemMB = a.runner.MemoryMB(id)
-			if port, kind := a.query(id); port > 0 && kind == "minecraft" {
+			port, kind := a.query(id)
+			switch {
+			case port <= 0:
+			case kind == "minecraft":
 				s.Players, s.Slots, _ = pingMinecraft(port, 500*time.Millisecond)
-			} else if port > 0 {
+			case kind == "bedrock":
+				s.Players, s.Slots = a.bedrockPlayers(id)
+			case kind == "fivem":
+				s.Players, s.Slots, _ = pingFiveM(port, 500*time.Millisecond)
+			default:
 				s.Players, s.Slots, _ = queryPlayers(port, 300*time.Millisecond)
 			}
 		case proto.StateError:
@@ -330,7 +338,11 @@ func (a *Agent) doInstall(id int64, req proto.InstallRequest, j *job) error {
 		a.copyLater(j, id, file, proto.BackupRequest{Offsite: req.Offsite})
 	}
 	if req.Source != "" {
-		if err := a.installMinecraft(id, req, j); err != nil {
+		install := a.installMinecraft
+		if _, ok := platforms[req.Source]; ok {
+			install = a.installPlatform
+		}
+		if err := install(id, req, j); err != nil {
 			return err
 		}
 		if err := writeInitFiles(dir, req.Init); err != nil {
@@ -444,7 +456,7 @@ func (a *Agent) query(id int64) (int, string) {
 
 func (a *Agent) launch(id int64, req proto.StartRequest) (Launch, error) {
 	dir := a.serverDir(id)
-	l := Launch{Dir: dir, Log: filepath.Join(a.logDir(id), "server.log"), Stdin: filepath.Join(a.logDir(id), "stdin")}
+	l := Launch{Stop: req.Stop, Dir: dir, Log: filepath.Join(a.logDir(id), "server.log"), Stdin: filepath.Join(a.logDir(id), "stdin")}
 	vars := map[string]string{}
 	for k, v := range req.Vars {
 		vars[k] = v
@@ -572,6 +584,7 @@ func (a *Agent) delete(w http.ResponseWriter, _ *http.Request, id int64) {
 	_ = os.Remove(a.pendingFile(id))
 	a.mu.Lock()
 	delete(a.jobs, id)
+	delete(a.playerLogs, id)
 	a.mu.Unlock()
 	if err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())

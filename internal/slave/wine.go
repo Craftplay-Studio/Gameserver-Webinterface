@@ -27,9 +27,9 @@ const (
 	wineVersion = "proton-10.0-4"
 	wineFolder  = "wine-" + wineVersion + "-amd64-wow64"
 	winePrefix  = ".wine" // in the server folder
-	// wineStop is how long a server may take to save. It is shorter than
+	// stopTime is how long a server may take to save. It is shorter than
 	// TimeoutStopSec of the units.
-	wineStop = 75 * time.Second
+	stopTime = 75 * time.Second
 )
 
 var (
@@ -117,7 +117,7 @@ func loadWine(dir string, status func(string, int)) error {
 	if err != nil {
 		return err
 	}
-	return extract(r, dir)
+	return extract(r, dir, false)
 }
 
 // windowsPath is how a Windows program sees a path of the machine.
@@ -246,24 +246,29 @@ func startWine(l Launch) (*terminal, error) {
 	return t, nil
 }
 
-// interruptWine asks a Windows program to save and end. The signal must reach
-// only the program: if Wine's helpers end first, nothing is saved.
-func interruptWine(t *terminal) {
-	_ = t.cmd.Process.Signal(syscall.SIGINT)
-	time.AfterFunc(wineStop, func() { _ = t.cmd.Process.Kill() })
+// askToEnd asks a server to save and end that does not do so when systemd stops
+// the unit. The signal must reach only the Windows program: if Wine's helpers
+// end first, nothing is saved.
+func (t *terminal) askToEnd(l Launch) {
+	if l.Wine {
+		_ = t.cmd.Process.Signal(syscall.SIGINT)
+	} else {
+		_, _ = io.WriteString(t.input, l.Stop+"\n")
+	}
+	time.AfterFunc(stopTime, func() { _ = t.cmd.Process.Kill() })
 }
 
 // StopServer runs before systemd signals the whole unit ("gsw-slave
-// stop-server"). It does nothing for Linux programs.
+// stop-server"). It does nothing for servers that end on a signal.
 func StopServer(launchFile string, pid int) error {
 	l, err := readLaunch(launchFile)
-	if err != nil || !l.Wine || pid <= 1 {
+	if err != nil || !l.asked() || pid <= 1 {
 		return err
 	}
 	if err := syscall.Kill(pid, syscall.SIGUSR1); err != nil {
 		return nil // already gone
 	}
-	for end := time.Now().Add(wineStop + 8*time.Second); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
+	for end := time.Now().Add(stopTime + 8*time.Second); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
 		if syscall.Kill(pid, 0) != nil {
 			return nil
 		}

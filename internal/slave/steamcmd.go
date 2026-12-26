@@ -52,11 +52,12 @@ func untar(r io.Reader, dir string) error {
 	if err != nil {
 		return err
 	}
-	return extract(gz, dir)
+	return extract(gz, dir, false)
 }
 
-// extract unpacks a tar archive into dir.
-func extract(r io.Reader, dir string) error {
+// extract unpacks a tar archive into dir, without its first folder if strip is
+// set.
+func extract(r io.Reader, dir string, strip bool) error {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err
 	}
@@ -75,6 +76,13 @@ func extract(r io.Reader, dir string) error {
 			return err
 		}
 		name := filepath.Clean(h.Name)
+		if strip {
+			_, rest, ok := strings.Cut(name, "/")
+			if !ok {
+				continue
+			}
+			name = rest
+		}
 		switch h.Typeflag {
 		case tar.TypeSymlink:
 			if err := root.MkdirAll(filepath.Dir(name), 0o750); err != nil {

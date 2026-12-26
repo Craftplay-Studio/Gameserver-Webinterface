@@ -96,8 +96,8 @@ type InstallRequest struct {
 	AppMod   string      `json:"appMod,omitempty"`  // mod of the Half-Life server (app 90)
 	Windows  bool        `json:"windows,omitempty"` // the depot is marked as Windows
 	Wine     bool        `json:"wine,omitempty"`    // a Windows server that runs with Wine
-	// Source is "" for Steam, SourceMinecraft or SourcePaper. Version is the
-	// Minecraft version, "" for the latest release.
+	// Source is "" for Steam or one of the Source constants. Version is the
+	// version of the server, "" for the latest release.
 	Source  string `json:"source,omitempty"`
 	Version string `json:"version,omitempty"`
 }
@@ -105,6 +105,11 @@ type InstallRequest struct {
 const (
 	SourceMinecraft = "minecraft"
 	SourcePaper     = "paper"
+
+	SourceBedrock    = "bedrock"
+	SourceTeamSpeak  = "teamspeak"
+	SourceTeamSpeak6 = "teamspeak6"
+	SourceFiveM      = "fivem"
 )
 
 // ModpackRequest installs a Minecraft modpack, or removes it again.
@@ -163,7 +168,7 @@ type StartRequest struct {
 	Set []Setting `json:"set,omitempty"`
 	// QueryPort answers Steam server queries, 0 = none.
 	QueryPort int `json:"queryPort,omitempty"`
-	// QueryKind is "" for Steam or "minecraft".
+	// QueryKind is "" for Steam, "minecraft", "bedrock" or "fivem".
 	QueryKind string `json:"queryKind,omitempty"`
 	// Dir is the working directory inside the server folder.
 	Dir string `json:"dir,omitempty"`
@@ -171,6 +176,8 @@ type StartRequest struct {
 	Init []InitFile `json:"init,omitempty"`
 	// Wine says that the program is for Windows.
 	Wine bool `json:"wine,omitempty"`
+	// Stop is the console command that ends the server, "" for a signal.
+	Stop string `json:"stop,omitempty"`
 }
 
 // Setting is one value in a configuration file, see package settings.
