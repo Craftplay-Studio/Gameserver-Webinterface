@@ -18,6 +18,7 @@ type Info struct {
 	DiskFreeGB int    `json:"diskFreeGB"`
 	ServerRoot string `json:"serverRoot"`
 	SteamCMD   bool   `json:"steamcmd"`
+	Sandbox    bool   `json:"sandbox"` // game servers are isolated from each other
 }
 
 type ServerStatus struct {

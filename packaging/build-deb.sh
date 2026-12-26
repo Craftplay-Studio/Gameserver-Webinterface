@@ -3,7 +3,7 @@
 # Usage: packaging/build-deb.sh [version]
 set -eu
 cd "$(dirname "$0")/.."
-VERSION="${1:-0.1.0}"
+VERSION="${1:-0.2.0}"
 ARCH=amd64
 rm -rf dist
 mkdir -p dist
@@ -32,3 +32,13 @@ CONTROL
 
 build gsw-master "ca-certificates" "Gameserver-Webinterface: Master"
 build gsw-slave "ca-certificates, polkitd, lib32gcc-s1, lib32stdc++6, lib32z1, libatomic1, libpulse0, libicu74" "Gameserver-Webinterface: Slave"
+
+# Archive for the installation as a normal user.
+dir="dist/gsw-$VERSION"
+mkdir -p "$dir"
+for name in gsw-master gsw-slave; do
+	CGO_ENABLED=0 GOOS=linux GOARCH=$ARCH go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "$dir/$name" "./cmd/$name"
+done
+cp docs/INSTALL.md "$dir/"
+tar -C dist --owner=0 --group=0 -czf "dist/gsw-${VERSION}-linux-amd64.tar.gz" "gsw-$VERSION"
+rm -rf "$dir"

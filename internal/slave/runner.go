@@ -65,39 +65,44 @@ type Runner interface {
 	MemoryMB(id int64) int
 }
 
-// Systemd runs every game server as its own gsw-server@ID unit.
-type Systemd struct{}
+// Systemd runs every game server as its own gsw-server@ID unit, either system
+// wide or in the user's own systemd.
+type Systemd struct{ User bool }
 
 func unit(id int64) string { return "gsw-server@" + strconv.FormatInt(id, 10) + ".service" }
 
-func systemctl(args ...string) (string, error) {
-	out, err := exec.Command("systemctl", append([]string{"--no-ask-password"}, args...)...).CombinedOutput()
-	s := strings.TrimSpace(string(out))
-	if err != nil {
-		return s, fmt.Errorf("systemctl %s: %s", args[0], s)
+func (s Systemd) systemctl(args ...string) (string, error) {
+	base := []string{"--no-ask-password"}
+	if s.User {
+		base = append(base, "--user")
 	}
-	return s, nil
+	out, err := exec.Command("systemctl", append(base, args...)...).CombinedOutput()
+	text := strings.TrimSpace(string(out))
+	if err != nil {
+		return text, fmt.Errorf("systemctl %s: %s", args[0], text)
+	}
+	return text, nil
 }
 
-func (Systemd) Start(id int64, _ string, memoryMB int) error {
-	_, _ = systemctl("reset-failed", unit(id))
+func (s Systemd) Start(id int64, _ string, memoryMB int) error {
+	_, _ = s.systemctl("reset-failed", unit(id))
 	if memoryMB > 0 {
-		if _, err := systemctl("set-property", "--runtime", unit(id), "MemoryMax="+strconv.Itoa(memoryMB)+"M", "MemorySwapMax=0"); err != nil {
+		if _, err := s.systemctl("set-property", "--runtime", unit(id), "MemoryMax="+strconv.Itoa(memoryMB)+"M", "MemorySwapMax=0"); err != nil {
 			return err
 		}
 	}
-	_, err := systemctl("start", unit(id))
+	_, err := s.systemctl("start", unit(id))
 	return err
 }
 
-func (Systemd) Stop(id int64) error {
-	_, err := systemctl("stop", unit(id))
-	_, _ = systemctl("reset-failed", unit(id))
+func (s Systemd) Stop(id int64) error {
+	_, err := s.systemctl("stop", unit(id))
+	_, _ = s.systemctl("reset-failed", unit(id))
 	return err
 }
 
-func (Systemd) State(id int64) string {
-	out, _ := systemctl("is-active", unit(id))
+func (s Systemd) State(id int64) string {
+	out, _ := s.systemctl("is-active", unit(id))
 	switch out {
 	case "active", "activating", "reloading", "deactivating":
 		return "running"
@@ -107,8 +112,8 @@ func (Systemd) State(id int64) string {
 	return "stopped"
 }
 
-func (Systemd) MemoryMB(id int64) int {
-	out, err := systemctl("show", "-p", "MemoryCurrent", "--value", unit(id))
+func (s Systemd) MemoryMB(id int64) int {
+	out, err := s.systemctl("show", "-p", "MemoryCurrent", "--value", unit(id))
 	if err != nil {
 		return 0
 	}

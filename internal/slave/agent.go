@@ -21,11 +21,11 @@ import (
 )
 
 type Config struct {
-	Listen   string `json:"listen"`
-	Home     string `json:"home"`  // home directory of the slave user
-	State    string `json:"state"` // key, certificate, launch files, logs
-	Runner   string `json:"runner"`
-	Hostname string `json:"-"`
+	Listen  string `json:"listen"`
+	Home    string `json:"home"`  // home directory of the slave user
+	State   string `json:"state"` // key, certificate, launch files, logs
+	Runner  string `json:"runner"`
+	Sandbox bool   `json:"sandbox"` // only meaningful for "systemd-user"
 }
 
 type job struct {
@@ -135,7 +135,7 @@ func (a *Agent) withID(h func(http.ResponseWriter, *http.Request, int64)) http.H
 }
 
 func (a *Agent) info(w http.ResponseWriter, _ *http.Request) {
-	i := proto.Info{Version: a.Version, CPUs: runtime.NumCPU(), ServerRoot: a.serverRoot(), OS: osName()}
+	i := proto.Info{Sandbox: a.cfg.Runner != "systemd-user" || a.cfg.Sandbox, Version: a.Version, CPUs: runtime.NumCPU(), ServerRoot: a.serverRoot(), OS: osName()}
 	i.Hostname, _ = os.Hostname()
 	i.MemTotalMB = memTotalMB()
 	var st syscall.Statfs_t

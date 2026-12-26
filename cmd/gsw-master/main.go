@@ -11,9 +11,9 @@ import (
 )
 
 const usage = `gsw-master
-  setup                     einrichten oder Port und Zertifikat ändern (als root)
+  setup                     einrichten oder Port und Zertifikat ändern (als User oder root)
   serve [--config DATEI]    Master starten (macht sonst systemd)
-  reset-admin NAME          Passwort und zweiten Faktor eines Administrators zurücksetzen (als root)
+  reset-admin NAME          Passwort und zweiten Faktor eines Administrators zurücksetzen
 `
 
 func main() {
@@ -22,7 +22,7 @@ func main() {
 		os.Exit(2)
 	}
 	f := flag.NewFlagSet(os.Args[1], flag.ExitOnError)
-	config := f.String("config", master.ConfigFile, "Konfigurationsdatei")
+	config := f.String("config", master.DefaultConfig(), "Konfigurationsdatei")
 	_ = f.Parse(os.Args[2:])
 	var err error
 	switch os.Args[1] {

@@ -12,14 +12,14 @@ Installation: [docs/INSTALL.md](docs/INSTALL.md). Konzept: [docs/Konzept.pdf](do
 ## Bauen und testen (Linux, Go 1.27)
 
     go test ./...
-    packaging/build-deb.sh 0.1.0     # erzeugt dist/*.deb
+    packaging/build-deb.sh 0.2.0     # erzeugt dist/*.deb und dist/*.tar.gz
 
 ## Stand: Stufe 1
 
 Vorhanden: beide Logins (Administratoren mit zweitem Faktor), Accountverwaltung,
 "Passwort vergessen", Slaves mit Name und RAM-Grenze, Serverübersicht,
 Einrichtungsassistent, Spieleseite, Installieren, Starten, Stoppen, Konsolenausgabe,
-anpassbare Startbefehle.
+anpassbare Startbefehle, Installation als normaler User oder systemweit.
 
 Noch nicht: Steam-Accounts, Backups, Updates nach Zeitplan, Befehle an die Konsole,
 Mods, Config-Editor, Einstellungsformular, weitere Vorlagen.

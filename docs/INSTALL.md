@@ -1,10 +1,61 @@
 # Installation auf Ubuntu 24.04
 
-Du brauchst die beiden Pakete `gsw-master_0.1.0_amd64.deb` und `gsw-slave_0.1.0_amd64.deb`,
-root-Zugang, eine Domain für den Master und einen freien Port (Beispiel: 8443).
-Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
+Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
+`gsw-0.2.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+(Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
-## 1. Zertifikat (auf dem Master)
+## A. Installation als normaler User
+
+### Einmalig mit root (pro Rechner)
+
+    sudo dpkg --add-architecture i386 && sudo apt update      # falls apt ein Paket nicht findet
+    sudo apt install lib32gcc-s1 lib32stdc++6 lib32z1 libatomic1 libpulse0 libicu74
+    sudo loginctl enable-linger DEINUSER     # Dienste laufen ohne Anmeldung und nach Neustarts
+    sudo ufw allow 8443/tcp                  # Master, falls ufw aktiv ist
+    sudo ufw allow from MASTER-IP to any port 9440 proto tcp   # Slave
+    sudo ufw allow 2456:2457/udp             # Spielports, hier Valheim
+
+### Als User
+
+Melde dich direkt per SSH als dieser User an (nicht mit `su`).
+
+    scp gsw-0.2.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.2.0-linux-amd64.tar.gz && cd gsw-0.2.0
+    ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
+    ./gsw-master setup       # nur auf dem Master-Rechner
+
+Die Programme landen in `~/.local/bin`, Daten in `~/.local/share`, Gameserver in `~/server`.
+Später: `~/.local/bin/gsw-slave key`. Protokolle: `journalctl --user -u gsw-slave` (oder `gsw-master`).
+
+**Zertifikat:** Ohne Angabe erzeugt das Setup ein eigenes, dann warnt der Browser. Ein
+Let's-Encrypt-Zertifikat darf nur root lesen. Dafür braucht dein User eine eigene Kopie, die
+nach jeder Erneuerung neu angelegt wird. Gib dann im Setup die Pfade dieser Kopie an:
+
+    sudo tee /etc/letsencrypt/renewal-hooks/deploy/gsw <<'EOF'
+    #!/bin/sh
+    install -o DEINUSER -m 600 /etc/letsencrypt/live/panel.example.de/fullchain.pem /home/DEINUSER/cert.pem
+    install -o DEINUSER -m 600 /etc/letsencrypt/live/panel.example.de/privkey.pem /home/DEINUSER/key.pem
+    EOF
+    sudo chmod 755 /etc/letsencrypt/renewal-hooks/deploy/gsw
+    sudo /etc/letsencrypt/renewal-hooks/deploy/gsw
+    # nach einer Erneuerung zusätzlich als User: ~/.local/bin/gsw-master setup
+
+**Abschottung der Gameserver:** Ubuntu 24.04 verbietet normalen Usern von Haus aus die
+Technik dafür. `gsw-slave setup` prüft das und meldet es. Ohne Abschottung kann ein Gameserver
+(zum Beispiel eine bösartige Mod) die Dateien der anderen Server, den Key und auf dem
+Master-Rechner auch die Datenbank lesen. Erlauben kannst du sie einmalig mit root:
+
+    echo 'kernel.apparmor_restrict_unprivileged_userns=0' | sudo tee /etc/sysctl.d/60-gsw.conf
+    sudo sysctl --system
+
+Das lockert diesen Schutz für alle Programme auf dem Rechner. Danach `gsw-slave setup` erneut ausführen.
+
+## B. Systemweite Installation mit root
+
+Alternativ als Ubuntu-Pakete. Die Abschottung geht dann ohne die Lockerung oben.
+Der Slave und die Gameserver laufen auch hier unter einem normalen User, nie als root.
+
+### 1. Zertifikat (auf dem Master)
 
 Ports 80 und 443 gehören deinem vorhandenen Webserver. Hole das Zertifikat mit ihm,
 zum Beispiel bei nginx:
@@ -15,23 +66,23 @@ zum Beispiel bei nginx:
 Zum Testen kannst du diesen Schritt auslassen. Dann erzeugt das Setup ein eigenes
 Zertifikat und der Browser warnt.
 
-## 2. Master
+### 2. Master
 
-    scp gsw-master_0.1.0_amd64.deb root@MASTER-IP:/root/
+    scp gsw-master_0.2.0_amd64.deb root@MASTER-IP:/root/
     ssh root@MASTER-IP
     ss -tlnp | grep ':8443'          # keine Ausgabe = Port ist frei
-    apt install ./gsw-master_0.1.0_amd64.deb
+    apt install ./gsw-master_0.2.0_amd64.deb
     gsw-master setup
     ufw allow 8443/tcp               # nur falls ufw aktiv ist
 
 Das Setup fragt nach Domain, Port, Zertifikat und dem ersten Administrator.
 Port oder Zertifikat änderst du später durch erneutes `gsw-master setup`.
 
-## 3. Slave (auf jedem Gameserver-Rechner, auch der Master-Rechner ist möglich)
+### 3. Slave (auf jedem Gameserver-Rechner, auch der Master-Rechner ist möglich)
 
-    scp gsw-slave_0.1.0_amd64.deb root@SLAVE-IP:/root/
+    scp gsw-slave_0.2.0_amd64.deb root@SLAVE-IP:/root/
     ssh root@SLAVE-IP
-    apt install ./gsw-slave_0.1.0_amd64.deb
+    apt install ./gsw-slave_0.2.0_amd64.deb
     gsw-slave setup                  # oder: gsw-slave setup --user NAME --listen :9440
 
 `setup` legt den User an (Standard `gameserver`), richtet die Dienste ein und zeigt
@@ -49,7 +100,7 @@ Firewall (SSH zuerst freigeben, bei anderem SSH-Port diesen eintragen):
 
 Laufen Master und Slave auf demselben Rechner, ist die Adresse des Slaves `127.0.0.1`.
 
-## 4. Im Webinterface
+## Im Webinterface (beide Varianten)
 
 1. `https://panel.example.de:8443/admin/login` öffnen. Beim ersten Mal den Code leer lassen,
    dann den QR-Code mit einer Authenticator-App scannen.

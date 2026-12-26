@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/key"
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/slave"
 )
 
 const (
@@ -102,6 +103,36 @@ func (p prompter) newPassword() (string, error) {
 	return "", errors.New("kein gültiges Passwort eingegeben")
 }
 
+type paths struct {
+	config, data, unit, bin string
+	user                    bool // installed without root
+}
+
+func installPaths() paths {
+	if home, err := os.UserHomeDir(); err == nil && os.Geteuid() != 0 {
+		return paths{config: home + "/.config/gsw-master/config.json", data: home + "/.local/share/gsw-master",
+			unit: home + "/.config/systemd/user/gsw-master.service", bin: home + "/.local/bin/gsw-master", user: true}
+	}
+	return paths{config: ConfigFile, data: DataDir, unit: "/etc/systemd/system/gsw-master.service", bin: "/usr/bin/gsw-master"}
+}
+
+// DefaultConfig is the config file of this kind of installation.
+func DefaultConfig() string { return installPaths().config }
+
+func userUnit(pt paths) string {
+	return fmt.Sprintf(`[Unit]
+Description=Gameserver-Webinterface Master
+
+[Service]
+ExecStart=%s serve --config %s
+Restart=on-failure
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
+`, pt.bin, pt.config)
+}
+
 func requireRoot() error {
 	if os.Geteuid() != 0 {
 		return errors.New("bitte als root ausführen (sudo)")
@@ -186,11 +217,14 @@ func CopyCert(config string) error {
 
 // Setup asks for domain, port, certificate and the first administrator.
 func Setup(in io.Reader, out io.Writer) error {
-	if err := requireRoot(); err != nil {
-		return err
+	pt := installPaths()
+	if pt.user {
+		if err := slave.EnsureUserBus(); err != nil {
+			return err
+		}
 	}
 	p := prompter{bufio.NewScanner(in), out}
-	old, _ := readSetupConfig(ConfigFile)
+	old, _ := readSetupConfig(pt.config)
 	oldHost, oldPort := "", "8443"
 	if old.PublicURL != "" {
 		if h, port, err := net.SplitHostPort(strings.TrimPrefix(old.PublicURL, "https://")); err == nil {
@@ -213,18 +247,22 @@ func Setup(in io.Reader, out io.Writer) error {
 		}
 		l.Close()
 	}
-	uid, gid, err := ownerIDs()
-	if err != nil {
-		return err
+	uid, gid := os.Getuid(), os.Getgid()
+	if !pt.user {
+		if uid, gid, err = ownerIDs(); err != nil {
+			return err
+		}
+	} else if port < 1024 {
+		return errors.New("ohne root geht nur ein Port ab 1024")
 	}
-	c := setupConfig{Config: Config{Listen: listen, DataDir: DataDir,
+	c := setupConfig{Config: Config{Listen: listen, DataDir: pt.data,
 		PublicURL: "https://" + net.JoinHostPort(domain, strconv.Itoa(port)),
-		CertFile:  DataDir + "/tls/cert.pem", KeyFile: DataDir + "/tls/key.pem"}}
+		CertFile:  pt.data + "/tls/cert.pem", KeyFile: pt.data + "/tls/key.pem"}}
 
 	le := "/etc/letsencrypt/live/" + domain
 	def := old.SourceCert
 	if def == "" {
-		if _, err := os.Stat(le + "/fullchain.pem"); err == nil {
+		if _, err := os.ReadFile(le + "/privkey.pem"); err == nil {
 			def = le + "/fullchain.pem"
 		}
 	}
@@ -243,7 +281,7 @@ func Setup(in io.Reader, out io.Writer) error {
 		if err != nil {
 			return err
 		}
-		if err := os.MkdirAll(DataDir+"/tls", 0o700); err != nil {
+		if err := os.MkdirAll(pt.data+"/tls", 0o700); err != nil {
 			return err
 		}
 		if err := errors.Join(os.WriteFile(c.CertFile, certPEM, 0o600), os.WriteFile(c.KeyFile, keyPEM, 0o600)); err != nil {
@@ -251,7 +289,7 @@ func Setup(in io.Reader, out io.Writer) error {
 		}
 	}
 
-	store, err := OpenStore(DataDir)
+	store, err := OpenStore(pt.data)
 	if err != nil {
 		return err
 	}
@@ -274,13 +312,19 @@ func Setup(in io.Reader, out io.Writer) error {
 		}
 	}
 	store.Close()
-	if err := chownAll(DataDir, uid, gid); err != nil {
+	if err := chownAll(pt.data, uid, gid); err != nil {
 		return err
 	}
 
 	b, _ := json.MarshalIndent(c, "", "  ")
-	files := map[string]string{ConfigFile: string(b) + "\n", "/etc/systemd/system/gsw-master.service": unitFile}
-	for path, content := range files {
+	unit := unitFile
+	if pt.user {
+		unit = userUnit(pt)
+		if err := slave.CopySelf(pt.bin); err != nil {
+			return err
+		}
+	}
+	for path, content := range map[string]string{pt.config: string(b) + "\n", pt.unit: unit} {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
@@ -288,20 +332,29 @@ func Setup(in io.Reader, out io.Writer) error {
 			return err
 		}
 	}
-	if c.SourceCert != "" && strings.HasPrefix(c.SourceCert, "/etc/letsencrypt/") {
-		if err := os.MkdirAll(filepath.Dir(hookFile), 0o755); err != nil {
-			return err
+	// A certificate that only root can renew and read is copied by a certbot hook.
+	if !pt.user {
+		if strings.HasPrefix(c.SourceCert, "/etc/letsencrypt/") {
+			if err := os.MkdirAll(filepath.Dir(hookFile), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(hookFile, []byte("#!/bin/sh\nexec /usr/bin/gsw-master copy-cert\n"), 0o755); err != nil {
+				return err
+			}
+		} else {
+			_ = os.Remove(hookFile)
 		}
-		if err := os.WriteFile(hookFile, []byte("#!/bin/sh\nexec /usr/bin/gsw-master copy-cert\n"), 0o755); err != nil {
-			return err
-		}
-	} else {
-		_ = os.Remove(hookFile)
 	}
 	for _, args := range [][]string{{"daemon-reload"}, {"enable", "gsw-master"}, {"restart", "gsw-master"}} {
-		if o, err := exec.Command("systemctl", args...).CombinedOutput(); err != nil {
-			return fmt.Errorf("systemctl %s: %s", args[0], o)
+		if pt.user {
+			args = append([]string{"--user"}, args...)
 		}
+		if o, err := exec.Command("systemctl", args...).CombinedOutput(); err != nil {
+			return fmt.Errorf("systemctl %s: %s", strings.Join(args, " "), o)
+		}
+	}
+	if pt.user && !slave.EnableLinger() {
+		fmt.Fprintf(out, "\nDamit der Master nach dem Abmelden und nach Neustarts läuft, einmalig mit root:\n  sudo loginctl enable-linger %s\n", os.Getenv("USER"))
 	}
 	fmt.Fprintf(out, "\nFertig. Anmeldung für Administratoren: %s/admin/login\n", c.PublicURL)
 	return nil
