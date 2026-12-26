@@ -28,6 +28,9 @@ type ServerStatus struct {
 	Progress int    `json:"progress"` // 0-100 while a job runs
 	Message  string `json:"message"`
 	MemMB    int    `json:"memMB"`
+	// Players and Slots come from the Steam server query; Slots 0 = unknown.
+	Players int `json:"players"`
+	Slots   int `json:"slots"`
 }
 
 // SteamLogin is an account stored by the administrator. Without one, SteamCMD
@@ -64,6 +67,8 @@ type StartRequest struct {
 	// Set writes values into configuration files before the start, for games
 	// that take their port from a file.
 	Set []Setting `json:"set,omitempty"`
+	// QueryPort answers Steam server queries, 0 = none.
+	QueryPort int `json:"queryPort,omitempty"`
 }
 
 // Setting is one value in a configuration file, see package settings.
@@ -72,6 +77,9 @@ type Setting struct {
 	Format string `json:"format"`
 	Key    string `json:"key"`
 	Value  string `json:"value"`
+	// Section is where a missing ini key goes. Create makes a missing file.
+	Section string `json:"section,omitempty"`
+	Create  bool   `json:"create,omitempty"`
 }
 
 type Port struct {
@@ -91,9 +99,16 @@ type Log struct {
 	Lines []string `json:"lines"`
 }
 
+// RCON is the remote console of a game server.
+type RCON struct {
+	Port     int    `json:"port"`
+	Password string `json:"password"`
+}
+
 // Console is one command line for the running game server.
 type Console struct {
 	Line string `json:"line"`
+	RCON *RCON  `json:"rcon,omitempty"` // nil: type it into the terminal
 }
 
 type Backup struct {

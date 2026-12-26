@@ -41,7 +41,7 @@ Wants=network-online.target
 
 [Service]
 User=gsw-master
-ExecStart=/usr/bin/gsw-master serve
+ExecStart=/usr/bin/gsw-master serve --config /etc/gsw-master/config.json
 Restart=on-failure
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE

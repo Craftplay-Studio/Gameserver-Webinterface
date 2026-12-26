@@ -5,6 +5,7 @@
   <div style="min-width:220px">{{template "icon" .Game}}<strong>{{.Name}}</strong><div class="hint">{{.Game.Name}}</div></div>
   {{template "state" .Status}}
   <span class="mono">{{.Address}}</span>
+  <span class="hint">{{.PlayersText}} Spieler</span>
   <span class="right"></span>
   <a class="btn p" href="/server/{{.ID}}">Öffnen</a>
 </div>

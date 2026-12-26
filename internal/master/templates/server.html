@@ -4,6 +4,7 @@
   <div>{{template "icon" .D.Game}}</div>
   <div><h1>{{.D.Name}}</h1><div class="hint">{{.D.Game.Name}} · ID {{.D.ID}} · <span class="mono">{{.D.Address}}</span></div></div>
   <span class="right"></span>
+  {{if .D.Running}}<span class="st">{{.D.PlayersText}} Spieler</span>{{end}}
   {{template "state" .D.Status}}
   {{if .D.Perm.Start}}
     {{if .D.Running}}
@@ -144,6 +145,10 @@
 </form>
 <h2>Verwaltung</h2>
 <div class="box">
+  {{if .D.HasSlots}}
+  <form method="post" action="{{$base}}/slots" class="row f"><label for="slots">Slots (maximale Spieler)</label>
+    <input id="slots" type="number" name="slots" min="1" max="1000" value="{{if .D.Slots}}{{.D.Slots}}{{end}}" placeholder="wie im Spiel" style="width:140px" required><button>Speichern</button></form>
+  {{end}}
   {{if or .D.Accounts .D.Account}}
   <form method="post" action="{{$base}}/account" class="row f"><label for="acc">Steam-Zugang</label>
     <select id="acc" name="account" style="width:auto"><option value="0">anonym</option>{{range .D.Accounts}}<option value="{{.ID}}" {{if eq .ID $.D.Account}}selected{{end}}>{{.Label}}</option>{{end}}</select><button>Speichern</button></form>

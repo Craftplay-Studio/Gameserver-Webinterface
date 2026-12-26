@@ -24,18 +24,6 @@ func expandID(v serverRow, file string) string {
 	return strings.ReplaceAll(file, "{ID}", strconv.FormatInt(v.ID, 10))
 }
 
-func (w *Web) startRequest(v serverRow) proto.StartRequest {
-	vars := map[string]string{"ID": strconv.FormatInt(v.ID, 10), "NAME": v.Name}
-	for k, p := range v.Ports {
-		vars[k] = strconv.Itoa(p)
-	}
-	req := proto.StartRequest{Command: v.Command, Vars: vars, Env: v.Game.Env, MemoryMB: v.RAMMB}
-	for _, p := range v.Game.PortSettings {
-		req.Set = append(req.Set, proto.Setting{Path: expandID(v, p.File), Format: p.Format, Key: p.Key, Value: strconv.Itoa(v.Ports[p.Var])})
-	}
-	return req
-}
-
 // steamLogin returns the account of a server with its password, for the slave
 // only. It never reaches a page.
 func (w *Web) steamLogin(v serverRow, guard string) (*proto.SteamLogin, error) {
@@ -62,6 +50,14 @@ func (w *Web) install(v serverRow, update, backup bool, guard string) error {
 		req.Init = append(req.Init, f)
 	}
 	return slaveCall(v.Slave, 30*time.Second, "POST", apiPath(v)+"/install", req, nil)
+}
+
+func parseSlots(s string) (int, error) {
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	if err != nil || n < 1 || n > 1000 {
+		return 0, errors.New("Die Slots müssen eine Zahl von 1 bis 1000 sein.")
+	}
+	return n, nil
 }
 
 // --- the page ---
@@ -386,7 +382,7 @@ func allowed(action string, p Perm, admin bool) bool {
 		return p.Backups
 	case "update":
 		return p.Update
-	case "reinstall", "delete", "access", "account":
+	case "reinstall", "delete", "access", "account", "slots":
 		return admin
 	}
 	return false
@@ -439,7 +435,8 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 		}
 		msg = "Der Server wurde neu gestartet."
 	case "console":
-		err = slaveCall(v.Slave, 10*time.Second, "POST", path+"/command", proto.Console{Line: strings.TrimSpace(r.PostFormValue("line"))}, nil)
+		err = slaveCall(v.Slave, 15*time.Second, "POST", path+"/command",
+			proto.Console{Line: strings.TrimSpace(r.PostFormValue("line")), RCON: w.rcon(v)}, nil)
 		msg = "Befehl gesendet."
 		if err == nil {
 			time.Sleep(300 * time.Millisecond) // the answer should be on the next page
@@ -529,6 +526,13 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 	case "reinstall":
 		err = w.install(v, false, false, guard)
 		msg = "Die Installation läuft."
+	case "slots":
+		back += "?tab=admin"
+		var n int
+		if n, err = parseSlots(r.PostFormValue("slots")); err == nil {
+			err = w.store.SetSlots(v.ID, n)
+		}
+		msg = "Gespeichert. Die Slots gelten ab dem nächsten Start."
 	case "account":
 		back += "?tab=admin"
 		id, _ := strconv.ParseInt(r.PostFormValue("account"), 10, 64)

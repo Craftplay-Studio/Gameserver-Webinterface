@@ -4,7 +4,9 @@ package master
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -93,6 +95,7 @@ type Server struct {
 	Ports   map[string]int // placeholder name -> port number
 	AppID   int            // only for servers without a template
 	Account int64          // Steam account, 0 = anonymous
+	Slots   int            // maximum players, 0 = as the game has it
 }
 
 // Perm is what a user may do with one assigned server.
@@ -104,6 +107,7 @@ var ownerPerm = Perm{Start: true, Console: true, Settings: true, Mods: true}
 type Store struct {
 	db   *sql.DB
 	aead cipher.AEAD
+	key  []byte
 }
 
 func OpenStore(dir string) (*Store, error) {
@@ -144,7 +148,10 @@ func OpenStore(dir string) (*Store, error) {
 	if err := addColumn(db, "sessions", "actor", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return nil, err
 	}
-	return &Store{db, aead}, os.Chmod(path, 0o600)
+	if err := addColumn(db, "servers", "slots", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return nil, err
+	}
+	return &Store{db, aead, k}, os.Chmod(path, 0o600)
 }
 
 func addColumn(db *sql.DB, table, column, def string) error {
@@ -185,6 +192,18 @@ func migrate(db *sql.DB) error {
 }
 
 func (s *Store) Close() error { return s.db.Close() }
+
+// derive returns a secret for one purpose.
+func (s *Store) derive(purpose string) []byte {
+	m := hmac.New(sha256.New, s.key)
+	m.Write([]byte(purpose))
+	return m.Sum(nil)
+}
+
+func (s *Store) SetSlots(serverID int64, slots int) error {
+	_, err := s.db.Exec("UPDATE servers SET slots=? WHERE id=?", slots, serverID)
+	return err
+}
 
 // Seal and Open encrypt values that must be readable again (keys, passwords).
 func (s *Store) Seal(v string) []byte { return s.aead.Seal(nil, nil, []byte(v), nil) }
@@ -359,7 +378,7 @@ func (s *Store) DeleteSlave(id int64) error {
 }
 
 func (s *Store) Servers() ([]Server, error) {
-	rows, err := s.db.Query("SELECT id,slave_id,owner_id,name,game,ram,command,ports,app_id,account_id FROM servers ORDER BY id")
+	rows, err := s.db.Query("SELECT id,slave_id,owner_id,name,game,ram,command,ports,app_id,account_id,slots FROM servers ORDER BY id")
 	if err != nil {
 		return nil, err
 	}
@@ -368,7 +387,7 @@ func (s *Store) Servers() ([]Server, error) {
 	for rows.Next() {
 		var v Server
 		var ports string
-		if err := rows.Scan(&v.ID, &v.SlaveID, &v.OwnerID, &v.Name, &v.Game, &v.RAMMB, &v.Command, &ports, &v.AppID, &v.Account); err != nil {
+		if err := rows.Scan(&v.ID, &v.SlaveID, &v.OwnerID, &v.Name, &v.Game, &v.RAMMB, &v.Command, &ports, &v.AppID, &v.Account, &v.Slots); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(ports), &v.Ports); err != nil {
@@ -397,8 +416,8 @@ func (s *Store) UsedRAM(slaveID int64) (n int, err error) {
 
 func (s *Store) CreateServer(v Server) (int64, error) {
 	ports, _ := json.Marshal(v.Ports)
-	res, err := s.db.Exec("INSERT INTO servers(slave_id,owner_id,name,game,ram,command,ports,app_id,account_id) VALUES(?,?,?,?,?,?,?,?,?)",
-		v.SlaveID, v.OwnerID, v.Name, v.Game, v.RAMMB, v.Command, string(ports), v.AppID, v.Account)
+	res, err := s.db.Exec("INSERT INTO servers(slave_id,owner_id,name,game,ram,command,ports,app_id,account_id,slots) VALUES(?,?,?,?,?,?,?,?,?,?)",
+		v.SlaveID, v.OwnerID, v.Name, v.Game, v.RAMMB, v.Command, string(ports), v.AppID, v.Account, v.Slots)
 	if err != nil {
 		return 0, err
 	}

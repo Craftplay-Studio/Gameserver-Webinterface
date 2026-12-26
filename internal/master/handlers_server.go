@@ -50,6 +50,21 @@ type serverRow struct {
 func (r serverRow) Address() string  { return r.Slave.Host + ":" + strconv.Itoa(r.Ports["PORT"]) }
 func (r serverRow) Running() bool    { return r.Status.State == proto.StateRunning }
 func (r serverRow) Installing() bool { return r.Status.State == proto.StateInstalling }
+
+// HasSlots says whether the number of slots of this game can be set.
+func (r serverRow) HasSlots() bool { return r.Game.SlotFlag != "" || r.Game.SlotSetting != nil }
+
+// PlayersText is "3 / 16", with what the running server answers.
+func (r serverRow) PlayersText() string {
+	switch {
+	case r.Status.Slots > 0:
+		return fmt.Sprintf("%d / %d", r.Status.Players, r.Status.Slots)
+	case r.Slots > 0:
+		return fmt.Sprintf("– / %d", r.Slots)
+	}
+	return "–"
+}
+
 func (r serverRow) Working() bool {
 	return r.Status.State == proto.StateInstalling || r.Status.State == proto.StateBusy
 }
@@ -313,6 +328,7 @@ type wizardData struct {
 	RAMGB  int
 	Ports  map[string]int
 
+	Slots    int
 	AppID    int
 	Account  int64
 	Accounts []SteamAccount // without passwords
@@ -346,6 +362,14 @@ func (w *Web) wizardValues(get func(string) string, d *wizardData) error {
 	d.Game, d.AppID = t, app
 	if t.ID == games.Custom.ID && app == 0 {
 		return errors.New("Bitte die Steam-App-ID angeben.")
+	}
+	d.Slots = 0
+	if t.SlotFlag != "" || t.SlotSetting != nil {
+		n, err := parseSlots(get("slots"))
+		if err != nil {
+			return err
+		}
+		d.Slots = n
 	}
 	d.Account, _ = strconv.ParseInt(get("account"), 10, 64)
 	if d.Account != 0 {
@@ -446,6 +470,7 @@ func (w *Web) wizard(rw http.ResponseWriter, r *http.Request, s *session) {
 	if t, app, ok := chosenGame(q.Get); ok {
 		d.Game, d.AppID, d.Step = t, app, 2
 		d.RAMGB = t.DefaultRAM / 1024
+		d.Slots = t.DefaultSlots
 		d.Owner = s.user.ID
 		if step >= 3 {
 			if err := w.wizardValues(q.Get, &d); err != nil {
@@ -488,7 +513,7 @@ func (w *Web) createServer(rw http.ResponseWriter, r *http.Request, s *session) 
 		return
 	}
 	id, err := w.store.CreateServer(Server{SlaveID: d.Slave.ID, OwnerID: d.Owner, Name: d.Name, Game: d.Game.ID,
-		RAMMB: d.RAMGB * 1024, Command: newCommand(d.Game), Ports: d.Ports, AppID: d.AppID, Account: d.Account})
+		RAMMB: d.RAMGB * 1024, Command: newCommand(d.Game), Ports: d.Ports, AppID: d.AppID, Account: d.Account, Slots: d.Slots})
 	if err != nil {
 		fatal(rw, err)
 		return

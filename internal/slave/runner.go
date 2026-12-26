@@ -7,7 +7,9 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -50,7 +52,7 @@ func writeStdin(path, line string) error {
 	return err
 }
 
-// Exec replaces the current process with the game server. It is run by the
+// Exec runs the game server in a terminal and waits for it. It is run by the
 // systemd unit inside the sandbox ("gsw-slave run-server").
 func Exec(launchFile string) error {
 	b, err := os.ReadFile(launchFile)
@@ -61,30 +63,28 @@ func Exec(launchFile string) error {
 	if err := json.Unmarshal(b, &l); err != nil {
 		return err
 	}
-	logf, err := openLog(l.Log)
+	// systemd stops the whole unit; this process waits until the server has
+	// saved and ended. Notify, not Ignore: the server must keep the signals.
+	signals := make(chan os.Signal, 4)
+	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+	t, err := startTerminal(l)
 	if err != nil {
-		return err
-	}
-	if err := syscall.Dup3(int(logf.Fd()), 1, 0); err != nil {
-		return err
-	}
-	if err := syscall.Dup3(int(logf.Fd()), 2, 0); err != nil {
-		return err
-	}
-	if l.Stdin != "" {
-		in, err := openStdin(l.Stdin)
-		if err != nil {
-			return err
+		fmt.Fprintf(os.Stderr, "Start fehlgeschlagen: %s: %v\n", l.Argv[0], err)
+		if f, ferr := openLog(l.Log); ferr == nil {
+			fmt.Fprintf(f, "Start fehlgeschlagen: %v\n", err)
+			f.Close()
 		}
-		if err := syscall.Dup3(int(in.Fd()), 0, 0); err != nil {
-			return err
-		}
-	}
-	if err := os.Chdir(l.Dir); err != nil {
 		return err
 	}
-	err = syscall.Exec(l.Argv[0], l.Argv, l.Env)
-	fmt.Fprintf(os.Stderr, "Start fehlgeschlagen: %s: %v\n", l.Argv[0], err)
+	err = t.wait()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		if st, ok := exit.Sys().(syscall.WaitStatus); ok && st.Signaled() &&
+			(st.Signal() == syscall.SIGINT || st.Signal() == syscall.SIGTERM) {
+			return nil // stopped on request
+		}
+		os.Exit(max(exit.ExitCode(), 1))
+	}
 	return err
 }
 
@@ -187,32 +187,17 @@ func (p *Process) Start(id int64, launchFile string, _ int) error {
 	if err := os.MkdirAll(filepath.Dir(l.Log), 0o700); err != nil {
 		return err
 	}
-	logf, err := openLog(l.Log)
+	t, err := startTerminal(l)
 	if err != nil {
 		return err
 	}
-	cmd := &exec.Cmd{Path: l.Argv[0], Args: l.Argv, Env: l.Env, Dir: l.Dir, Stdout: logf, Stderr: logf,
-		SysProcAttr: &syscall.SysProcAttr{Setpgid: true}}
-	if l.Stdin != "" {
-		in, err := openStdin(l.Stdin)
-		if err != nil {
-			logf.Close()
-			return err
-		}
-		defer in.Close() // the child keeps its own descriptor
-		cmd.Stdin = in
-	}
-	if err := cmd.Start(); err != nil {
-		logf.Close()
-		return err
-	}
+	cmd := t.cmd
 	pr := &proc{cmd: cmd, done: make(chan struct{})}
 	p.mu.Lock()
 	p.procs[id] = pr
 	p.mu.Unlock()
 	go func() {
-		err := cmd.Wait()
-		logf.Close()
+		err := t.wait()
 		p.mu.Lock()
 		pr.failed = err != nil
 		p.mu.Unlock()
@@ -300,7 +285,7 @@ func tailFile(f *os.File, max int) []string {
 		}
 	}
 	b, _ := io.ReadAll(io.LimitReader(f, window))
-	lines := strings.Split(strings.TrimRight(strings.ToValidUTF8(string(b), "?"), "\n"), "\n")
+	lines := strings.Split(strings.TrimRight(clean(string(b)), "\n"), "\n")
 	if st.Size() > window && len(lines) > 1 {
 		lines = lines[1:]
 	}
@@ -308,4 +293,14 @@ func tailFile(f *os.File, max int) []string {
 		lines = lines[len(lines)-max:]
 	}
 	return lines
+}
+
+// terminalCodes are colours, cursor movements and window titles.
+var terminalCodes = regexp.MustCompile(`\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b.|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]`)
+
+// clean turns terminal output into plain lines.
+func clean(s string) string {
+	s = terminalCodes.ReplaceAllString(strings.ToValidUTF8(s, "?"), "")
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	return strings.ReplaceAll(s, "\r", "\n")
 }

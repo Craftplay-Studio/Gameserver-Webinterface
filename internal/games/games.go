@@ -34,6 +34,13 @@ type Template struct {
 	Note        string
 	LogFile     string // shown in the console, for servers that print little
 
+	DefaultSlots int
+	SlotFlag     string       // argument of the start command that takes the slots
+	SlotSetting  *PortSetting // or the line of a configuration file
+	Query        string       // port variable that answers Steam server queries
+	QueryOffset  int
+	RCON         string // how the remote console is switched on: "source", "ark", "rust", "palworld", "zomboid"
+
 	Fields       []Field          // settings form
 	Files        []string         // main configuration files, {ID} is replaced
 	Init         []proto.InitFile // written after installation if missing, {NAME} is replaced
@@ -64,14 +71,14 @@ var Templates = []Template{
 		ID: "cs2", Name: "Counter-Strike 2", Short: "CS", Color: "#a3661a", AppID: 730,
 		Ports:      []PortDef{{"PORT", "Spielport (UDP und TCP)", "udp", 27015}},
 		DefaultRAM: 4096, DiskGB: 70,
-		Command: `./game/bin/linuxsteamrt64/cs2 -dedicated -port {PORT} -maxplayers 16 +hostname "{NAME}" +map de_dust2`,
-		Env:     []string{"LD_LIBRARY_PATH={DIR}/game/bin/linuxsteamrt64"},
-		Note:    "Für die öffentliche Serverliste braucht CS2 ein Game-Server-Login-Token (Einstellungen).",
-		Console: true,
-		Files:   []string{cs2Cfg},
+		Command:      `./game/bin/linuxsteamrt64/cs2 -dedicated -port {PORT} -maxplayers 16 +hostname "{NAME}" +map de_dust2`,
+		Env:          []string{"LD_LIBRARY_PATH={DIR}/game/bin/linuxsteamrt64"},
+		Note:         "Für die öffentliche Serverliste braucht CS2 ein Game-Server-Login-Token (Einstellungen).",
+		Console:      true,
+		DefaultSlots: 16, SlotFlag: "-maxplayers", Query: "PORT", RCON: "source",
+		Files: []string{cs2Cfg},
 		Fields: []Field{
 			arg("+sv_setsteamaccount", "Game-Server-Login-Token"),
-			number("-maxplayers", "Maximale Spieler", "arg", ""),
 			arg("+map", "Startkarte"),
 			arg("+host_workshop_map", "Workshop-Karte (ID, leer = keine)"),
 			{Key: "+game_mode", Label: "Spielmodus", Format: "arg", Options: []string{"0|Gelegenheit", "1|Wettkampf", "2|Wingman"}},
@@ -87,13 +94,12 @@ var Templates = []Template{
 			{"QUERYPORT", "Query-Port (UDP)", "udp", 28017},
 		},
 		DefaultRAM: 12288, DiskGB: 15,
-		Command:     `./RustDedicated -batchmode -nographics +server.port {PORT} +server.queryport {QUERYPORT} +rcon.port {RCONPORT} +rcon.password "{SECRET}" +rcon.web 1 +server.identity "{ID}" +server.hostname "{NAME}" +server.maxplayers 50 +server.worldsize 3500`,
-		Env:         []string{"LD_LIBRARY_PATH={DIR}:{DIR}/RustDedicated_Data/Plugins/x86_64"},
-		NeedsSecret: true,
-		Note:        "Befehle gehen bei Rust über RCON.",
-		Files:       []string{rustCfg},
+		Command:      `./RustDedicated -batchmode -nographics +server.port {PORT} +server.queryport {QUERYPORT} +rcon.port {RCONPORT} +rcon.password "{SECRET}" +rcon.web 1 +server.identity "{ID}" +server.hostname "{NAME}" +server.maxplayers 50 +server.worldsize 3500`,
+		Env:          []string{"LD_LIBRARY_PATH={DIR}:{DIR}/RustDedicated_Data/Plugins/x86_64"},
+		NeedsSecret:  true,
+		DefaultSlots: 50, SlotFlag: "+server.maxplayers", Query: "QUERYPORT", RCON: "rust", Console: true,
+		Files: []string{rustCfg},
 		Fields: []Field{
-			number("+server.maxplayers", "Maximale Spieler", "arg", ""),
 			number("+server.worldsize", "Kartengröße", "arg", ""),
 			number("+server.seed", "Karten-Seed", "arg", ""),
 			arg("+rcon.password", "RCON-Passwort"),
@@ -110,7 +116,8 @@ var Templates = []Template{
 		Command:     `./valheim_server.x86_64 -nographics -batchmode -name "{NAME}" -port {PORT} -world "Dedicated" -password "{SECRET}" -savedir "{DIR}/saves" -public 1`,
 		Env:         []string{"LD_LIBRARY_PATH={DIR}/linux64", "SteamAppId=892970"},
 		NeedsSecret: true,
-		Note:        "Der Query-Port ist immer Spielport + 1.",
+		Query:       "QUERYPORT",
+		Note:        "Der Query-Port ist immer Spielport + 1. Valheim erlaubt fest 10 Spieler.",
 		Fields: []Field{
 			arg("-name", "Name in der Serverliste"),
 			arg("-password", "Server-Passwort (mindestens 5 Zeichen)"),
@@ -129,6 +136,7 @@ var Custom = Template{
 	Ports:      []PortDef{{"PORT", "Spielport", "udp", 27015}},
 	DefaultRAM: 4096,
 	Console:    true,
+	Query:      "PORT",
 	Note:       "Startbefehl selbst eintragen, zum Beispiel ./server -port {PORT}.",
 }
 

@@ -33,11 +33,42 @@ func (a *Agent) command(w http.ResponseWriter, r *http.Request, id int64) {
 		fail(w, http.StatusConflict, "Der Server läuft nicht")
 		return
 	}
-	if err := writeStdin(filepath.Join(a.logDir(id), "stdin"), req.Line); err != nil {
+	if req.RCON == nil {
+		if err := writeStdin(filepath.Join(a.logDir(id), "stdin"), req.Line); err != nil {
+			fail(w, http.StatusConflict, err.Error())
+			return
+		}
+		reply(w, proto.Log{})
+		return
+	}
+	answer, err := rconCommand(*req.RCON, req.Line)
+	if err != nil {
 		fail(w, http.StatusConflict, err.Error())
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	a.remember(id, req.Line, clean(answer))
+	reply(w, proto.Log{})
+}
+
+// remember keeps the last remote console exchanges of a server, so that they
+// show up in the web console.
+func (a *Agent) remember(id int64, line, answer string) {
+	lines := []string{time.Now().Format("15:04:05") + " > " + line}
+	if answer = strings.TrimRight(answer, "\n"); answer == "" {
+		lines = append(lines, "(keine Antwort)")
+	} else {
+		lines = append(lines, strings.Split(answer, "\n")...)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	all := append(a.answers[id], lines...)
+	a.answers[id] = all[max(0, len(all)-200):]
+}
+
+func (a *Agent) remembered(id int64) []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.answers[id])
 }
 
 // --- backups ---
@@ -232,14 +263,20 @@ func writeInitFiles(dir string, files []proto.InitFile) error {
 func applySettings(dir string, set []proto.Setting) error {
 	for _, v := range set {
 		c, err := readConfig(dir, v.Path)
+		if errors.Is(err, os.ErrNotExist) {
+			if !v.Create {
+				continue // the game writes the file at its first start
+			}
+			c, err = "", nil
+		}
 		if err != nil {
 			return fmt.Errorf("%s: %w", v.Path, err)
 		}
-		n, err := settings.Set(v.Format, c, "", v.Key, v.Value)
+		n, err := settings.Set(v.Format, c, v.Section, v.Key, v.Value)
 		if err != nil {
 			return err
 		}
-		if n != c {
+		if n != c || c == "" {
 			if err := saveConfig(dir, v.Path, n); err != nil {
 				return err
 			}

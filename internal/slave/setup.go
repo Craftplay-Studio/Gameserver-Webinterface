@@ -29,7 +29,7 @@ Wants=network-online.target
 
 [Service]
 User=%s
-ExecStart=/usr/bin/gsw-slave serve
+ExecStart=/usr/bin/gsw-slave serve --config /etc/gsw-slave/config.json
 Restart=on-failure
 NoNewPrivileges=yes
 ProtectSystem=full

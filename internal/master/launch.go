@@ -1,0 +1,115 @@
+package master
+
+import (
+	"encoding/base32"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/cmdline"
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/proto"
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/settings"
+)
+
+var (
+	maxPlayersOption = regexp.MustCompile(`MaxPlayers=\d+`)
+	adminPassword    = regexp.MustCompile(`ServerAdminPassword=([^?"'\s]+)`)
+)
+
+// withSlots puts the number of slots into the start command. The stored command
+// stays as it is, so that the slots cannot be changed by editing it.
+func withSlots(command, flag string, slots int) string {
+	n := strconv.Itoa(slots)
+	switch {
+	case strings.HasPrefix(flag, "?"): // part of the ARK map argument
+		if maxPlayersOption.MatchString(command) {
+			return maxPlayersOption.ReplaceAllString(command, "MaxPlayers="+n)
+		}
+		return strings.Replace(command, "?Port=", "?MaxPlayers="+n+"?Port=", 1)
+	case strings.HasSuffix(flag, "="): // one argument, Satisfactory
+		if i := strings.Index(command, flag); i >= 0 {
+			rest := command[i+len(flag):]
+			return command[:i+len(flag)] + n + strings.TrimLeft(rest, "0123456789")
+		}
+		return command + " " + flag + n
+	}
+	if out, err := cmdline.SetArg(command, flag, n); err == nil {
+		return out
+	}
+	return command
+}
+
+// rconPort and rconPassword are derived, so that they need no storage.
+func rconPort(v serverRow) int { return 30000 + int(v.ID%30000) }
+
+func (w *Web) rconPassword(v serverRow) string {
+	return base32.StdEncoding.EncodeToString(w.store.derive("rcon " + strconv.FormatInt(v.ID, 10)))[:20]
+}
+
+// iniValue reads one value of a configuration file, "" if it is not there.
+func iniValue(v serverRow, format, file, key string) string {
+	var f proto.File
+	if slaveCall(v.Slave, 10*time.Second, "GET", apiPath(v)+"/file?path="+url.QueryEscape(expandID(v, file)), nil, &f) != nil {
+		return ""
+	}
+	value, _ := settings.Get(format, f.Content, key)
+	return value
+}
+
+// rcon returns the remote console of a server, nil if commands are typed into
+// its terminal.
+func (w *Web) rcon(v serverRow) *proto.RCON {
+	r := &proto.RCON{Port: rconPort(v)}
+	switch v.Game.RCON {
+	case "ark":
+		if m := adminPassword.FindStringSubmatch(v.Command); m != nil {
+			r.Password = m[1]
+		} else {
+			r.Password = iniValue(v, settings.Ini, v.Game.Files[0], "ServerAdminPassword")
+		}
+	case "palworld":
+		if r.Password = iniValue(v, settings.Tuple, v.Game.Files[0], "AdminPassword"); r.Password == "" {
+			r.Password = w.rconPassword(v)
+		}
+	default:
+		return nil
+	}
+	return r
+}
+
+func (w *Web) startRequest(v serverRow) proto.StartRequest {
+	vars := map[string]string{"ID": strconv.FormatInt(v.ID, 10), "NAME": v.Name}
+	for k, p := range v.Ports {
+		vars[k] = strconv.Itoa(p)
+	}
+	req := proto.StartRequest{Command: v.Command, Vars: vars, Env: v.Game.Env, MemoryMB: v.RAMMB}
+	set := func(file, format, section, key, value string, create bool) {
+		req.Set = append(req.Set, proto.Setting{Path: expandID(v, file), Format: format, Section: section, Key: key, Value: value, Create: create})
+	}
+	for _, p := range v.Game.PortSettings {
+		set(p.File, p.Format, "", p.Key, strconv.Itoa(v.Ports[p.Var]), false)
+	}
+	if v.Slots > 0 {
+		if v.Game.SlotFlag != "" {
+			req.Command = withSlots(req.Command, v.Game.SlotFlag, v.Slots)
+		}
+		if s := v.Game.SlotSetting; s != nil {
+			set(s.File, s.Format, "", s.Key, strconv.Itoa(v.Slots), false)
+		}
+	}
+	switch v.Game.RCON {
+	case "ark":
+		set(v.Game.Files[0], settings.Ini, "ServerSettings", "RCONEnabled", "True", true)
+		set(v.Game.Files[0], settings.Ini, "ServerSettings", "RCONPort", strconv.Itoa(rconPort(v)), true)
+	case "palworld":
+		set(v.Game.Files[0], settings.Tuple, "", "RCONEnabled", "True", false)
+		set(v.Game.Files[0], settings.Tuple, "", "RCONPort", strconv.Itoa(rconPort(v)), false)
+		set(v.Game.Files[0], settings.Tuple, "", "AdminPassword", w.rcon(v).Password, false)
+	}
+	if q := v.Game.Query; q != "" {
+		req.QueryPort = v.Ports[q] + v.Game.QueryOffset
+	}
+	return req
+}

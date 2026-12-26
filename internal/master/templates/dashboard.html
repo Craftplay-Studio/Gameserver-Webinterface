@@ -12,10 +12,10 @@
 </div>
 <div class="box flush">
 <table>
-  <tr><th>Server</th><th>Spiel</th><th>Slave</th><th>Port</th><th>Besitzer</th><th>Status</th><th>RAM</th></tr>
+  <tr><th>Server</th><th>Spiel</th><th>Slave</th><th>Port</th><th>Besitzer</th><th>Spieler</th><th>Status</th><th>RAM</th></tr>
   {{range .D.Servers}}
-  <tr><td>{{template "icon" .Game}}<a href="/admin/server/{{.ID}}">{{.Name}}</a></td><td>{{.Game.Name}}</td><td>{{.Slave.Name}}</td><td class="mono">{{index .Ports "PORT"}}</td><td>{{.Owner}}</td><td>{{template "state" .Status}}</td><td>{{if .Status.MemMB}}{{gb1 .Status.MemMB}} GB{{else}}–{{end}}</td></tr>
-  {{else}}<tr><td colspan="7">Noch kein Gameserver.</td></tr>{{end}}
+  <tr><td>{{template "icon" .Game}}<a href="/admin/server/{{.ID}}">{{.Name}}</a></td><td>{{.Game.Name}}</td><td>{{.Slave.Name}}</td><td class="mono">{{index .Ports "PORT"}}</td><td>{{.Owner}}</td><td>{{.PlayersText}}</td><td>{{template "state" .Status}}</td><td>{{if .Status.MemMB}}{{gb1 .Status.MemMB}} GB{{else}}–{{end}}</td></tr>
+  {{else}}<tr><td colspan="8">Noch kein Gameserver.</td></tr>{{end}}
 </table>
 </div>
 {{end}}

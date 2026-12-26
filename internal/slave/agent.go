@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/cmdline"
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/proto"
@@ -36,13 +37,14 @@ type Agent struct {
 	runner  Runner
 	Version string
 
-	mu    sync.Mutex
-	jobs  map[int64]*job // running or failed tasks
-	steam sync.Mutex     // one SteamCMD at a time
+	mu      sync.Mutex
+	jobs    map[int64]*job     // running or failed tasks
+	answers map[int64][]string // remote console, newest last
+	steam   sync.Mutex         // one SteamCMD at a time
 }
 
 func NewAgent(cfg Config, token string, r Runner, version string) (*Agent, error) {
-	a := &Agent{cfg: cfg, token: token, runner: r, Version: version, jobs: map[int64]*job{}}
+	a := &Agent{cfg: cfg, token: token, runner: r, Version: version, jobs: map[int64]*job{}, answers: map[int64][]string{}}
 	for _, d := range []string{a.serverRoot(), filepath.Join(cfg.Home, "backups"), filepath.Join(cfg.State, "run"),
 		filepath.Join(cfg.State, "logs"), filepath.Join(cfg.State, "installed"), filepath.Join(cfg.State, "desired")} {
 		if err := os.MkdirAll(d, 0o750); err != nil {
@@ -209,6 +211,9 @@ func (a *Agent) status(id int64) proto.ServerStatus {
 		switch s.State {
 		case proto.StateRunning:
 			s.MemMB = a.runner.MemoryMB(id)
+			if port := a.queryPort(id); port > 0 {
+				s.Players, s.Slots, _ = queryPlayers(port, 300*time.Millisecond)
+			}
 		case proto.StateError:
 			s.Message = "Der Server hat sich mit einem Fehler beendet, siehe Protokoll"
 		}
@@ -235,10 +240,18 @@ func (a *Agent) list(w http.ResponseWriter, _ *http.Request) {
 			seen[id] = true
 		}
 	}
-	out := []proto.ServerStatus{}
+	out := make([]proto.ServerStatus, 0, len(seen))
+	var wg sync.WaitGroup
+	var mu sync.Mutex
 	for id := range seen {
-		out = append(out, a.status(id))
+		wg.Go(func() { // a server query may take a moment
+			s := a.status(id)
+			mu.Lock()
+			out = append(out, s)
+			mu.Unlock()
+		})
 	}
+	wg.Wait()
 	reply(w, out)
 }
 
@@ -365,6 +378,14 @@ func (a *Agent) setLaunch(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// queryPort is taken from the last start request.
+func (a *Agent) queryPort(id int64) int {
+	var req proto.StartRequest
+	b, _ := os.ReadFile(a.requestFile(id))
+	_ = json.Unmarshal(b, &req)
+	return req.QueryPort
+}
+
 func (a *Agent) launch(id int64, req proto.StartRequest) (Launch, error) {
 	dir := a.serverDir(id)
 	l := Launch{Dir: dir, Log: filepath.Join(a.logDir(id), "server.log"), Stdin: filepath.Join(a.logDir(id), "stdin")}
@@ -428,6 +449,9 @@ func (a *Agent) start(w http.ResponseWriter, r *http.Request, id int64) {
 	err = a.saveLaunch(id, req, l)
 	if err == nil {
 		err = a.runner.Start(id, a.launchFile(id), req.MemoryMB)
+		a.mu.Lock()
+		delete(a.answers, id) // a new run, a new console
+		a.mu.Unlock()
 	}
 	if err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())
@@ -487,7 +511,12 @@ func (a *Agent) log(w http.ResponseWriter, r *http.Request, id int64) {
 	}
 	lines := tail(filepath.Join(a.logDir(id), name), 200)
 	if file := r.URL.Query().Get("file"); name == "server.log" && filepath.IsLocal(file) {
-		lines = append(lines, tailInside(a.serverDir(id), file, 200)...)
+		if len(lines) < 5 { // the server prints little, show its own log
+			lines = append(lines, tailInside(a.serverDir(id), file, 200)...)
+		}
+	}
+	if name == "server.log" {
+		lines = append(lines, a.remembered(id)...)
 	}
 	reply(w, proto.Log{Lines: lines})
 }

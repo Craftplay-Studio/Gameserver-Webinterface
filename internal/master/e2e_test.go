@@ -468,7 +468,7 @@ func stage2(t *testing.T, admin, user *browser, web *Web, home, sid, lid string)
 	web.workshop = func(ids []uint64) (map[uint64]workshopItem, error) {
 		return map[uint64]workshopItem{1559212036: {"CF", 221100, 100}, 5: {"Falsch", 4000, 1}}, nil
 	}
-	create := []string{"game", "dayz", "slave", sid, "ram", "4", "name", "Chernarus", "owner", lid, "port_PORT", "42302", "port_QUERYPORT", "42316"}
+	create := []string{"slots", "20", "game", "dayz", "slave", sid, "ram", "4", "name", "Chernarus", "owner", lid, "port_PORT", "42302", "port_QUERYPORT", "42316"}
 	_, _, body = admin.post("/admin/servers", create...)
 	want(t, body, "braucht einen Steam-Zugang")
 	_, _, body = admin.post("/admin/steam", "label", "Serverkonto", "user", "craft_server", "password", "streng geheim!")
@@ -502,6 +502,14 @@ func stage2(t *testing.T, admin, user *browser, web *Web, home, sid, lid string)
 	_, _, body = admin.post(p + "/start")
 	want(t, body, "Der Server wurde gestartet.")
 	waitFor(t, admin, p, "-mod=@1559212036")
+	if c, _ := os.ReadFile(filepath.Join(dz, "serverDZ.cfg")); !strings.Contains(string(c), "maxPlayers = 20;") {
+		t.Fatalf("slots not written: %s", c)
+	}
+	_, _, body = admin.get("/admin/servers")
+	want(t, body, "– / 20")
+	if code, _, _ := user.post("/server/1002/slots", "slots", "999"); code != http.StatusForbidden {
+		t.Fatal("user may change the slots", code)
+	}
 	if c, _ := os.ReadFile(filepath.Join(dz, "serverDZ.cfg")); !strings.Contains(string(c), "steamQueryPort = 42316;") {
 		t.Fatalf("query port not written: %s", c)
 	}
@@ -513,7 +521,7 @@ func stage2(t *testing.T, admin, user *browser, web *Web, home, sid, lid string)
 
 	// Any other Steam server by app ID.
 	_, p, body = admin.post("/admin/servers", "game", "custom", "appid", "222860", "slave", sid, "ram", "1", "name", "L4D2",
-		"owner", lid, "port_PORT", "42015")
+		"owner", lid, "port_PORT", "42015", "slots", "8")
 	if p != "/admin/server/1003" {
 		t.Fatalf("custom server not created: %s\n%s", p, body)
 	}
