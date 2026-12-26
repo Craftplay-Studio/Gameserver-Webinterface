@@ -2,7 +2,6 @@ package slave
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io/fs"
 	"net/http"
@@ -21,7 +20,10 @@ import (
 type installedMod struct {
 	proto.Mod
 	Kind  string   `json:"kind"`
-	Names []string `json:"names"` // Project Zomboid mod IDs inside the item
+	Names []string `json:"names"` // Project Zomboid mod IDs or .pak files inside the item
+	App   int      `json:"app"`
+	Path  string   `json:"path"`
+	Files []string `json:"files"` // files and folders to delete with the mod
 }
 
 func (a *Agent) modsFile(id int64) string {
@@ -43,6 +45,14 @@ func (a *Agent) saveMods(id int64, mods []installedMod) error {
 }
 
 func modFolder(id uint64) string { return "@" + strconv.FormatUint(id, 10) }
+
+// modIDs are the installed mods in load order.
+func modIDs(mods []installedMod) (out []string) {
+	for _, m := range mods {
+		out = append(out, strconv.FormatUint(m.ID, 10))
+	}
+	return out
+}
 
 // modParameter is the value of {MODS} in start commands.
 func (a *Agent) modParameter(id int64) string {
@@ -68,10 +78,15 @@ func (a *Agent) installMods(w http.ResponseWriter, r *http.Request, id int64) {
 	if !decode(w, r, &req) {
 		return
 	}
-	if len(req.Mods) == 0 || len(req.Mods) > 200 || req.GameApp <= 0 ||
-		(req.Kind != proto.ModsFolder && req.Kind != proto.ModsZomboid) {
+	if len(req.Mods) == 0 || len(req.Mods) > 200 || req.GameApp <= 0 || req.Kind == "" || req.Path != "" && !filepath.IsLocal(req.Path) {
 		fail(w, http.StatusBadRequest, "ungültige Anfrage")
 		return
+	}
+	if file := map[string]string{proto.ModsBaro: baroConfig, proto.ModsKF2: req.Path}[req.Kind]; file != "" {
+		if _, err := os.Stat(filepath.Join(a.serverDir(id), file)); err != nil {
+			fail(w, http.StatusConflict, "Dieses Spiel legt seine Mod-Liste beim ersten Start an. Bitte den Server einmal starten")
+			return
+		}
 	}
 	// The server is stopped while its mod files change.
 	accepted(w, a.startJob(id, proto.StateBusy, "Mods werden geladen", true, func(j *job) error {
@@ -80,32 +95,26 @@ func (a *Agent) installMods(w http.ResponseWriter, r *http.Request, id int64) {
 }
 
 func (a *Agent) doInstallMods(id int64, req proto.ModsRequest, j *job) error {
-	dir := a.serverDir(id)
 	if err := os.MkdirAll(a.logDir(id), 0o700); err != nil {
 		return err
 	}
+	a.addPaths(id, req.Path)
 	for i, m := range req.Mods {
-		label := fmt.Sprintf("Mod %d von %d wird geladen", i+1, len(req.Mods))
-		command := fmt.Sprintf("workshop_download_item %d %d validate", req.GameApp, m.ID)
-		err := a.steamRun(dir, req.Steam, false, []string{command}, fmt.Sprintf("Success. Downloaded item %d", m.ID),
-			filepath.Join(a.logDir(id), "install.log"), func(_ string, p int) { a.report(j, label, p) })
-		if err != nil {
-			return fmt.Errorf("Mod %d: %w", m.ID, err)
-		}
-		n := installedMod{Mod: m, Kind: req.Kind}
+		n := installedMod{Mod: m, Kind: req.Kind, App: req.GameApp, Path: req.Path}
 		n.Installed = time.Now().Unix()
-		content := fmt.Sprintf("steamapps/workshop/content/%d/%d", req.GameApp, m.ID)
-		switch req.Kind {
-		case proto.ModsFolder:
-			err = linkMod(dir, content, m.ID)
-		case proto.ModsZomboid:
-			n.Names = zomboidNames(dir, content)
-		}
-		if err != nil {
-			return err
+		if proto.ModsBySlave(req.Kind) {
+			label := fmt.Sprintf("Mod %d von %d wird geladen", i+1, len(req.Mods))
+			if err := a.loadMod(id, req, &n, func(p int) { a.report(j, label, p) }); err != nil {
+				return fmt.Errorf("Mod %d: %w", m.ID, err)
+			}
 		}
 		mods := a.loadMods(id)
 		if at := slices.IndexFunc(mods, func(x installedMod) bool { return x.ID == m.ID }); at >= 0 {
+			for _, f := range mods[at].Files { // names inside a mod may change
+				if !slices.Contains(n.Files, f) {
+					a.dropFile(id, f)
+				}
+			}
 			mods[at] = n
 		} else {
 			mods = append(mods, n)
@@ -114,10 +123,53 @@ func (a *Agent) doInstallMods(id int64, req proto.ModsRequest, j *job) error {
 			return err
 		}
 	}
-	if req.Kind == proto.ModsZomboid {
-		return a.zomboidIni(id, req.Ini, nil)
+	return a.listMods(id, nil)
+}
+
+// loadMod downloads one item and puts it where the game looks for it.
+func (a *Agent) loadMod(id int64, req proto.ModsRequest, n *installedMod, progress func(int)) error {
+	dir := a.serverDir(id)
+	command := fmt.Sprintf("workshop_download_item %d %d validate", req.GameApp, n.ID)
+	err := a.steamRun(dir, req.Steam, false, []string{command}, fmt.Sprintf("Success. Downloaded item %d", n.ID),
+		filepath.Join(a.logDir(id), "install.log"), func(_ string, p int) { progress(p) })
+	if err != nil {
+		return err
 	}
+	content := modContent(req.GameApp, n.ID)
+	switch req.Kind {
+	case proto.ModsFolder:
+		return linkMod(dir, content, n.ID)
+	case proto.ModsZomboid:
+		n.Names = zomboidNames(dir, content)
+		return nil
+	case proto.ModsHurt:
+		return nil // loaded from where SteamCMD puts it
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err := placeMod(root, content, n); err != nil {
+		return err
+	}
+	// The files have moved. Without this SteamCMD would miss them.
+	_ = root.RemoveAll(content)
+	_ = root.Remove(fmt.Sprintf("steamapps/workshop/appworkshop_%d.acf", req.GameApp))
 	return nil
+}
+
+func modContent(app int, id uint64) string {
+	return fmt.Sprintf("steamapps/workshop/content/%d/%d", app, id)
+}
+
+func (a *Agent) dropFile(id int64, name string) {
+	if root, err := os.OpenRoot(a.serverDir(id)); err == nil {
+		if name != "" && name != "." {
+			_ = root.RemoveAll(name)
+		}
+		root.Close()
+	}
 }
 
 // linkMod makes a downloaded item loadable for Arma 3 and DayZ: a folder @ID,
@@ -191,88 +243,58 @@ func zomboidNames(dir, content string) (out []string) {
 	return out
 }
 
-// zomboidIni lists the installed mods in the server's ini file. The entries of
-// removed mods are taken out, anything added by hand stays.
-func (a *Agent) zomboidIni(id int64, ini string, removed []installedMod) error {
-	dir := a.serverDir(id)
-	content, err := readConfig(dir, ini)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	var items, names, dropItems, dropNames []string
-	for _, m := range a.loadMods(id) {
-		items = append(items, strconv.FormatUint(m.ID, 10))
-		names = append(names, m.Names...)
-	}
-	for _, m := range removed {
-		dropItems = append(dropItems, strconv.FormatUint(m.ID, 10))
-		dropNames = append(dropNames, m.Names...)
-	}
-	content = mergeList(content, "WorkshopItems", items, dropItems)
-	content = mergeList(content, "Mods", names, dropNames)
-	return saveConfig(dir, ini, content)
-}
-
-// mergeList edits a line "key=a;b;c".
-func mergeList(content, key string, add, drop []string) string {
-	lines := strings.Split(strings.TrimRight(content, "\n"), "\n")
-	at := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, key+"=") })
-	var cur []string
-	if at >= 0 {
-		for _, v := range strings.Split(strings.TrimSpace(strings.TrimPrefix(lines[at], key+"=")), ";") {
-			if v != "" && !slices.Contains(drop, v) {
-				cur = append(cur, v)
-			}
+// addPaths completes what versions before 0.11.0 did not store.
+func (a *Agent) addPaths(id int64, path string) {
+	mods := a.loadMods(id)
+	for i := range mods {
+		if mods[i].Path == "" {
+			mods[i].Path = path
 		}
 	}
-	for _, v := range add {
-		if !slices.Contains(cur, v) {
-			cur = append(cur, v)
-		}
+	if len(mods) > 0 {
+		_ = a.saveMods(id, mods)
 	}
-	line := key + "=" + strings.Join(cur, ";")
-	switch {
-	case at >= 0:
-		lines[at] = line
-	case content == "":
-		lines = []string{line}
-	default:
-		lines = append(lines, line)
-	}
-	return strings.Join(lines, "\n") + "\n"
 }
 
+// removeMods takes mods out and sorts the others.
 func (a *Agent) removeMods(w http.ResponseWriter, r *http.Request, id int64) {
 	var req proto.ModsRequest
 	if !decode(w, r, &req) {
 		return
 	}
-	if a.busy(id) {
-		fail(w, http.StatusConflict, errBusy.Error())
+	// The server is stopped, because some games write their list at the end.
+	if req.Path != "" && !filepath.IsLocal(req.Path) {
+		fail(w, http.StatusBadRequest, "ungültige Anfrage")
 		return
 	}
-	var keep, removed []installedMod
-	for _, m := range a.loadMods(id) {
-		if slices.ContainsFunc(req.Mods, func(x proto.Mod) bool { return x.ID == m.ID }) {
-			removed = append(removed, m)
-		} else {
-			keep = append(keep, m)
+	accepted(w, a.startJob(id, proto.StateBusy, "Mods werden geändert", true, func(*job) error {
+		a.addPaths(id, req.Path)
+		var keep, removed []installedMod
+		for _, m := range a.loadMods(id) {
+			if slices.ContainsFunc(req.Mods, func(x proto.Mod) bool { return x.ID == m.ID }) {
+				removed = append(removed, m)
+			} else {
+				keep = append(keep, m)
+			}
 		}
-	}
-	err := a.saveMods(id, keep)
-	if root, rerr := os.OpenRoot(a.serverDir(id)); rerr == nil {
+		place := func(m installedMod) int {
+			if at := slices.Index(req.Order, m.ID); at >= 0 {
+				return at
+			}
+			return len(req.Order)
+		}
+		slices.SortStableFunc(keep, func(x, y installedMod) int { return place(x) - place(y) })
+		if err := a.saveMods(id, keep); err != nil {
+			return err
+		}
 		for _, m := range removed {
-			_ = root.Remove(modFolder(m.ID))
-			_ = root.RemoveAll(fmt.Sprintf("steamapps/workshop/content/%d/%d", req.GameApp, m.ID))
+			if m.Kind == proto.ModsFolder {
+				a.dropFile(id, modFolder(m.ID))
+			}
+			for _, f := range append(m.Files, modContent(req.GameApp, m.ID)) {
+				a.dropFile(id, f)
+			}
 		}
-		root.Close()
-	}
-	if err == nil && req.Kind == proto.ModsZomboid {
-		err = a.zomboidIni(id, req.Ini, removed)
-	}
-	if err != nil {
-		fail(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+		return a.listMods(id, removed)
+	}))
 }

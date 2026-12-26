@@ -262,22 +262,52 @@ type File struct {
 
 // Kinds of Workshop mods, they differ in how a server loads them.
 const (
+	// The slave downloads these with SteamCMD.
 	ModsFolder  = "folder"  // Arma 3 and DayZ: @folder and -mod={MODS}
 	ModsZomboid = "zomboid" // Project Zomboid: WorkshopItems= and Mods= in the ini
+	ModsArk     = "ark"     // unpacked into Content/Mods, ?GameModIds=
+	ModsDir     = "dir"     // one folder per mod in Path
+	ModsPlugin  = "plugin"  // like ModsDir, but a single folder in the item is the mod
+	ModsBaro    = "baro"    // LocalMods and config_player.xml
+	ModsConan   = "conan"   // .pak files and modlist.txt
+	ModsPak     = "pak"     // .pak files in Path
+	ModsVPK     = "vpk"     // .vpk files in Path
+	ModsHurt    = "hurt"    // "loadmod" in the start command
+
+	// The server downloads these at its start.
+	ModsGmod     = "gmod"
+	ModsDST      = "dst"
+	ModsUnturned = "unturned"
+	ModsKF2      = "kf2"
+	ModsAvorion  = "avorion"
+	ModsIDs      = "ids" // a file with one ID per line
+	ModsArg      = "arg" // -mod=1,2
 )
+
+// ModsBySlave says whether the slave downloads the mods of a kind.
+func ModsBySlave(kind string) bool {
+	switch kind {
+	case ModsGmod, ModsDST, ModsUnturned, ModsKF2, ModsAvorion, ModsIDs, ModsArg:
+		return false
+	}
+	return kind != ""
+}
 
 type Mod struct {
 	ID        uint64 `json:"id"`
 	Title     string `json:"title"`
 	Updated   int64  `json:"updated"` // Workshop time of the installed version
 	Installed int64  `json:"installed"`
+	// Maps are the maps inside, as far as the game names them.
+	Maps []string `json:"maps,omitempty"`
 }
 
 type ModsRequest struct {
 	Kind    string      `json:"kind"`
-	GameApp int         `json:"gameApp"` // app ID the Workshop items belong to
-	Ini     string      `json:"ini,omitempty"`
-	Mods    []Mod       `json:"mods"` // to install or update; to remove for DELETE
+	GameApp int         `json:"gameApp"`         // app ID the Workshop items belong to
+	Path    string      `json:"path,omitempty"`  // list file or folder, depends on the kind
+	Mods    []Mod       `json:"mods"`            // to install or update; to remove for DELETE
+	Order   []uint64    `json:"order,omitempty"` // with DELETE: load order of the others
 	Steam   *SteamLogin `json:"steam,omitempty"`
 }
 

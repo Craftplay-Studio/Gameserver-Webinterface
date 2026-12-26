@@ -470,7 +470,16 @@ func stage2(t *testing.T, admin, user *browser, web *Web, home, sid, lid string)
 
 	// A game that needs a Steam account, with Workshop mods.
 	web.workshop = func(ids []uint64) (map[uint64]workshopItem, error) {
-		return map[uint64]workshopItem{1559212036: {"CF", 221100, 100}, 5: {"Falsch", 4000, 1}}, nil
+		return map[uint64]workshopItem{1559212036: {Title: "CF", AppID: 221100, Updated: 100}, 5: {Title: "Falsch", AppID: 4000, Updated: 1}}, nil
+	}
+	web.collections = func([]uint64) (map[uint64][]uint64, error) {
+		return map[uint64][]uint64{77: {1559212036}}, nil
+	}
+	web.browse = func(app int, query, sort string, page int) ([]uint64, error) {
+		if app != 221100 || page != 1 || (query == "cf") != (sort == "textsearch") {
+			t.Errorf("search for %d %q %s %d", app, query, sort, page)
+		}
+		return []uint64{5, 1559212036}, nil
 	}
 	create := []string{"slots", "20", "game", "dayz", "slave", sid, "ram", "4", "name", "Chernarus", "owner", lid, "port_PORT", "42302", "port_QUERYPORT", "42316"}
 	_, _, body = admin.post("/admin/servers", create...)
@@ -494,9 +503,9 @@ func stage2(t *testing.T, admin, user *browser, web *Web, home, sid, lid string)
 	}
 	_, _, body = admin.post(p+"/mods", "ids", "5")
 	want(t, body, "Mod für ein anderes Spiel")
-	_, _, body = admin.post(p+"/mods", "ids", "https://steamcommunity.com/sharedfiles/filedetails/?id=1559212036")
+	_, _, body = admin.post(p+"/mods", "ids", "https://steamcommunity.com/sharedfiles/filedetails/?id=77")
 	want(t, body, "Die Mods werden geladen.")
-	waitFor(t, admin, p+"?tab=mods", "CF")
+	waitFor(t, admin, p+"?tab=mods&q=cf", "Installiert</span>")
 	dz := filepath.Join(home, "server", "1002")
 	for _, f := range []string{"@1559212036/addons/big.pbo", "keys/mod.bikey"} {
 		if _, err := os.Stat(filepath.Join(dz, f)); err != nil {
@@ -519,7 +528,7 @@ func stage2(t *testing.T, admin, user *browser, web *Web, home, sid, lid string)
 	}
 	_, _, body = admin.post(p + "/stop")
 	_, _, body = admin.post(p+"/mods-remove", "mod", "1559212036")
-	want(t, body, "Die Mod wurde entfernt.")
+	want(t, body, "Die Mod wird entfernt.")
 	_, _, body = admin.post("/admin/steam/1/delete")
 	want(t, body, "noch von Servern benutzt")
 

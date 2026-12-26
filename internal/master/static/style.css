@@ -117,3 +117,9 @@ details.group[open]>summary{margin-bottom:14px}
 .plot .limit{stroke:var(--mut);stroke-width:1.5;stroke-dasharray:6 4}
 .tip{position:absolute;top:-8px;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px 11px;white-space:nowrap}
 .tip strong{display:block;line-height:1.3}.tip span{font-size:12.5px;color:var(--mut)}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;margin-bottom:16px}
+.mod{display:flex;gap:14px;margin:0;padding:14px;overflow-wrap:anywhere}
+.mod>div{flex:1;min-width:0}
+.mod img,.mod .noimg{flex:none;width:80px;height:80px;border-radius:10px;object-fit:cover;background:var(--line)}
+.mod form,.mod .st{margin-top:8px}
+@media (max-width:420px){.mods{grid-template-columns:1fr}}

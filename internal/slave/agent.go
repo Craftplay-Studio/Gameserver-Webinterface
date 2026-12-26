@@ -408,6 +408,9 @@ func (a *Agent) prepare(id int64, req proto.StartRequest) (Launch, error) {
 	if err := applySettings(a.serverDir(id), req.Set); err != nil {
 		return Launch{}, err
 	}
+	if err := a.listMods(id, nil); err != nil {
+		log.Printf("Server %d: Mods: %v", id, err)
+	}
 	return a.launch(id, req)
 }
 
@@ -488,7 +491,7 @@ func (a *Agent) launch(id int64, req proto.StartRequest) (Launch, error) {
 		}
 		l.Argv = append(l.Argv, v)
 	}
-	l.Argv = minecraftArgs(dir, l.Argv)
+	l.Argv = a.modArgs(id, minecraftArgs(dir, l.Argv))
 	if req.Dir != "" {
 		if !filepath.IsLocal(req.Dir) {
 			return l, errors.New("ungültiges Arbeitsverzeichnis")

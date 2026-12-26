@@ -95,22 +95,55 @@
 {{end}}
 
 {{if eq .D.Tab "mods"}}
-<form method="post" action="{{$base}}/mods" class="box">
-  <label for="ids">Mods aus dem Steam Workshop</label>
-  <textarea id="ids" name="ids" spellcheck="false" placeholder="Links oder IDs, eine pro Zeile" style="min-height:70px" required></textarea>
-  {{if and (eq .Area "admin") .D.Account}}<input name="guard" placeholder="Steam-Guard-Code, nur wenn Steam danach fragt" aria-label="Steam-Guard-Code" autocomplete="off">{{end}}
-  <div class="hint">Zum Suchen: <a href="https://steamcommunity.com/app/{{.D.Game.WorkshopApp}}/workshop/" target="_blank" rel="noopener">Workshop des Spiels öffnen</a>. Der Server wird zum Laden kurz gestoppt.</div>
-  <p><button class="p">Installieren</button></p>
-</form>
+<h2>Installierte Mods</h2>
+{{if .D.Mods}}
 <div class="box flush">
 <table>
-  <tr><th>Mod</th><th>ID</th><th>Installiert</th><th></th></tr>
-  {{range .D.Mods}}<tr><td>{{if .Title}}{{.Title}}{{else}}Mod {{.ID}}{{end}} {{if .Outdated}}<span class="st w">Update verfügbar</span>{{end}}</td><td class="mono">{{.ID}}</td><td>{{unix .Installed}}</td>
-    <td><form class="inline" method="post" action="{{$base}}/mods-remove"><input type="hidden" name="mod" value="{{.ID}}"><button class="r">Entfernen</button></form></td></tr>
-  {{else}}<tr><td colspan="4">Noch keine Mods installiert.</td></tr>{{end}}
+  <tr><th>Platz</th><th>Mod</th><th>Installiert</th><th></th></tr>
+  {{range $i, $m := .D.Mods}}<tr><td><input form="order" type="number" name="place{{.ID}}" value="{{add $i 1}}" min="1" max="{{len $.D.Mods}}" aria-label="Platz" style="width:70px"></td>
+    <td><a href="https://steamcommunity.com/sharedfiles/filedetails/?id={{.ID}}" target="_blank" rel="noopener">{{if .Title}}{{.Title}}{{else}}Mod {{.ID}}{{end}}</a> {{if .Outdated}}<span class="st w">Update verfügbar</span>{{end}}
+      <div class="hint mono">{{.ID}}{{range .Maps}} · Karte {{.}}{{end}}</div></td><td>{{unix .Installed}}</td>
+    <td><form class="inline" method="post" action="{{$base}}/mods-remove"><input type="hidden" name="mod" value="{{.ID}}"><button class="r" {{if $.D.Working}}disabled{{end}}>Entfernen</button></form></td></tr>{{end}}
 </table>
 </div>
-{{if .D.Mods}}<form method="post" action="{{$base}}/mods-update"><button>Alle aktualisieren</button></form>{{end}}
+<div class="row" style="margin-bottom:16px">
+  {{if .D.Game.ModsBySlave}}<form class="inline" method="post" action="{{$base}}/mods-update">{{if .D.ModsOld}}<button class="p" {{if .D.Working}}disabled{{end}}>Updates laden</button>{{end}} <button name="all" value="1" {{if .D.Working}}disabled{{end}}>Alle neu laden</button></form>{{end}}
+  {{if gt (len .D.Mods) 1}}<form id="order" class="inline" method="post" action="{{$base}}/mods-order"><button {{if .D.Working}}disabled{{end}}>Reihenfolge speichern</button></form>{{end}}
+</div>
+{{else}}<div class="box">Noch keine Mods installiert.</div>{{end}}
+<p class="hint">{{if .D.Game.ModsBySlave}}Zum Laden, Entfernen und Sortieren wird der Server kurz gestoppt, wenn er läuft. Automatische Updates stellst du unter „Zeitplan“ ein.{{else}}Dieser Server lädt und aktualisiert seine Mods bei jedem Start selbst. Nach einer Änderung startet er neu, wenn er läuft.{{end}} {{.D.Game.ModsNote}}</p>
+
+<h2>Mods suchen</h2>
+{{with .D.Search}}
+<form method="get" class="box row">
+  <input type="hidden" name="tab" value="mods">
+  <input type="search" name="q" value="{{.Query}}" placeholder="Steam Workshop durchsuchen, leer für beliebte" aria-label="Mod suchen" maxlength="80" style="flex:1;width:auto;min-width:200px">
+  <select name="sort" aria-label="Sortierung" style="width:auto">{{if .Query}}<option value="">Beste Treffer</option>{{end}}{{range .Sorts}}<option value="{{.Value}}" {{if eq .Value $.D.Search.Sort}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+  <button class="p">Suchen</button>
+</form>
+{{if .Failed}}<div class="box">{{.Failed}} Mit Link oder ID kannst du unten trotzdem installieren.</div>
+{{else if .Hits}}
+<div class="mods">{{range .Hits}}
+  <div class="box mod">
+    {{if .Image}}<img src="{{.Image}}" alt="" width="80" height="80" loading="lazy">{{else}}<span class="noimg"></span>{{end}}
+    <div><a href="https://steamcommunity.com/sharedfiles/filedetails/?id={{.ID}}" target="_blank" rel="noopener"><b>{{.Title}}</b></a>
+      <div class="hint">{{.Text}}</div>
+      <div class="hint">{{.Users}} Abonnenten{{if .Size}} · {{size .Size}}{{end}} · {{unix .Updated}}</div>
+      {{if .Installed}}<span class="st ok">Installiert</span>{{else}}<form class="inline" method="post" action="{{$base}}/mods"><input type="hidden" name="ids" value="{{.ID}}"><button class="p" {{if $.D.Working}}disabled{{end}}>Installieren</button></form>{{end}}</div>
+  </div>{{end}}
+</div>
+{{else}}<p class="sub">Nichts gefunden.</p>{{end}}
+{{if or .Prev .Next}}<p class="row">{{if .Prev}}<a class="btn" href="{{$base}}?tab=mods&q={{.Query}}&sort={{.Sort}}&p={{.Prev}}">Zurück</a>{{end}}{{if .Next}}<a class="btn" href="{{$base}}?tab=mods&q={{.Query}}&sort={{.Sort}}&p={{.Next}}">Weiter</a>{{end}}</p>{{end}}
+{{end}}
+
+<h2>Mit Link oder ID</h2>
+<form method="post" action="{{$base}}/mods" class="box">
+  <label for="ids">Mods oder Sammlungen aus dem Steam Workshop</label>
+  <textarea id="ids" name="ids" spellcheck="false" placeholder="Links oder IDs, eine pro Zeile" style="min-height:70px" required></textarea>
+  {{if and (eq .Area "admin") .D.Account .D.Game.ModsBySlave}}<input name="guard" placeholder="Steam-Guard-Code, nur wenn Steam danach fragt" aria-label="Steam-Guard-Code" autocomplete="off">{{end}}
+  <div class="hint">Von einer Sammlung werden alle Mods installiert. <a href="https://steamcommunity.com/app/{{.D.Game.WorkshopApp}}/workshop/" target="_blank" rel="noopener">Workshop des Spiels öffnen</a>. Mods, die eine Mod voraussetzt, stehen auf ihrer Seite im Workshop und müssen auch installiert werden.</div>
+  <p><button class="p" {{if .D.Working}}disabled{{end}}>Installieren</button></p>
+</form>
 {{end}}
 
 {{if eq .D.Tab "modpacks"}}{{with .D.Pack}}

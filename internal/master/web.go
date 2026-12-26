@@ -44,10 +44,12 @@ type Web struct {
 	moves   moveState
 
 	// send, workshop and post are replaced in tests.
-	post     func(url string, body []byte) error
-	send     func(c MailConfig, to, subject, text string) error
-	workshop func(ids []uint64) (map[uint64]workshopItem, error)
-	packs    packAPI
+	post        func(url string, body []byte) error
+	send        func(c MailConfig, to, subject, text string) error
+	workshop    func(ids []uint64) (map[uint64]workshopItem, error)
+	collections func(ids []uint64) (map[uint64][]uint64, error)
+	browse      func(app int, query, sort string, page int) ([]uint64, error)
+	packs       packAPI
 }
 
 type page struct {
@@ -79,7 +81,7 @@ func (s *session) who() string {
 
 func NewWeb(s *Store, publicURL string) (*Web, error) {
 	w := &Web{store: s, publicURL: strings.TrimRight(publicURL, "/"), pages: map[string]*template.Template{},
-		flash: map[string][2]string{}, send: sendMail, workshop: workshopDetails, post: postJSON,
+		flash: map[string][2]string{}, send: sendMail, workshop: workshopDetails, collections: workshopCollections, browse: workshopBrowse, post: postJSON,
 		packs: packAPI{"https://api.modrinth.com", "https://api.curseforge.com", "https://api.feed-the-beast.com/v1/modpacks/public", "https://api.technicpack.net",
 			func() string { return s.secret("curseforge") }}}
 	funcs := template.FuncMap{
@@ -87,6 +89,7 @@ func NewWeb(s *Store, publicURL string) (*Web, error) {
 		"gb1": func(mb int) string {
 			return strings.Replace(strconv.FormatFloat(float64(mb)/1024, 'f', 1, 64), ".", ",", 1)
 		},
+		"add": func(a, b int) int { return a + b },
 		"pct": func(a, b int) int {
 			if b <= 0 {
 				return 0
@@ -202,7 +205,7 @@ func (w *Web) Handler() http.Handler {
 	h := cop.Handler(m)
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		hd := rw.Header()
-		hd.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		hd.Set("Content-Security-Policy", csp(""))
 		hd.Set("X-Content-Type-Options", "nosniff")
 		hd.Set("Referrer-Policy", "no-referrer")
 		hd.Set("Strict-Transport-Security", "max-age=31536000")
@@ -381,4 +384,9 @@ func certLoader(certFile, keyFile string) func(*tls.ClientHelloInfo) (*tls.Certi
 		}
 		return nil, err
 	}
+}
+
+// csp is the content security policy, with one more source for images if needed.
+func csp(images string) string {
+	return "default-src 'self'; img-src 'self' data:" + images + "; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 }

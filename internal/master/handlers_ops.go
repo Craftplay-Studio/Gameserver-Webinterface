@@ -102,6 +102,8 @@ type serverData struct {
 	NewFile  bool
 	Backups  []proto.Backup
 	Mods     []modView
+	ModsOld  bool // updates are available
+	Search   modSearch
 	Accounts []SteamAccount
 
 	Pack packView
@@ -202,8 +204,12 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 			current, _ = w.workshop(ids)
 		}
 		for _, m := range mods {
-			d.Mods = append(d.Mods, modView{m, current[m.ID].Updated > m.Updated && m.Updated > 0})
+			old := v.Game.ModsBySlave() && current[m.ID].Updated > m.Updated && m.Updated > 0
+			d.Mods = append(d.Mods, modView{m, old})
+			d.ModsOld = d.ModsOld || old
 		}
+		d.Search = w.searchMods(v, q, ids)
+		rw.Header().Set("Content-Security-Policy", csp(" https://"+workshopImages))
 	case "modpacks":
 		d.Pack, err = w.modpackPage(v, q)
 	case "backups":
@@ -214,7 +220,7 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 		err = w.listFiles(v, q.Get("dir"), &d)
 	case "schedule":
 		d.Schedules, err = w.schedules(v)
-		d.Actions = scheduleActions(v.Perm)
+		d.Actions = scheduleActions(v)
 		d.Zone, _ = time.Now().Zone()
 	case "admin":
 		var users []User
@@ -267,10 +273,15 @@ func (w *Web) serverLog(rw http.ResponseWriter, r *http.Request, s *session) {
 }
 
 func (w *Web) modsRequest(v serverRow, ids []uint64, guard string) (proto.ModsRequest, error) {
-	req := proto.ModsRequest{Kind: v.Game.Mods, GameApp: v.Game.WorkshopApp, Ini: v.Game.ModsIni}
+	req := proto.ModsRequest{Kind: v.Game.Mods, GameApp: v.Game.WorkshopApp, Path: v.Game.ModsPath}
+	if req.Kind == "" {
+		return req, errors.New("Für dieses Spiel gibt es hier keine Mods.")
+	}
 	var err error
-	if req.Steam, err = w.steamLogin(v, guard); err != nil {
-		return req, err
+	if v.Game.ModsBySlave() {
+		if req.Steam, err = w.steamLogin(v, guard); err != nil {
+			return req, err
+		}
 	}
 	// Title and date are decoration; the download works without them.
 	items, _ := w.workshop(ids)
@@ -297,7 +308,7 @@ func allowed(action string, p Perm, admin bool) bool {
 		return p.Settings
 	case "file":
 		return p.Files
-	case "mods", "mods-update", "mods-remove", "modpack", "modpack-remove":
+	case "mods", "mods-update", "mods-remove", "mods-order", "modpack", "modpack-remove":
 		return p.Mods
 	case "backup", "restore", "backup-delete":
 		return p.Backups
@@ -344,7 +355,7 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 	}
 	name := r.PostFormValue("name")
 	switch action {
-	case "mods", "mods-update", "modpack", "modpack-remove", "backup", "restore", "update":
+	case "mods", "mods-update", "mods-remove", "mods-order", "modpack", "modpack-remove", "backup", "restore", "update":
 		// These stop and restart the server; the slave should start it with
 		// the current settings. An older slave just keeps the previous ones.
 		_ = slaveCall(v.Slave, 10*time.Second, "PUT", path+"/launch", w.startRequest(v), nil)
@@ -401,36 +412,38 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 		back += "?tab=mods"
 		var ids []uint64
 		if action == "mods" {
-			ids, err = parseModIDs(r.PostFormValue("ids"))
+			if ids, err = parseModIDs(r.PostFormValue("ids")); err == nil {
+				ids, err = w.expandMods(ids)
+			}
 		} else {
-			var mods []proto.Mod
-			err = slaveCall(v.Slave, 10*time.Second, "GET", path+"/mods", nil, &mods)
-			for _, m := range mods {
-				ids = append(ids, m.ID)
-			}
+			ids, err = w.modsToUpdate(v, r.PostFormValue("all") != "")
 			if err == nil && len(ids) == 0 {
-				err = errors.New("Es sind keine Mods installiert.")
+				err = errors.New("Alle Mods sind aktuell.")
 			}
 		}
-		var req proto.ModsRequest
 		if err == nil {
-			req, err = w.modsRequest(v, ids, guard)
-		}
-		if err == nil {
-			err = slaveCall(v.Slave, 30*time.Second, "POST", path+"/mods", req, nil)
+			err = w.loadMods(v, ids, guard)
 		}
 		if err == nil {
 			back = base // the console shows the progress
 		}
 		msg = "Die Mods werden geladen. Der Server ist solange gestoppt."
-	case "mods-remove":
-		back += "?tab=mods"
-		id, perr := strconv.ParseUint(r.PostFormValue("mod"), 10, 64)
-		if err = perr; err == nil {
-			err = slaveCall(v.Slave, time.Minute, "DELETE", path+"/mods",
-				proto.ModsRequest{Kind: v.Game.Mods, GameApp: v.Game.WorkshopApp, Ini: v.Game.ModsIni, Mods: []proto.Mod{{ID: id}}}, nil)
+		if !v.Game.ModsBySlave() {
+			msg = "Die Mods sind eingetragen. Der Server lädt sie beim nächsten Start selbst."
+			if v.Running() {
+				msg = "Die Mods sind eingetragen. Der Server startet neu und lädt sie selbst."
+			}
 		}
-		msg = "Die Mod wurde entfernt. Das wirkt ab dem nächsten Start."
+	case "mods-remove", "mods-order":
+		back += "?tab=mods"
+		err = w.changeMods(r, v, action == "mods-remove")
+		msg = "Die Mod wird entfernt."
+		if action == "mods-order" {
+			msg = "Die Reihenfolge ist gespeichert."
+		}
+		if v.Running() {
+			msg += " Der Server startet dafür neu."
+		}
 	case "modpack", "modpack-remove":
 		if !v.Game.Minecraft() {
 			err = errors.New("Modpacks gibt es nur für Minecraft.")

@@ -12,7 +12,7 @@ import (
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/proto"
 )
 
-var scheduleNames = map[string]string{"backup": "Backup", "restart": "Neustart", "update": "Update (mit Backup)"}
+var scheduleNames = map[string]string{"backup": "Backup", "restart": "Neustart", "update": "Update (mit Backup)", "mods": "Mods aktualisieren"}
 
 var weekdays = []string{"Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"}
 
@@ -30,12 +30,13 @@ type scheduleView struct {
 	DaysText string
 }
 
-func scheduleActions(p Perm) []option {
+func scheduleActions(v serverRow) []option {
 	var out []option
 	for _, a := range []struct {
 		id string
 		ok bool
-	}{{"backup", p.Backups}, {"restart", p.Start}, {"update", p.Update}} {
+	}{{"backup", v.Perm.Backups}, {"restart", v.Perm.Start}, {"update", v.Perm.Update},
+		{"mods", v.Perm.Mods && v.Game.Mods != "" && v.Game.ModsBySlave()}} {
 		if a.ok {
 			out = append(out, option{Value: a.id, Label: scheduleNames[a.id]})
 		}
@@ -43,8 +44,8 @@ func scheduleActions(p Perm) []option {
 	return out
 }
 
-func may(action string, p Perm) bool {
-	for _, a := range scheduleActions(p) {
+func may(action string, v serverRow) bool {
+	for _, a := range scheduleActions(v) {
 		if a.Value == action {
 			return true
 		}
@@ -86,7 +87,7 @@ func (w *Web) schedules(v serverRow) ([]scheduleView, error) {
 
 func (w *Web) addSchedule(r *http.Request, v serverRow) error {
 	action := r.PostFormValue("action")
-	if !may(action, v.Perm) {
+	if !may(action, v) {
 		return errors.New("Dafür fehlt das Recht.")
 	}
 	at, err := time.Parse("15:04", r.PostFormValue("time"))
@@ -129,7 +130,7 @@ func (w *Web) deleteSchedule(r *http.Request, v serverRow) error {
 		return err
 	}
 	for _, s := range list {
-		if s.ID == id && may(s.Action, v.Perm) {
+		if s.ID == id && may(s.Action, v) {
 			_, err := w.store.db.Exec("DELETE FROM schedules WHERE id=?", id)
 			return err
 		}
@@ -162,6 +163,12 @@ func (w *Web) runScheduled(s scheduleView) error {
 		return w.backup(v, true, s.Keep)
 	case "update":
 		return w.install(v, true, true, "")
+	case "mods":
+		ids, err := w.modsToUpdate(v, false)
+		if err != nil || len(ids) == 0 {
+			return err // nothing new, so the server keeps running
+		}
+		return w.loadMods(v, ids, "")
 	case "restart":
 		if !v.Running() {
 			return nil // a stopped server stays stopped

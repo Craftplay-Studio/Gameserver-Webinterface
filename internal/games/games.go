@@ -48,9 +48,10 @@ type Template struct {
 	Init         []proto.InitFile // written after installation if missing, {NAME} is replaced
 	PortSettings []PortSetting    // ports that belong into a file
 	Console      bool             // the server reads commands from its input
-	Mods         string           // proto.ModsFolder or proto.ModsZomboid
+	Mods         string           // one of the proto.Mods constants
 	WorkshopApp  int
-	ModsIni      string
+	ModsPath     string // list file or folder, depends on the kind
+	ModsNote     string
 	Account      bool // needs a Steam account with the game
 
 	Dir      string // working directory inside the server folder
@@ -182,6 +183,7 @@ func init() {
 		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 	})
 	addSettings()
+	addWorkshops()
 }
 
 // Custom is used for any Steam server without a template. App ID, start command
