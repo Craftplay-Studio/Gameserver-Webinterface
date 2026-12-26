@@ -39,8 +39,9 @@ type Web struct {
 	mu    sync.Mutex
 	flash map[string][2]string // session token hash -> {ok, error}
 
-	// send is replaced in tests.
-	send func(c MailConfig, to, subject, text string) error
+	// send and workshop are replaced in tests.
+	send     func(c MailConfig, to, subject, text string) error
+	workshop func(ids []uint64) (map[uint64]workshopItem, error)
 }
 
 type page struct {
@@ -62,7 +63,7 @@ type session struct {
 
 func NewWeb(s *Store, publicURL string) (*Web, error) {
 	w := &Web{store: s, publicURL: strings.TrimRight(publicURL, "/"), pages: map[string]*template.Template{},
-		flash: map[string][2]string{}, send: sendMail}
+		flash: map[string][2]string{}, send: sendMail, workshop: workshopDetails}
 	funcs := template.FuncMap{
 		"gb": func(mb int) string { return strconv.FormatFloat(float64(mb)/1024, 'f', -1, 64) },
 		"gb1": func(mb int) string {
@@ -73,6 +74,13 @@ func NewWeb(s *Store, publicURL string) (*Web, error) {
 				return 0
 			}
 			return min(100, a*100/b)
+		},
+		"size": func(n int64) string {
+			v, unit := float64(n)/(1<<30), " GB"
+			if n < 1<<30 {
+				v, unit = float64(n)/(1<<20), " MB"
+			}
+			return strings.Replace(strconv.FormatFloat(v, 'f', 1, 64), ".", ",", 1) + unit
 		},
 		"date": func(t time.Time) string { return t.Format("02.01.2006 15:04") },
 		"unix": func(n int64) string {
@@ -125,6 +133,8 @@ func (w *Web) Handler() http.Handler {
 		m.HandleFunc("POST "+p+"/logout", w.auth(area, w.logout))
 		m.HandleFunc("GET "+p+"/server/{id}", w.auth(area, w.serverPage))
 		m.HandleFunc("POST "+p+"/server/{id}/{action}", w.auth(area, w.serverAction))
+		m.HandleFunc("GET "+p+"/server/{id}/log", w.auth(area, w.serverLog))
+		m.HandleFunc("GET "+p+"/server/{id}/backup/{name}", w.auth(area, w.downloadBackup))
 	}
 	m.HandleFunc("GET /reset", w.resetForm)
 	m.HandleFunc("POST /reset", w.reset)
@@ -153,6 +163,9 @@ func (w *Web) Handler() http.Handler {
 	admin("GET /admin/email", w.emailForm)
 	admin("POST /admin/email", w.saveEmail)
 	admin("GET /admin/log", w.auditLog)
+	admin("GET /admin/steam", w.steamPage)
+	admin("POST /admin/steam", w.saveSteam)
+	admin("POST /admin/steam/{id}/delete", w.deleteSteam)
 
 	cop := http.NewCrossOriginProtection()
 	h := cop.Handler(m)
@@ -165,7 +178,7 @@ func (w *Web) Handler() http.Handler {
 		if !strings.HasPrefix(r.URL.Path, "/static/") {
 			hd.Set("Cache-Control", "no-store")
 		}
-		r.Body = http.MaxBytesReader(rw, r.Body, 1<<20)
+		r.Body = http.MaxBytesReader(rw, r.Body, 2<<20)
 		h.ServeHTTP(rw, r)
 	})
 }

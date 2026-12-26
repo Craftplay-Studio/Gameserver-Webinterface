@@ -5,6 +5,7 @@
 {{if eq .D.Step 1}}
 <div class="tiles">
 {{range .D.Games}}<a class="tile" href="/admin/servers/new?game={{.ID}}">{{template "icon" .}}<div><strong>{{.Name}}</strong><div class="hint">App-ID {{.AppID}} · ca. {{.DiskGB}} GB Platz</div></div></a>{{end}}
+<a class="tile" href="/admin/servers/new?game=custom"><span class="g" style="background:#54646c">ID</span><div><strong>Eigene App-ID</strong><div class="hint">Jeder andere Steam-Server, Startbefehl selbst eintragen</div></div></a>
 </div>
 {{if not .D.Slaves}}<div class="msg warn" style="margin-top:14px">Zuerst braucht es einen <a href="/admin/slaves/new">Slave</a>.</div>{{end}}
 {{end}}
@@ -14,6 +15,8 @@
   <input type="hidden" name="game" value="{{.D.Game.ID}}"><input type="hidden" name="step" value="3">
   <p>{{template "icon" .D.Game}}<strong>{{.D.Game.Name}}</strong></p>
   <div class="cols">
+    {{if eq .D.Game.ID "custom"}}<div class="f"><label for="a">Steam-App-ID</label><input id="a" type="number" name="appid" min="1" value="{{if .D.AppID}}{{.D.AppID}}{{end}}" required></div>{{end}}
+    {{if or .D.Game.Account (eq .D.Game.ID "custom")}}<div class="f"><label for="acc">Steam-Zugang</label><select id="acc" name="account">{{if not .D.Game.Account}}<option value="0">anonym</option>{{end}}{{range .D.Accounts}}<option value="{{.ID}}" {{if eq .ID $.D.Account}}selected{{end}}>{{.Label}}</option>{{end}}</select>{{if and .D.Game.Account (not .D.Accounts)}}<div class="hint">Dieses Spiel braucht einen Zugang. <a href="/admin/steam">Zuerst anlegen</a>.</div>{{end}}</div>{{end}}
     <div class="f"><label for="s">Slave</label><select id="s" name="slave">{{range .D.Slaves}}<option value="{{.ID}}" {{if eq .ID $.D.Slave.ID}}selected{{end}}>{{.Name}} ({{gb .UsedMB}} von {{gb .MaxMB}} GB vergeben)</option>{{end}}</select></div>
     <div class="f"><label for="r">Arbeitsspeicher in GB</label><input id="r" type="number" name="ram" min="1" value="{{.D.RAMGB}}" required></div>
     <div class="f"><label for="n">Servername</label><input id="n" name="name" maxlength="60" value="{{.D.Name}}" required></div>
@@ -27,6 +30,7 @@
 <form method="get" action="/admin/servers/new" class="box">
   <input type="hidden" name="game" value="{{.D.Game.ID}}"><input type="hidden" name="step" value="4">
   <input type="hidden" name="slave" value="{{.D.Slave.ID}}"><input type="hidden" name="ram" value="{{.D.RAMGB}}">
+  <input type="hidden" name="appid" value="{{.D.AppID}}"><input type="hidden" name="account" value="{{.D.Account}}">
   <input type="hidden" name="name" value="{{.D.Name}}"><input type="hidden" name="owner" value="{{.D.Owner}}">
   <div class="cols">
   {{range .D.Game.Ports}}<div class="f"><label for="port_{{.Var}}">{{.Label}}</label><input id="port_{{.Var}}" type="number" name="port_{{.Var}}" min="1024" max="65535" value="{{index $.D.Ports .Var}}" required></div>{{end}}
@@ -40,6 +44,7 @@
 <form method="post" action="/admin/servers" class="box">
   <input type="hidden" name="game" value="{{.D.Game.ID}}"><input type="hidden" name="slave" value="{{.D.Slave.ID}}">
   <input type="hidden" name="ram" value="{{.D.RAMGB}}"><input type="hidden" name="name" value="{{.D.Name}}"><input type="hidden" name="owner" value="{{.D.Owner}}">
+  <input type="hidden" name="appid" value="{{.D.AppID}}"><input type="hidden" name="account" value="{{.D.Account}}">
   {{range $k, $v := .D.Ports}}<input type="hidden" name="port_{{$k}}" value="{{$v}}">{{end}}
   <table>
     <tr><td>Spiel</td><td>{{.D.Game.Name}}</td></tr>

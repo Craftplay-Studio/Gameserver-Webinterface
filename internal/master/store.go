@@ -44,6 +44,9 @@ CREATE TABLE IF NOT EXISTS perms(
   server_id INTEGER NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
   start INTEGER NOT NULL, console INTEGER NOT NULL, startcmd INTEGER NOT NULL,
   PRIMARY KEY(user_id, server_id));
+CREATE TABLE IF NOT EXISTS steam_accounts(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  username TEXT NOT NULL, password BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS audit(ts INTEGER NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL);
 -- server IDs start at 1001 and are never reused
@@ -72,6 +75,13 @@ type Slave struct {
 	MaxMB int
 }
 
+type SteamAccount struct {
+	ID       int64
+	Label    string
+	User     string
+	Password string
+}
+
 type Server struct {
 	ID      int64
 	SlaveID int64
@@ -81,9 +91,15 @@ type Server struct {
 	RAMMB   int
 	Command string
 	Ports   map[string]int // placeholder name -> port number
+	AppID   int            // only for servers without a template
+	Account int64          // Steam account, 0 = anonymous
 }
 
-type Perm struct{ Start, Console, StartCmd bool }
+// Perm is what a user may do with one assigned server.
+type Perm struct{ Start, Console, StartCmd, Settings, Files, Mods, Backups, Update bool }
+
+// ownerPerm is what the owner of a new server gets.
+var ownerPerm = Perm{Start: true, Console: true, Settings: true, Mods: true}
 
 type Store struct {
 	db   *sql.DB
@@ -121,7 +137,38 @@ func OpenStore(dir string) (*Store, error) {
 	if _, err := db.Exec(schema); err != nil {
 		return nil, err
 	}
+	if err := migrate(db); err != nil {
+		return nil, err
+	}
 	return &Store{db, aead}, os.Chmod(path, 0o600)
+}
+
+// migrate adds the columns of the second stage to an existing database.
+func migrate(db *sql.DB) error {
+	var n int
+	if err := db.QueryRow("SELECT COUNT(*) FROM pragma_table_info('perms') WHERE name='settings'").Scan(&n); err != nil || n > 0 {
+		return err
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []string{
+		"ALTER TABLE servers ADD COLUMN app_id INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE servers ADD COLUMN account_id INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE perms ADD COLUMN settings INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE perms ADD COLUMN files INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE perms ADD COLUMN mods INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE perms ADD COLUMN backups INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE perms ADD COLUMN upd INTEGER NOT NULL DEFAULT 0",
+		"UPDATE perms SET settings=1, mods=1 WHERE user_id=(SELECT owner_id FROM servers WHERE id=server_id)",
+	} {
+		if _, err := tx.Exec(q); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -299,7 +346,7 @@ func (s *Store) DeleteSlave(id int64) error {
 }
 
 func (s *Store) Servers() ([]Server, error) {
-	rows, err := s.db.Query("SELECT id,slave_id,owner_id,name,game,ram,command,ports FROM servers ORDER BY id")
+	rows, err := s.db.Query("SELECT id,slave_id,owner_id,name,game,ram,command,ports,app_id,account_id FROM servers ORDER BY id")
 	if err != nil {
 		return nil, err
 	}
@@ -308,7 +355,7 @@ func (s *Store) Servers() ([]Server, error) {
 	for rows.Next() {
 		var v Server
 		var ports string
-		if err := rows.Scan(&v.ID, &v.SlaveID, &v.OwnerID, &v.Name, &v.Game, &v.RAMMB, &v.Command, &ports); err != nil {
+		if err := rows.Scan(&v.ID, &v.SlaveID, &v.OwnerID, &v.Name, &v.Game, &v.RAMMB, &v.Command, &ports, &v.AppID, &v.Account); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(ports), &v.Ports); err != nil {
@@ -337,8 +384,8 @@ func (s *Store) UsedRAM(slaveID int64) (n int, err error) {
 
 func (s *Store) CreateServer(v Server) (int64, error) {
 	ports, _ := json.Marshal(v.Ports)
-	res, err := s.db.Exec("INSERT INTO servers(slave_id,owner_id,name,game,ram,command,ports) VALUES(?,?,?,?,?,?,?)",
-		v.SlaveID, v.OwnerID, v.Name, v.Game, v.RAMMB, v.Command, string(ports))
+	res, err := s.db.Exec("INSERT INTO servers(slave_id,owner_id,name,game,ram,command,ports,app_id,account_id) VALUES(?,?,?,?,?,?,?,?,?)",
+		v.SlaveID, v.OwnerID, v.Name, v.Game, v.RAMMB, v.Command, string(ports), v.AppID, v.Account)
 	if err != nil {
 		return 0, err
 	}
@@ -346,7 +393,8 @@ func (s *Store) CreateServer(v Server) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	return id, s.SetPerm(v.OwnerID, id, &Perm{Start: true, Console: true})
+	p := ownerPerm
+	return id, s.SetPerm(v.OwnerID, id, &p)
 }
 
 func (s *Store) SetCommand(id int64, command string) error {
@@ -361,8 +409,8 @@ func (s *Store) DeleteServer(id int64) error {
 
 func (s *Store) Perm(userID, serverID int64) (Perm, bool) {
 	var p Perm
-	err := s.db.QueryRow("SELECT start,console,startcmd FROM perms WHERE user_id=? AND server_id=?", userID, serverID).
-		Scan(&p.Start, &p.Console, &p.StartCmd)
+	err := s.db.QueryRow("SELECT start,console,startcmd,settings,files,mods,backups,upd FROM perms WHERE user_id=? AND server_id=?", userID, serverID).
+		Scan(&p.Start, &p.Console, &p.StartCmd, &p.Settings, &p.Files, &p.Mods, &p.Backups, &p.Update)
 	return p, err == nil
 }
 
@@ -372,9 +420,65 @@ func (s *Store) SetPerm(userID, serverID int64, p *Perm) error {
 		_, err := s.db.Exec("DELETE FROM perms WHERE user_id=? AND server_id=?", userID, serverID)
 		return err
 	}
-	_, err := s.db.Exec(`INSERT INTO perms(user_id,server_id,start,console,startcmd) VALUES(?,?,?,?,?)
-		ON CONFLICT DO UPDATE SET start=excluded.start, console=excluded.console, startcmd=excluded.startcmd`,
-		userID, serverID, p.Start, p.Console, p.StartCmd)
+	_, err := s.db.Exec("INSERT OR REPLACE INTO perms(user_id,server_id,start,console,startcmd,settings,files,mods,backups,upd) VALUES(?,?,?,?,?,?,?,?,?,?)",
+		userID, serverID, p.Start, p.Console, p.StartCmd, p.Settings, p.Files, p.Mods, p.Backups, p.Update)
+	return err
+}
+
+func (s *Store) SteamAccounts() ([]SteamAccount, error) {
+	rows, err := s.db.Query("SELECT id,label,username,password FROM steam_accounts ORDER BY label")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []SteamAccount
+	for rows.Next() {
+		var a SteamAccount
+		var pw []byte
+		if err := rows.Scan(&a.ID, &a.Label, &a.User, &pw); err != nil {
+			return nil, err
+		}
+		if a.Password, err = s.Open(pw); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) SteamAccount(id int64) (SteamAccount, error) {
+	all, err := s.SteamAccounts()
+	for _, a := range all {
+		if a.ID == id {
+			return a, nil
+		}
+	}
+	return SteamAccount{}, errors.Join(sql.ErrNoRows, err)
+}
+
+func (s *Store) SaveSteamAccount(a SteamAccount) error {
+	if a.ID == 0 {
+		_, err := s.db.Exec("INSERT INTO steam_accounts(label,username,password) VALUES(?,?,?)", a.Label, a.User, s.Seal(a.Password))
+		return err
+	}
+	_, err := s.db.Exec("UPDATE steam_accounts SET label=?,username=?,password=? WHERE id=?", a.Label, a.User, s.Seal(a.Password), a.ID)
+	return err
+}
+
+func (s *Store) DeleteSteamAccount(id int64) error {
+	var n int
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM servers WHERE account_id=?", id).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return errors.New("Der Zugang wird noch von Servern benutzt.")
+	}
+	_, err := s.db.Exec("DELETE FROM steam_accounts WHERE id=?", id)
+	return err
+}
+
+func (s *Store) SetAccount(serverID, accountID int64) error {
+	_, err := s.db.Exec("UPDATE servers SET account_id=? WHERE id=?", accountID, serverID)
 	return err
 }
 

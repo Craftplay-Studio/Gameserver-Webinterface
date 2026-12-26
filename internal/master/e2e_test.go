@@ -19,21 +19,40 @@ import (
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/slave"
 )
 
-// fakeSteamCMD "downloads" a Valheim server that prints its arguments and runs
-// until it is interrupted.
+// fakeSteamCMD "downloads" game servers that print their arguments, echo console
+// input and run until interrupted. It follows the script like SteamCMD does.
 const fakeSteamCMD = `#!/bin/sh
-dir="$2"
+script="$2"
+dir=$(sed -n 's/^force_install_dir "\(.*\)"$/\1/p' "$script")
+grep '^login' "$script"
+echo "$(stat -c %a "$script") $(grep '^login' "$script")" >> "$HOME/logins"
 echo " Update state (0x61) downloading, progress: 42.00 (1 / 2)"
+item=$(sed -n 's/^workshop_download_item [0-9]* \([0-9]*\).*/\1/p' "$script")
+if [ -n "$item" ]; then
+  app=$(sed -n 's/^workshop_download_item \([0-9]*\).*/\1/p' "$script")
+  d="$dir/steamapps/workshop/content/$app/$item"
+  mkdir -p "$d/Addons" "$d/Keys"
+  echo pbo > "$d/Addons/Big.pbo"
+  echo key > "$d/Keys/Mod.bikey"
+  printf '\033[0mSuccess. Downloaded item %s to "%s"\n' "$item" "$d"
+  exit 0
+fi
+app=$(sed -n 's/^app_update \([0-9]*\).*/\1/p' "$script")
 mkdir -p "$dir"
-cat > "$dir/valheim_server.x86_64" <<'GAME'
+for bin in valheim_server.x86_64 DayZServer; do
+cat > "$dir/$bin" <<'GAME'
 #!/bin/sh
 echo "HOME=$HOME"
 echo "ARGS=$*"
 trap 'echo saved; exit 0' INT TERM
-while true; do sleep 0.1; done
+while true; do
+  if read -r line; then echo "CMD=$line"; else sleep 0.1; fi
+done
 GAME
-chmod +x "$dir/valheim_server.x86_64"
-printf '\033[0mSuccess! App '"'"'896660'"'"' fully installed.\n'
+chmod +x "$dir/$bin"
+done
+[ -f "$dir/serverDZ.cfg" ] || printf 'hostname = "DayZ";\nmaxPlayers = 60;\n' > "$dir/serverDZ.cfg"
+printf '\033[0mSuccess! App '"'"'%s'"'"' fully installed.\n' "$app"
 `
 
 type browser struct {
@@ -101,6 +120,7 @@ func startSlave(t *testing.T) (host, port, key, home string) {
 	ts.StartTLS()
 	t.Cleanup(func() {
 		_ = runner.Stop(1001)
+		_ = runner.Stop(1002)
 		ts.Close()
 	})
 	host, port, _ = net.SplitHostPort(ts.Listener.Addr().String())
@@ -228,6 +248,8 @@ func TestWholeFlow(t *testing.T) {
 	want(t, body, "Der Server wurde gestoppt.")
 	want(t, body, "saved")
 
+	stage2(t, admin, user, web, home, sid, lid)
+
 	// Removing the assignment hides the server.
 	admin.post("/admin/server/1001/access")
 	if code, _, _ := user.get("/server/1001"); code != http.StatusNotFound {
@@ -270,8 +292,8 @@ func TestWholeFlow(t *testing.T) {
 	}
 	// IDs are never reused.
 	_, p, _ = admin.post("/admin/servers", create...)
-	if p != "/admin/server/1002" {
-		t.Fatal("expected ID 1002, got", p)
+	if p != "/admin/server/1004" {
+		t.Fatal("expected ID 1004, got", p)
 	}
 	waitFor(t, admin, p, "Gestoppt")
 
@@ -282,7 +304,8 @@ func TestWholeFlow(t *testing.T) {
 	// Every page renders.
 	for _, path := range []string{"/admin", "/admin/servers", "/admin/games", "/admin/games?q=rust", "/admin/slaves", "/admin/slaves/new",
 		"/admin/slaves/" + sid, "/admin/accounts", "/admin/accounts/" + lid, "/admin/email", "/admin/log", "/admin/password",
-		"/admin/servers/new", "/admin/servers/new?game=rust"} {
+		"/admin/servers/new", "/admin/servers/new?game=rust", "/admin/steam",
+		"/admin/servers/new?game=custom&appid=222860", "/admin/server/1003", "/admin/server/1003?tab=admin"} {
 		code, _, body := admin.get(path)
 		if code != 200 || !strings.Contains(body, "</html>") {
 			t.Fatal(path, code)
@@ -314,4 +337,159 @@ func waitFor(t *testing.T, b *browser, path, sub string) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	t.Fatalf("timeout waiting for %q:\n%s", sub, body)
+}
+
+func stage2(t *testing.T, admin, user *browser, web *Web, home, sid, lid string) {
+	t.Helper()
+	const base = "/admin/server/1001"
+	dir := filepath.Join(home, "server", "1001")
+
+	// The owner may change settings and mods, not files, backups or updates.
+	_, _, body := user.get("/server/1001")
+	want(t, body, "tab=settings")
+	if strings.Contains(body, "tab=files") || strings.Contains(body, "tab=backups") {
+		t.Fatal("user sees tabs without permission")
+	}
+	for _, action := range []string{"file", "backup", "restore", "update", "account", "reinstall"} {
+		if code, _, _ := user.post("/server/1001/"+action, "path", "a.cfg"); code != http.StatusForbidden {
+			t.Fatal("user may", action, code)
+		}
+	}
+	if code, _, _ := user.get("/server/1001/backup/x"); code != http.StatusForbidden {
+		t.Fatal("user may download backups", code)
+	}
+
+	user.post("/server/1001/start")
+
+	// Console input reaches the running server.
+	_, _, body = user.post("/server/1001/console", "line", "say hallo")
+	want(t, body, "Befehl gesendet.")
+	waitFor(t, user, "/server/1001", "CMD=say hallo")
+	_, _, body = user.get("/server/1001/log")
+	want(t, body, "CMD=say hallo")
+
+	// Settings edit single arguments of the start command.
+	_, _, body = user.get("/server/1001?tab=settings")
+	want(t, body, "Server-Passwort")
+	_, _, body = user.post("/server/1001/settings", "f1", "+quit")
+	want(t, body, "msg err")
+	_, _, body = user.post("/server/1001/settings", "f1", "neues-passwort", "f3", "0")
+	want(t, body, "Gespeichert.")
+	_, _, body = admin.get(base + "?tab=start")
+	want(t, body, `-password neues-passwort`)
+	want(t, body, `-public 0`)
+
+	// Config editor: only configuration files inside the server folder.
+	_, _, body = admin.post(base+"/file", "path", "saves/admin.txt", "content", "a\r\nb")
+	want(t, body, "Gespeichert.")
+	if b, _ := os.ReadFile(filepath.Join(dir, "saves", "admin.txt")); string(b) != "a\nb" {
+		t.Fatalf("file content %q", b)
+	}
+	for _, bad := range []string{"../../x.cfg", "/etc/passwd.cfg", "valheim_server.x86_64", "link/x.cfg"} {
+		_ = os.Symlink("/tmp", filepath.Join(dir, "link"))
+		_, _, body = admin.post(base+"/file", "path", bad, "content", "x")
+		want(t, body, "msg err")
+	}
+	_, _, body = admin.get(base + "?tab=files&path=saves/admin.txt")
+	want(t, body, "a\nb</textarea>")
+
+	// A backup restarts the server, which must use the current settings.
+	_, _, body = user.get("/server/1001")
+	if strings.Contains(body, "-password neues-passwort") {
+		t.Fatal("settings applied without a restart")
+	}
+
+	// Backup, change, restore. The server runs again afterwards.
+	_, _, body = admin.post(base + "/backup")
+	want(t, body, "Das Backup wird erstellt.")
+	name := regexp.MustCompile(`1001_[\d_-]+\.tar\.gz`)
+	waitFor(t, admin, base+"?tab=backups", ".tar.gz")
+	waitFor(t, admin, base, "Läuft")
+	_, _, body = admin.get(base + "?tab=backups")
+	backup := name.FindString(body)
+	if err := os.WriteFile(filepath.Join(dir, "saves", "admin.txt"), []byte("broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, _, data := admin.get(base + "/backup/" + backup)
+	if code != 200 || len(data) < 100 || data[:2] != "\x1f\x8b" {
+		t.Fatal("download", code, len(data))
+	}
+	_, _, body = admin.post(base+"/restore", "name", backup)
+	want(t, body, "Häkchen")
+	_, _, body = admin.post(base+"/restore", "name", "../../x.tar.gz", "sure", "1")
+	want(t, body, "msg err")
+	_, _, body = admin.post(base+"/restore", "name", backup, "sure", "1")
+	want(t, body, "Das Backup wird wiederhergestellt.")
+	waitFor(t, admin, base, "Läuft")
+	if b, _ := os.ReadFile(filepath.Join(dir, "saves", "admin.txt")); string(b) != "a\nb" {
+		t.Fatalf("not restored: %q", b)
+	}
+	if l, err := os.Readlink(filepath.Join(dir, "link")); err != nil || l != "/tmp" {
+		t.Fatal("symlink not restored", l, err)
+	}
+
+	waitFor(t, admin, base, "-password neues-passwort")
+
+	// Update with a backup first.
+	_, _, body = admin.post(base+"/update", "backup", "1")
+	want(t, body, "Das Update läuft.")
+	waitFor(t, admin, base+"?tab=backups", "_update.tar.gz")
+	waitFor(t, admin, base, "Läuft")
+
+	// A game that needs a Steam account, with Workshop mods.
+	web.workshop = func(ids []uint64) (map[uint64]workshopItem, error) {
+		return map[uint64]workshopItem{1559212036: {"CF", 221100, 100}, 5: {"Falsch", 4000, 1}}, nil
+	}
+	create := []string{"game", "dayz", "slave", sid, "ram", "4", "name", "Chernarus", "owner", lid, "port_PORT", "42302", "port_QUERYPORT", "42316"}
+	_, _, body = admin.post("/admin/servers", create...)
+	want(t, body, "braucht einen Steam-Zugang")
+	_, _, body = admin.post("/admin/steam", "label", "Serverkonto", "user", "craft_server", "password", "streng geheim!")
+	want(t, body, "Gespeichert.")
+	if strings.Contains(body, "streng geheim") {
+		t.Fatal("Steam password sent to the browser")
+	}
+	_, p, body := admin.post("/admin/servers", append(create, "account", "1")...)
+	if p != "/admin/server/1002" {
+		t.Fatalf("DayZ not created: %s\n%s", p, body)
+	}
+	waitFor(t, admin, p, "Gestoppt")
+	logins, _ := os.ReadFile(filepath.Join(home, "logins"))
+	want(t, string(logins), `600 login craft_server "streng geheim!"`)
+	_, _, body = admin.get(p + "?log=install")
+	want(t, body, "Success!")
+	if strings.Contains(body, "streng geheim") || strings.Contains(body, "craft_server") {
+		t.Fatal("Steam login in the install log")
+	}
+	_, _, body = admin.post(p+"/mods", "ids", "5")
+	want(t, body, "Mod für ein anderes Spiel")
+	_, _, body = admin.post(p+"/mods", "ids", "https://steamcommunity.com/sharedfiles/filedetails/?id=1559212036")
+	want(t, body, "Die Mods werden geladen.")
+	waitFor(t, admin, p+"?tab=mods", "CF")
+	dz := filepath.Join(home, "server", "1002")
+	for _, f := range []string{"@1559212036/addons/big.pbo", "keys/mod.bikey"} {
+		if _, err := os.Stat(filepath.Join(dz, f)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, _, body = admin.post(p + "/start")
+	want(t, body, "Der Server wurde gestartet.")
+	waitFor(t, admin, p, "-mod=@1559212036")
+	if c, _ := os.ReadFile(filepath.Join(dz, "serverDZ.cfg")); !strings.Contains(string(c), "steamQueryPort = 42316;") {
+		t.Fatalf("query port not written: %s", c)
+	}
+	_, _, body = admin.post(p + "/stop")
+	_, _, body = admin.post(p+"/mods-remove", "mod", "1559212036")
+	want(t, body, "Die Mod wurde entfernt.")
+	_, _, body = admin.post("/admin/steam/1/delete")
+	want(t, body, "noch von Servern benutzt")
+
+	// Any other Steam server by app ID.
+	_, p, body = admin.post("/admin/servers", "game", "custom", "appid", "222860", "slave", sid, "ram", "1", "name", "L4D2",
+		"owner", lid, "port_PORT", "42015")
+	if p != "/admin/server/1003" {
+		t.Fatalf("custom server not created: %s\n%s", p, body)
+	}
+	waitFor(t, admin, p, "Gestoppt")
+	_, _, body = admin.post(p + "/start")
+	want(t, body, "der Startbefehl ist leer")
 }

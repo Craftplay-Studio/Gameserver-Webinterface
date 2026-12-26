@@ -4,7 +4,7 @@ Ein Master mit Weboberfläche steuert beliebig viele Slaves, auf denen Steam-Gam
 
 - `cmd/gsw-master`, `internal/master`: Weboberfläche, Accounts, Datenbank (SQLite)
 - `cmd/gsw-slave`, `internal/slave`: Agent auf den Gameserver-Rechnern (SteamCMD, systemd)
-- `internal/games`: Spielvorlagen (CS2, Rust, Valheim) und Spielekatalog
+- `internal/games`: Spielvorlagen und Spielekatalog
 - `packaging/`: Ubuntu-Pakete
 
 Installation: [docs/INSTALL.md](docs/INSTALL.md). Konzept: [docs/Konzept.pdf](docs/Konzept.pdf).
@@ -12,17 +12,21 @@ Installation: [docs/INSTALL.md](docs/INSTALL.md). Konzept: [docs/Konzept.pdf](do
 ## Bauen und testen (Linux, Go 1.27)
 
     go test ./...
-    packaging/build-deb.sh 0.2.1     # erzeugt dist/*.deb und dist/*.tar.gz
+    packaging/build-deb.sh 0.3.0     # erzeugt dist/*.deb und dist/*.tar.gz
 
-## Stand: Stufe 1
+## Stand: Stufe 2
 
-Vorhanden: beide Logins (Administratoren mit zweitem Faktor), Accountverwaltung,
-"Passwort vergessen", Slaves mit Name und RAM-Grenze, Serverübersicht,
-Einrichtungsassistent, Spieleseite, Installieren, Starten, Stoppen, Konsolenausgabe,
+Vorhanden: beide Logins (Administratoren mit zweitem Faktor), Accounts mit Rechten pro
+Server, "Passwort vergessen", Slaves mit Name und RAM-Grenze, Einrichtungsassistent mit
+zwölf Vorlagen und eigener App-ID, Installieren, Starten, Stoppen, Live-Konsole mit
+Befehlen, Updates, Backups mit Wiederherstellen und Download, Einstellungsformular,
+Config-Editor, Workshop-Mods (DayZ, Arma 3, Project Zomboid), Steam-Zugänge,
 anpassbare Startbefehle, Installation als normaler User oder systemweit.
 
-Noch nicht: Steam-Accounts, Backups, Updates nach Zeitplan, Befehle an die Konsole,
-Mods, Config-Editor, Einstellungsformular, weitere Vorlagen.
+Noch nicht (Stufe 3): Zeitpläne, Dateimanager, Backups auf einen zweiten Ort,
+Discord-Meldungen, Windows-Spiele.
+
+Die Vorlagen sind noch nicht alle mit echten Spielservern erprobt.
 
 Der Spielekatalog stammt aus den Konfigurationen von
 [LinuxGSM](https://github.com/GameServerManagers/LinuxGSM) (MIT-Lizenz, Daniel Gibbs).

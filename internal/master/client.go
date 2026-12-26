@@ -20,12 +20,12 @@ import (
 
 var errFingerprint = errors.New("Das Zertifikat des Slaves passt nicht zum Key")
 
-// call sends one request to a slave. The certificate is pinned to the
-// fingerprint in the slave key.
-func call(ctx context.Context, sl Slave, method, path string, in, out any) error {
+// open sends one request to a slave. The certificate is pinned to the
+// fingerprint in the slave key. The caller closes the body.
+func open(ctx context.Context, sl Slave, method, path string, in any, header http.Header) (*http.Response, error) {
 	k, err := key.Parse(sl.Key)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	tr := &http.Transport{
 		DisableKeepAlives: true,
@@ -44,31 +44,47 @@ func call(ctx context.Context, sl Slave, method, path string, in, out any) error
 	if in != nil {
 		b, err := json.Marshal(in)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		body = bytes.NewReader(b)
 	}
 	url := "https://" + net.JoinHostPort(sl.Host, strconv.Itoa(sl.Port)) + path
 	req, err := http.NewRequestWithContext(ctx, method, url, body)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	for h := range header {
+		req.Header.Set(h, header.Get(h))
 	}
 	req.Header.Set("Authorization", "Bearer "+k.Token())
 	resp, err := (&http.Client{Transport: tr}).Do(req)
 	if err != nil {
 		if errors.Is(err, errFingerprint) {
-			return errFingerprint
+			return nil, errFingerprint
 		}
-		return fmt.Errorf("Slave %s ist nicht erreichbar", sl.Name)
+		return nil, fmt.Errorf("Slave %s ist nicht erreichbar", sl.Name)
 	}
-	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
+		defer resp.Body.Close()
 		var e proto.Error
 		if json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&e) != nil || e.Error == "" {
 			e.Error = resp.Status
 		}
-		return errors.New(e.Error)
+		if resp.StatusCode == http.StatusNotFound && e.Error == "404 Not Found" {
+			e.Error = "Der Slave ist veraltet, bitte aktualisieren"
+		}
+		return nil, errors.New(e.Error)
 	}
+	return resp, nil
+}
+
+// call is open with a JSON answer.
+func call(ctx context.Context, sl Slave, method, path string, in, out any) error {
+	resp, err := open(ctx, sl, method, path, in, nil)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
 	if out == nil {
 		return nil
 	}

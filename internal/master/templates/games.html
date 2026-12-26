@@ -6,7 +6,7 @@
 <table>
   <tr><th>Spiel</th><th>App-ID</th><th>Vorlage</th><th>Anmeldung</th><th>Server</th><th></th></tr>
   {{range .D.Games}}
-  <tr><td>{{.Name}}</td><td class="mono">{{.AppID}}</td><td>{{if .Template}}<span class="st ok">Fertig</span>{{else}}<span class="st">Noch keine</span>{{end}}</td><td>{{if .Account}}Account{{else}}Anonym{{end}}</td><td>{{.Servers}}</td><td>{{if .Template}}<a class="btn" href="/admin/servers/new?game={{.Template}}">Server erstellen</a>{{end}}</td></tr>
+  <tr><td>{{.Name}}</td><td class="mono">{{.AppID}}</td><td>{{if .Template}}<span class="st ok">Fertig</span>{{else}}<span class="st">Noch keine</span>{{end}}</td><td>{{if .Account}}Account{{else}}Anonym{{end}}</td><td>{{.Servers}}</td><td><a class="btn" href="/admin/servers/new?{{if .Template}}game={{.Template}}{{else}}game=custom&appid={{.AppID}}{{end}}">Server erstellen</a></td></tr>
   {{else}}<tr><td colspan="6">Kein Spiel gefunden.</td></tr>{{end}}
 </table>
 </div>

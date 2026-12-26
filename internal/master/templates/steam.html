@@ -1,0 +1,26 @@
+{{define "content"}}
+<h1>Steam-Zugänge</h1>
+<p class="sub">Die meisten Spiele lädt SteamCMD anonym. Einen Zugang brauchen: {{.D.Need}}. Nur Administratoren sehen diese Seite. Nimm dafür einen eigenen Steam-Account, der das Spiel besitzt, mit Steam Guard per E-Mail.</p>
+<div class="box flush">
+<table>
+  <tr><th>Bezeichnung</th><th>Benutzername</th><th>Neues Passwort</th><th>Server</th><th></th></tr>
+  {{range .D.Accounts}}
+  <tr><td><input form="s{{.ID}}" name="label" value="{{.Label}}" aria-label="Bezeichnung" required></td>
+    <td><input form="s{{.ID}}" name="user" value="{{.User}}" aria-label="Benutzername" autocomplete="off" required></td>
+    <td><input form="s{{.ID}}" type="password" name="password" placeholder="unverändert" aria-label="Passwort" autocomplete="new-password"></td>
+    <td>{{.Servers}}</td>
+    <td class="row"><form id="s{{.ID}}" method="post" action="/admin/steam"><input type="hidden" name="id" value="{{.ID}}"><button>Speichern</button></form>
+      <form method="post" action="/admin/steam/{{.ID}}/delete"><button class="r">Löschen</button></form></td></tr>
+  {{else}}<tr><td colspan="5">Noch kein Zugang hinterlegt.</td></tr>{{end}}
+</table>
+</div>
+<h2>Zugang hinterlegen</h2>
+<form method="post" action="/admin/steam" class="box">
+  <div class="cols">
+    <div class="f"><label for="l">Bezeichnung</label><input id="l" name="label" maxlength="60" required></div>
+    <div class="f"><label for="u">Steam-Benutzername</label><input id="u" name="user" autocomplete="off" required></div>
+    <div class="f"><label for="p">Passwort</label><input id="p" type="password" name="password" autocomplete="new-password" required></div>
+  </div>
+  <button class="p">Speichern</button>
+</form>
+{{end}}

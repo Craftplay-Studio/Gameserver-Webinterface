@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"sync"
 	"syscall"
 
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/cmdline"
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/proto"
 )
 
@@ -28,12 +30,6 @@ type Config struct {
 	Sandbox bool   `json:"sandbox"` // only meaningful for "systemd-user"
 }
 
-type job struct {
-	state    string
-	progress int
-	message  string
-}
-
 type Agent struct {
 	cfg     Config
 	token   string
@@ -41,7 +37,7 @@ type Agent struct {
 	Version string
 
 	mu    sync.Mutex
-	jobs  map[int64]*job // running or failed installations
+	jobs  map[int64]*job // running or failed tasks
 	steam sync.Mutex     // one SteamCMD at a time
 }
 
@@ -52,6 +48,11 @@ func NewAgent(cfg Config, token string, r Runner, version string) (*Agent, error
 		if err := os.MkdirAll(d, 0o750); err != nil {
 			return nil, err
 		}
+	}
+	a.recoverRestores()
+	left, _ := filepath.Glob(filepath.Join(cfg.State, "steam-*.txt")) // may hold a password
+	for _, f := range left {
+		_ = os.Remove(f)
 	}
 	return a, nil
 }
@@ -74,6 +75,12 @@ func (a *Agent) desired(id int64) string {
 	return filepath.Join(a.cfg.State, "desired", strconv.FormatInt(id, 10))
 }
 
+func (a *Agent) desiredMemory(id int64) int {
+	b, _ := os.ReadFile(a.desired(id))
+	mem, _ := strconv.Atoi(string(b))
+	return mem
+}
+
 // Resume starts the servers that were running before the machine or the slave
 // was restarted.
 func (a *Agent) Resume() {
@@ -83,9 +90,7 @@ func (a *Agent) Resume() {
 		if err != nil || a.runner.State(id) == proto.StateRunning {
 			continue
 		}
-		b, _ := os.ReadFile(a.desired(id))
-		mem, _ := strconv.Atoi(string(b))
-		if err := a.runner.Start(id, a.launchFile(id), mem); err != nil {
+		if err := a.runner.Start(id, a.launchFile(id), a.desiredMemory(id)); err != nil {
 			log.Printf("Server %d konnte nicht wieder gestartet werden: %v", id, err)
 		}
 	}
@@ -97,9 +102,22 @@ func (a *Agent) Handler() http.Handler {
 	m.HandleFunc("GET /v1/servers", a.list)
 	m.HandleFunc("POST /v1/servers/{id}/install", a.withID(a.install))
 	m.HandleFunc("POST /v1/servers/{id}/start", a.withID(a.start))
+	m.HandleFunc("PUT /v1/servers/{id}/launch", a.withID(a.setLaunch))
 	m.HandleFunc("POST /v1/servers/{id}/stop", a.withID(a.stop))
 	m.HandleFunc("DELETE /v1/servers/{id}", a.withID(a.delete))
 	m.HandleFunc("GET /v1/servers/{id}/log", a.withID(a.log))
+	m.HandleFunc("POST /v1/servers/{id}/command", a.withID(a.command))
+	m.HandleFunc("GET /v1/servers/{id}/backups", a.withID(a.backups))
+	m.HandleFunc("POST /v1/servers/{id}/backups", a.withID(a.backup))
+	m.HandleFunc("GET /v1/servers/{id}/backups/{name}", a.withID(a.download))
+	m.HandleFunc("DELETE /v1/servers/{id}/backups/{name}", a.withID(a.deleteBackup))
+	m.HandleFunc("POST /v1/servers/{id}/backups/{name}/restore", a.withID(a.restoreBackup))
+	m.HandleFunc("GET /v1/servers/{id}/files", a.withID(a.files))
+	m.HandleFunc("GET /v1/servers/{id}/file", a.withID(a.readFile))
+	m.HandleFunc("PUT /v1/servers/{id}/file", a.withID(a.writeFile))
+	m.HandleFunc("GET /v1/servers/{id}/mods", a.withID(a.mods))
+	m.HandleFunc("POST /v1/servers/{id}/mods", a.withID(a.installMods))
+	m.HandleFunc("DELETE /v1/servers/{id}/mods", a.withID(a.removeMods))
 	m.HandleFunc("POST /v1/ports/check", a.ports)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -107,7 +125,7 @@ func (a *Agent) Handler() http.Handler {
 			fail(w, http.StatusUnauthorized, "Key ungültig")
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
 		m.ServeHTTP(w, r)
 	})
 }
@@ -176,21 +194,30 @@ func memTotalMB() int {
 func (a *Agent) status(id int64) proto.ServerStatus {
 	s := proto.ServerStatus{ID: id, State: proto.StateMissing}
 	a.mu.Lock()
+	var last *job
 	if j := a.jobs[id]; j != nil {
-		s.State, s.Progress, s.Message = j.state, j.progress, j.message
-		a.mu.Unlock()
-		return s
+		copied := *j
+		last = &copied
 	}
 	a.mu.Unlock()
-	if _, err := os.Stat(a.marker(id)); err != nil {
+	if last != nil && last.active {
+		s.State, s.Progress, s.Message = last.state, last.progress, last.message
 		return s
 	}
-	s.State = a.runner.State(id)
-	switch s.State {
-	case proto.StateRunning:
-		s.MemMB = a.runner.MemoryMB(id)
-	case proto.StateError:
-		s.Message = "Der Server hat sich mit einem Fehler beendet, siehe Protokoll"
+	if _, err := os.Stat(a.marker(id)); err == nil {
+		s.State = a.runner.State(id)
+		switch s.State {
+		case proto.StateRunning:
+			s.MemMB = a.runner.MemoryMB(id)
+		case proto.StateError:
+			s.Message = "Der Server hat sich mit einem Fehler beendet, siehe Protokoll"
+		}
+	}
+	if last != nil { // the last task failed
+		s.Message = last.message
+		if last.state == proto.StateInstalling && s.State != proto.StateRunning {
+			s.State = proto.StateError
+		}
 	}
 	return s
 }
@@ -215,95 +242,144 @@ func (a *Agent) list(w http.ResponseWriter, _ *http.Request) {
 	reply(w, out)
 }
 
-func (a *Agent) busy(id int64) bool {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	j := a.jobs[id]
-	return j != nil && j.state == proto.StateInstalling
+func decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+		fail(w, http.StatusBadRequest, "ungültige Anfrage")
+		return false
+	}
+	return true
 }
 
-func (a *Agent) install(w http.ResponseWriter, r *http.Request, id int64) {
-	var req proto.InstallRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.AppID <= 0 {
-		fail(w, http.StatusBadRequest, "ungültige App-ID")
+func accepted(w http.ResponseWriter, err error) {
+	if err != nil {
+		fail(w, http.StatusConflict, err.Error())
 		return
 	}
-	if a.runner.State(id) == proto.StateRunning {
-		fail(w, http.StatusConflict, "Der Server läuft, bitte zuerst stoppen")
-		return
-	}
-	a.mu.Lock()
-	if j := a.jobs[id]; j != nil && j.state == proto.StateInstalling {
-		a.mu.Unlock()
-		fail(w, http.StatusConflict, "Die Installation läuft bereits")
-		return
-	}
-	j := &job{state: proto.StateInstalling, message: "Wartet auf SteamCMD"}
-	a.jobs[id] = j
-	a.mu.Unlock()
-	go a.doInstall(id, req.AppID, j)
 	w.WriteHeader(http.StatusAccepted)
 }
 
-func (a *Agent) doInstall(id int64, appID int, j *job) {
-	set := func(msg string, pct int) {
-		a.mu.Lock()
-		j.message, j.progress = msg, pct
-		a.mu.Unlock()
-	}
-	err := func() error {
-		a.steam.Lock()
-		defer a.steam.Unlock()
-		set("SteamCMD wird vorbereitet", 0)
-		if err := a.ensureSteamCMD(); err != nil {
-			return err
-		}
-		dir := a.serverDir(id)
-		if err := os.MkdirAll(dir, 0o750); err != nil {
-			return err
-		}
-		if err := os.MkdirAll(a.logDir(id), 0o700); err != nil {
-			return err
-		}
-		logPath := filepath.Join(a.logDir(id), "install.log")
-		progress := func(p int) { set("Wird heruntergeladen", p) }
-		set("Wird heruntergeladen", 0)
-		err := a.runSteamCMD(dir, appID, logPath, progress)
-		if err != nil { // a fresh SteamCMD often fails its first run
-			err = a.runSteamCMD(dir, appID, logPath, progress)
-		}
-		if err != nil {
-			return err
-		}
-		if err := a.copySteamClient(dir); err != nil {
-			return err
-		}
-		return os.WriteFile(a.marker(id), []byte(strconv.Itoa(appID)), 0o600)
-	}()
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if err != nil {
-		log.Printf("Installation von Server %d: %v", id, err)
-		j.state, j.message = proto.StateError, err.Error()
+// install installs or updates a server. A plain installation requires a stopped
+// server, an update stops and restarts it.
+func (a *Agent) install(w http.ResponseWriter, r *http.Request, id int64) {
+	var req proto.InstallRequest
+	if !decode(w, r, &req) {
 		return
 	}
-	delete(a.jobs, id)
+	if req.AppID <= 0 {
+		fail(w, http.StatusBadRequest, "ungültige App-ID")
+		return
+	}
+	if !req.Update && a.runner.State(id) == proto.StateRunning {
+		fail(w, http.StatusConflict, "Der Server läuft, bitte zuerst stoppen")
+		return
+	}
+	accepted(w, a.startJob(id, proto.StateInstalling, "Wartet auf SteamCMD", req.Update, func(j *job) error {
+		return a.doInstall(id, req, j)
+	}))
+}
+
+func (a *Agent) doInstall(id int64, req proto.InstallRequest, j *job) error {
+	dir := a.serverDir(id)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(a.logDir(id), 0o700); err != nil {
+		return err
+	}
+	if req.Update && req.Backup {
+		if err := a.createBackup(id, beforeUpdate, func(p int) { a.report(j, "Backup vor dem Update", p) }); err != nil {
+			return err
+		}
+	}
+	command := "app_update " + strconv.Itoa(req.AppID)
+	if !req.Update {
+		command += " validate" // updates keep changed files
+	}
+	err := a.steamRun(dir, req.Steam, []string{command}, fmt.Sprintf("Success! App '%d'", req.AppID),
+		filepath.Join(a.logDir(id), "install.log"), func(msg string, p int) { a.report(j, msg, p) })
+	if err != nil {
+		return err
+	}
+	if err := a.copySteamClient(dir); err != nil {
+		return err
+	}
+	if err := writeInitFiles(dir, req.Init); err != nil {
+		return err
+	}
+	return os.WriteFile(a.marker(id), []byte(strconv.Itoa(req.AppID)), 0o600)
+}
+
+// prepare writes the port settings and builds the launch description.
+func (a *Agent) prepare(id int64, req proto.StartRequest) (Launch, error) {
+	if err := applySettings(a.serverDir(id), req.Set); err != nil {
+		return Launch{}, err
+	}
+	return a.launch(id, req)
+}
+
+// requestFile keeps the last start request. It is not visible to game servers.
+func (a *Agent) requestFile(id int64) string {
+	return filepath.Join(a.cfg.State, "run", strconv.FormatInt(id, 10)+".request")
+}
+
+func (a *Agent) saveRequest(id int64, req proto.StartRequest) error {
+	b, _ := json.Marshal(req)
+	return os.WriteFile(a.requestFile(id), b, 0o600)
+}
+
+func (a *Agent) saveLaunch(id int64, req proto.StartRequest, l Launch) error {
+	b, _ := json.Marshal(l)
+	return errors.Join(os.MkdirAll(a.logDir(id), 0o700), os.WriteFile(a.launchFile(id), b, 0o600), a.saveRequest(id, req))
+}
+
+// relaunch rebuilds the launch file after a task, so that changed settings and
+// mods take effect. If that fails, the previous one stays.
+func (a *Agent) relaunch(id int64) {
+	var req proto.StartRequest
+	b, err := os.ReadFile(a.requestFile(id))
+	if err == nil {
+		err = json.Unmarshal(b, &req)
+	}
+	if err != nil {
+		return
+	}
+	l, err := a.prepare(id, req)
+	if err == nil {
+		err = a.saveLaunch(id, req, l)
+	}
+	if err != nil {
+		log.Printf("Server %d: %v", id, err)
+	}
+}
+
+// setLaunch updates the start request without starting anything.
+func (a *Agent) setLaunch(w http.ResponseWriter, r *http.Request, id int64) {
+	var req proto.StartRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	if err := a.saveRequest(id, req); err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *Agent) launch(id int64, req proto.StartRequest) (Launch, error) {
 	dir := a.serverDir(id)
-	l := Launch{Dir: dir, Log: filepath.Join(a.logDir(id), "server.log")}
+	l := Launch{Dir: dir, Log: filepath.Join(a.logDir(id), "server.log"), Stdin: filepath.Join(a.logDir(id), "stdin")}
 	vars := map[string]string{}
 	for k, v := range req.Vars {
 		vars[k] = v
 	}
 	vars["DIR"] = dir
-	args, err := SplitCommand(req.Command)
+	vars["MODS"] = a.modParameter(id)
+	args, err := cmdline.Split(req.Command)
 	if err != nil {
 		return l, err
 	}
 	for _, s := range args {
-		v, err := Expand(s, vars)
+		v, err := cmdline.Expand(s, vars)
 		if err != nil {
 			return l, err
 		}
@@ -314,7 +390,7 @@ func (a *Agent) launch(id int64, req proto.StartRequest) (Launch, error) {
 	}
 	l.Env = []string{"HOME=" + dir, "PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8"}
 	for _, e := range req.Env {
-		v, err := Expand(e, vars)
+		v, err := cmdline.Expand(e, vars)
 		if err != nil {
 			return l, err
 		}
@@ -325,11 +401,14 @@ func (a *Agent) launch(id int64, req proto.StartRequest) (Launch, error) {
 
 func (a *Agent) start(w http.ResponseWriter, r *http.Request, id int64) {
 	var req proto.StartRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		fail(w, http.StatusBadRequest, "ungültige Anfrage")
+	if !decode(w, r, &req) {
 		return
 	}
-	if _, err := os.Stat(a.marker(id)); err != nil || a.busy(id) {
+	if a.busy(id) {
+		fail(w, http.StatusConflict, errBusy.Error())
+		return
+	}
+	if _, err := os.Stat(a.marker(id)); err != nil {
 		fail(w, http.StatusConflict, "Der Server ist noch nicht fertig installiert")
 		return
 	}
@@ -337,7 +416,7 @@ func (a *Agent) start(w http.ResponseWriter, r *http.Request, id int64) {
 		reply(w, a.status(id))
 		return
 	}
-	l, err := a.launch(id, req)
+	l, err := a.prepare(id, req)
 	if err != nil {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
@@ -346,8 +425,7 @@ func (a *Agent) start(w http.ResponseWriter, r *http.Request, id int64) {
 		fail(w, http.StatusBadRequest, "Programm aus dem Startbefehl nicht gefunden: "+l.Argv[0])
 		return
 	}
-	b, _ := json.Marshal(l)
-	err = errors.Join(os.MkdirAll(a.logDir(id), 0o700), os.WriteFile(a.launchFile(id), b, 0o600))
+	err = a.saveLaunch(id, req, l)
 	if err == nil {
 		err = a.runner.Start(id, a.launchFile(id), req.MemoryMB)
 	}
@@ -362,6 +440,10 @@ func (a *Agent) start(w http.ResponseWriter, r *http.Request, id int64) {
 }
 
 func (a *Agent) stop(w http.ResponseWriter, _ *http.Request, id int64) {
+	if a.busy(id) {
+		fail(w, http.StatusConflict, errBusy.Error())
+		return
+	}
 	_ = os.Remove(a.desired(id))
 	if err := a.runner.Stop(id); err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())
@@ -372,7 +454,7 @@ func (a *Agent) stop(w http.ResponseWriter, _ *http.Request, id int64) {
 
 func (a *Agent) delete(w http.ResponseWriter, _ *http.Request, id int64) {
 	if a.busy(id) {
-		fail(w, http.StatusConflict, "Während der Installation kann nicht gelöscht werden")
+		fail(w, http.StatusConflict, errBusy.Error())
 		return
 	}
 	if a.runner.State(id) == proto.StateRunning {
@@ -386,6 +468,8 @@ func (a *Agent) delete(w http.ResponseWriter, _ *http.Request, id int64) {
 	_ = os.Remove(a.launchFile(id))
 	_ = os.Remove(a.desired(id))
 	_ = os.Remove(a.marker(id))
+	_ = os.Remove(a.modsFile(id))
+	_ = os.Remove(a.requestFile(id))
 	a.mu.Lock()
 	delete(a.jobs, id)
 	a.mu.Unlock()

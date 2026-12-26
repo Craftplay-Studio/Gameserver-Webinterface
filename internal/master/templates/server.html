@@ -14,43 +14,143 @@
     {{end}}
   {{end}}
 </div>
-{{if .D.Status.Message}}<div class="msg {{if eq .D.Status.State "error"}}err{{else}}warn{{end}}" style="margin-top:12px">{{if or (eq .Area "admin") (eq .D.Status.State "installing")}}{{.D.Status.Message}}{{else}}Bitte den Administrator informieren.{{end}}</div>{{end}}
+{{if .D.Status.Message}}<div class="msg {{if eq .D.Status.State "error"}}err{{else}}warn{{end}}" style="margin-top:12px">{{if or (eq .Area "admin") .D.Working}}{{.D.Status.Message}}{{else}}Die letzte Aufgabe ist fehlgeschlagen, bitte den Administrator informieren.{{end}}</div>{{end}}
+<nav class="tabs">{{range .D.Tabs}}<a href="{{$base}}{{if .Value}}?tab={{.Value}}{{end}}" {{if eq .Value $.D.Tab}}class="on"{{end}}>{{.Label}}</a>{{end}}</nav>
 
+{{if eq .D.Tab ""}}
 {{if .D.Perm.Console}}
 <div class="row"><h2>{{if eq .D.LogKind "install"}}Installationsprotokoll{{else}}Serverausgabe{{end}}</h2><span class="right"></span>
-  <a class="btn" href="{{$base}}">Aktualisieren</a><a class="btn" href="{{$base}}?live=1">Laufend aktualisieren</a>
+  <a class="btn" href="{{$base}}">Aktualisieren</a>
   {{if eq .Area "admin"}}<a class="btn" href="{{$base}}?log=install">Installationsprotokoll</a>{{end}}</div>
-<pre class="con">{{range .D.Log}}{{.}}
+<pre class="con" {{if and .D.Running (eq .D.LogKind "server")}}data-log="{{$base}}/log"{{end}}>{{range .D.Log}}{{.}}
 {{else}}Noch keine Ausgabe.{{end}}</pre>
+{{if and .D.Running .D.Game.Console}}
+<form method="post" action="{{$base}}/console" class="row" style="margin-top:8px">
+  <input name="line" placeholder="Befehl an den Server" aria-label="Befehl an den Server" autocomplete="off" maxlength="500" required style="flex:1;width:auto">
+  <button class="p">Senden</button>
+</form>
+{{end}}
+<script src="/static/console.js"></script>
+{{else}}<p class="sub">Für die Konsole fehlt das Recht.</p>{{end}}
 {{end}}
 
-{{if .D.Perm.StartCmd}}
-<h2>Startbefehl</h2>
+{{if eq .D.Tab "settings"}}
+<form method="post" action="{{$base}}/settings" class="box">
+  <div class="cols">
+  {{range .D.Fields}}<div class="f"><label for="{{.Name}}">{{.Label}}</label>
+    {{if .Missing}}<input id="{{.Name}}" disabled placeholder="nach dem ersten Start">
+    {{else if .Options}}<select id="{{.Name}}" name="{{.Name}}">{{range .Options}}<option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+    {{else}}<input id="{{.Name}}" name="{{.Name}}" value="{{.Value}}" {{if .Number}}inputmode="decimal"{{end}} autocomplete="off">{{end}}
+  </div>{{end}}
+  </div>
+  <p class="hint">{{.D.Game.Note}} Gespeichert werden nur geänderte Felder, sie gelten ab dem nächsten Start.</p>
+  <button class="p">Speichern</button>
+</form>
+{{end}}
+
+{{if eq .D.Tab "start"}}
 <form method="post" action="{{$base}}/command" class="box">
   <textarea name="command" spellcheck="false" aria-label="Startbefehl">{{.D.Command}}</textarea>
-  <div class="hint">Platzhalter: {ID} {NAME} {DIR}{{range $k, $v := .D.Ports}} {{"{"}}{{$k}}{{"}"}}={{$v}}{{end}}. Der Befehl läuft ohne Shell. {{.D.Game.Note}}</div>
+  <div class="hint">Platzhalter: {ID} {NAME} {DIR} {MODS}{{range $k, $v := .D.Ports}} {{"{"}}{{$k}}{{"}"}}={{$v}}{{end}}. Der Befehl läuft ohne Shell. {{.D.Game.Note}}</div>
   <p class="row"><button class="p">Speichern</button><button name="reset" value="1">Auf Vorlage zurücksetzen</button></p>
 </form>
 {{end}}
 
-{{if eq .Area "admin"}}
+{{if eq .D.Tab "files"}}
+<form method="get" class="box row">
+  <input type="hidden" name="tab" value="files">
+  <input name="path" list="files" value="{{.D.Path}}" placeholder="Datei wählen oder Pfad eintippen" aria-label="Datei" style="flex:1;width:auto">
+  <datalist id="files">{{range .D.Files}}<option value="{{.}}">{{end}}</datalist>
+  <button>Öffnen</button>
+</form>
+{{if .D.Path}}
+<form method="post" action="{{$base}}/file" class="box">
+  <input type="hidden" name="path" value="{{.D.Path}}">
+  <label for="content" class="mono">{{.D.Path}}{{if .D.NewFile}} (neue Datei){{end}}</label>
+  <textarea id="content" name="content" spellcheck="false" style="min-height:420px">
+{{.D.Content}}</textarea>
+  <p class="row"><button class="p">Speichern</button></p>
+</form>
+{{else}}
+<div class="box"><p class="hint">Konfigurationsdateien im Serverordner:</p>
+{{range .D.Files}}<div><a class="mono" href="{{$base}}?tab=files&path={{.}}">{{.}}</a></div>{{else}}<p>Noch keine gefunden. Viele entstehen erst beim ersten Start.</p>{{end}}</div>
+{{end}}
+{{end}}
+
+{{if eq .D.Tab "mods"}}
+<form method="post" action="{{$base}}/mods" class="box">
+  <label for="ids">Mods aus dem Steam Workshop</label>
+  <textarea id="ids" name="ids" spellcheck="false" placeholder="Links oder IDs, eine pro Zeile" style="min-height:70px" required></textarea>
+  {{if and (eq .Area "admin") .D.Account}}<input name="guard" placeholder="Steam-Guard-Code, nur wenn Steam danach fragt" aria-label="Steam-Guard-Code" autocomplete="off">{{end}}
+  <div class="hint">Zum Suchen: <a href="https://steamcommunity.com/app/{{.D.Game.WorkshopApp}}/workshop/" target="_blank" rel="noopener">Workshop des Spiels öffnen</a>. Der Server wird zum Laden kurz gestoppt.</div>
+  <p><button class="p">Installieren</button></p>
+</form>
+<div class="box flush">
+<table>
+  <tr><th>Mod</th><th>ID</th><th>Installiert</th><th></th></tr>
+  {{range .D.Mods}}<tr><td>{{if .Title}}{{.Title}}{{else}}Mod {{.ID}}{{end}} {{if .Outdated}}<span class="st w">Update verfügbar</span>{{end}}</td><td class="mono">{{.ID}}</td><td>{{unix .Installed}}</td>
+    <td><form class="inline" method="post" action="{{$base}}/mods-remove"><input type="hidden" name="mod" value="{{.ID}}"><button class="r">Entfernen</button></form></td></tr>
+  {{else}}<tr><td colspan="4">Noch keine Mods installiert.</td></tr>{{end}}
+</table>
+</div>
+{{if .D.Mods}}<form method="post" action="{{$base}}/mods-update"><button>Alle aktualisieren</button></form>{{end}}
+{{end}}
+
+{{if eq .D.Tab "backups"}}
+<div class="box">
+  <form method="post" action="{{$base}}/backup" class="row"><button class="p" {{if .D.Working}}disabled{{end}}>Backup jetzt erstellen</button>
+    <span class="hint">Sichert den ganzen Serverordner samt Spieldateien. Der Server ist solange gestoppt und startet danach wieder.</span></form>
+</div>
+<div class="box flush">
+<table>
+  <tr><th>Datei</th><th>Erstellt</th><th>Größe</th><th></th></tr>
+  {{range .D.Backups}}<tr><td class="mono">{{.Name}}</td><td>{{unix .Time}}</td><td>{{size .Size}}</td>
+    <td class="row"><a class="btn" href="{{$base}}/backup/{{.Name}}">Herunterladen</a>
+      <form class="inline" method="post" action="{{$base}}/restore"><input type="hidden" name="name" value="{{.Name}}"><label class="inline"><input type="checkbox" name="sure" value="1">ersetzen</label><button>Wiederherstellen</button></form>
+      <form class="inline" method="post" action="{{$base}}/backup-delete"><input type="hidden" name="name" value="{{.Name}}"><button class="r">Löschen</button></form></td></tr>
+  {{else}}<tr><td colspan="4">Noch kein Backup.</td></tr>{{end}}
+</table>
+</div>
+{{end}}
+
+{{if eq .D.Tab "update"}}
+<form method="post" action="{{$base}}/update" class="box">
+  <p>Holt die neueste Version des Spiels über Steam. Läuft der Server, wird er gestoppt und danach wieder gestartet. Geänderte Konfigurationsdateien bleiben in der Regel erhalten.</p>
+  <p><label class="inline"><input type="checkbox" name="backup" value="1" checked>Vorher ein Backup erstellen (die letzten 3 davon bleiben)</label></p>
+  {{if and (eq .Area "admin") .D.Account}}<div class="f"><input name="guard" placeholder="Steam-Guard-Code, nur wenn Steam danach fragt" aria-label="Steam-Guard-Code" autocomplete="off"></div>{{end}}
+  <button class="p" {{if .D.Working}}disabled{{end}}>Jetzt aktualisieren</button>
+</form>
+{{end}}
+
+{{if eq .D.Tab "admin"}}
 <h2>Zugriff für User</h2>
 <form method="post" action="{{$base}}/access" class="box flush">
   <table>
-    <tr><th>User</th><th>Zugewiesen</th><th>Start/Stopp</th><th>Konsole</th><th>Startbefehl ändern</th></tr>
-    {{range .D.Users}}
+    <tr><th>User</th><th>Zugewiesen</th><th>Start/Stopp</th><th>Konsole</th><th>Einstellungen</th><th>Config-Editor</th><th>Mods</th><th>Backups</th><th>Update</th><th>Startbefehl</th></tr>
+    {{range .D.Users}}{{$id := .User.ID}}
     <tr><td>{{.User.Name}}{{if eq .User.ID $.D.OwnerID}} <span class="st">Besitzer</span>{{end}}</td>
-      <td><input type="checkbox" name="see-{{.User.ID}}" value="1" aria-label="zugewiesen" {{if .Assigned}}checked{{end}}></td>
-      <td><input type="checkbox" name="start-{{.User.ID}}" value="1" aria-label="Start und Stopp" {{if .Perm.Start}}checked{{end}}></td>
-      <td><input type="checkbox" name="console-{{.User.ID}}" value="1" aria-label="Konsole" {{if .Perm.Console}}checked{{end}}></td>
-      <td><input type="checkbox" name="startcmd-{{.User.ID}}" value="1" aria-label="Startbefehl" {{if .Perm.StartCmd}}checked{{end}}></td></tr>
-    {{else}}<tr><td colspan="5">Noch kein User-Account vorhanden.</td></tr>{{end}}
+      <td><input type="checkbox" name="see-{{$id}}" value="1" aria-label="zugewiesen" {{if .Assigned}}checked{{end}}></td>
+      <td><input type="checkbox" name="start-{{$id}}" value="1" aria-label="Start und Stopp" {{if .Perm.Start}}checked{{end}}></td>
+      <td><input type="checkbox" name="console-{{$id}}" value="1" aria-label="Konsole" {{if .Perm.Console}}checked{{end}}></td>
+      <td><input type="checkbox" name="settings-{{$id}}" value="1" aria-label="Einstellungen" {{if .Perm.Settings}}checked{{end}}></td>
+      <td><input type="checkbox" name="files-{{$id}}" value="1" aria-label="Config-Editor" {{if .Perm.Files}}checked{{end}}></td>
+      <td><input type="checkbox" name="mods-{{$id}}" value="1" aria-label="Mods" {{if .Perm.Mods}}checked{{end}}></td>
+      <td><input type="checkbox" name="backups-{{$id}}" value="1" aria-label="Backups" {{if .Perm.Backups}}checked{{end}}></td>
+      <td><input type="checkbox" name="update-{{$id}}" value="1" aria-label="Update" {{if .Perm.Update}}checked{{end}}></td>
+      <td><input type="checkbox" name="startcmd-{{$id}}" value="1" aria-label="Startbefehl" {{if .Perm.StartCmd}}checked{{end}}></td></tr>
+    {{else}}<tr><td colspan="10">Noch kein User-Account vorhanden.</td></tr>{{end}}
   </table>
   <p style="padding:0 12px"><button class="p">Zugriff speichern</button></p>
 </form>
 <h2>Verwaltung</h2>
 <div class="box">
-  <form method="post" action="{{$base}}/reinstall" class="f"><button>Installation erneut ausführen</button><div class="hint">Lädt und prüft die Spieldateien neu. Der Server muss gestoppt sein. Angepasste Spieldateien können überschrieben werden.</div></form>
+  {{if or .D.Accounts .D.Account}}
+  <form method="post" action="{{$base}}/account" class="row f"><label for="acc">Steam-Zugang</label>
+    <select id="acc" name="account" style="width:auto"><option value="0">anonym</option>{{range .D.Accounts}}<option value="{{.ID}}" {{if eq .ID $.D.Account}}selected{{end}}>{{.Label}}</option>{{end}}</select><button>Speichern</button></form>
+  {{end}}
+  <form method="post" action="{{$base}}/reinstall" class="f">
+    {{if .D.Account}}<input name="guard" placeholder="Steam-Guard-Code, nur wenn Steam danach fragt" aria-label="Steam-Guard-Code" autocomplete="off" style="width:360px">{{end}}
+    <button>Installation erneut ausführen</button><div class="hint">Lädt und prüft die Spieldateien neu. Der Server muss gestoppt sein. Angepasste Spieldateien können überschrieben werden.</div></form>
   <form method="post" action="{{$base}}/delete" class="row"><input name="confirm" placeholder="Server-ID {{.D.ID}} eintippen" aria-label="Server-ID zur Bestätigung" style="width:220px"><button class="r">Server löschen</button></form>
 </div>
 {{end}}

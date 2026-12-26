@@ -50,6 +50,9 @@ type serverRow struct {
 func (r serverRow) Address() string  { return r.Slave.Host + ":" + strconv.Itoa(r.Ports["PORT"]) }
 func (r serverRow) Running() bool    { return r.Status.State == proto.StateRunning }
 func (r serverRow) Installing() bool { return r.Status.State == proto.StateInstalling }
+func (r serverRow) Working() bool {
+	return r.Status.State == proto.StateInstalling || r.Status.State == proto.StateBusy
+}
 
 // rows returns the servers a session may see, with their live status.
 func (w *Web) rows(s *session, only int64) ([]serverRow, []Slave, map[int64]bool, error) {
@@ -80,7 +83,7 @@ func (w *Web) rows(s *session, only int64) ([]serverRow, []Slave, map[int64]bool
 		if only != 0 && v.ID != only {
 			continue
 		}
-		perm := Perm{true, true, true}
+		perm := Perm{true, true, true, true, true, true, true, true}
 		if s.area != areaAdmin {
 			p, ok := w.store.Perm(s.user.ID, v.ID)
 			if !ok {
@@ -88,7 +91,7 @@ func (w *Web) rows(s *session, only int64) ([]serverRow, []Slave, map[int64]bool
 			}
 			perm = p
 		}
-		t, _ := games.ByID(v.Game)
+		t := gameOf(v)
 		out = append(out, serverRow{Server: v, Game: t, Slave: bySlave[v.SlaveID], Owner: names[v.OwnerID], Perm: perm})
 		if !seen[v.SlaveID] {
 			seen[v.SlaveID] = true
@@ -110,7 +113,7 @@ func (w *Web) rows(s *session, only int64) ([]serverRow, []Slave, map[int64]bool
 
 func anyInstalling(rows []serverRow) bool {
 	for _, r := range rows {
-		if r.Installing() {
+		if r.Working() {
 			return true
 		}
 	}
@@ -199,14 +202,23 @@ func (w *Web) serverList(rw http.ResponseWriter, r *http.Request, s *session) {
 		D: map[string]any{"Servers": rows, "Total": total, "Q": q}})
 }
 
-// --- one server ---
-
-type serverData struct {
-	serverRow
-	Log     []string
-	LogKind string
-	Users   []accessRow
+// gameOf returns the game of a server. Servers without a template get their
+// name and account need from the catalog.
+func gameOf(v Server) games.Template {
+	t, _ := games.ByID(v.Game)
+	if v.Game == games.Custom.ID {
+		t.AppID, t.Name = v.AppID, "App "+strconv.Itoa(v.AppID)
+		for _, e := range games.Catalog() {
+			if e.AppID == v.AppID {
+				t.Name, t.Account = e.Name, e.Account
+				break
+			}
+		}
+	}
+	return t
 }
+
+// --- one server ---
 
 type accessRow struct {
 	User     User
@@ -231,117 +243,6 @@ func (w *Web) access(rw http.ResponseWriter, r *http.Request, s *session) (serve
 	return serverRow{}, false
 }
 
-func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
-	v, ok := w.access(rw, r, s)
-	if !ok {
-		return
-	}
-	d := serverData{serverRow: v, LogKind: "server"}
-	if v.Installing() || (v.Status.State == proto.StateError && s.area == areaAdmin) || r.URL.Query().Get("log") == "install" {
-		d.LogKind = "install"
-	}
-	// The install log shows paths and Steam output, so it is for admins only.
-	if s.area != areaAdmin {
-		d.LogKind = "server"
-	}
-	if v.Perm.Console && v.Status.State != stateUnknown {
-		var l proto.Log
-		if err := slaveCall(v.Slave, 4*time.Second, "GET", fmt.Sprintf("/v1/servers/%d/log?kind=%s", v.ID, d.LogKind), nil, &l); err == nil {
-			d.Log = l.Lines
-		}
-	}
-	if s.area == areaAdmin {
-		users, err := w.store.users("WHERE role=?", RoleUser)
-		if err != nil {
-			fatal(rw, err)
-			return
-		}
-		for _, u := range users {
-			p, assigned := w.store.Perm(u.ID, v.ID)
-			d.Users = append(d.Users, accessRow{u, assigned, p})
-		}
-	}
-	w.render(rw, s, "server", page{Title: v.Name, Active: "servers", D: d,
-		Refresh: v.Installing() || r.URL.Query().Has("live")})
-}
-
-func (w *Web) startRequest(v serverRow) proto.StartRequest {
-	vars := map[string]string{"ID": strconv.FormatInt(v.ID, 10), "NAME": v.Name}
-	for k, p := range v.Ports {
-		vars[k] = strconv.Itoa(p)
-	}
-	return proto.StartRequest{Command: v.Command, Vars: vars, Env: v.Game.Env, MemoryMB: v.RAMMB}
-}
-
-func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) {
-	v, ok := w.access(rw, r, s)
-	if !ok {
-		return
-	}
-	action := r.PathValue("action")
-	admin := s.area == areaAdmin
-	allowed := map[string]bool{"start": v.Perm.Start, "stop": v.Perm.Start, "restart": v.Perm.Start,
-		"command": v.Perm.StartCmd, "reinstall": admin, "delete": admin, "access": admin}[action]
-	if !allowed {
-		http.Error(rw, "Dafür fehlt das Recht.", http.StatusForbidden)
-		return
-	}
-	base := fmt.Sprintf("/server/%d", v.ID)
-	if admin {
-		base = "/admin" + base
-	}
-	path := fmt.Sprintf("/v1/servers/%d", v.ID)
-	var err error
-	msg := ""
-	switch action {
-	case "start":
-		err = slaveCall(v.Slave, 30*time.Second, "POST", path+"/start", w.startRequest(v), nil)
-		msg = "Der Server wurde gestartet."
-	case "stop":
-		err = slaveCall(v.Slave, 2*time.Minute, "POST", path+"/stop", nil, nil)
-		msg = "Der Server wurde gestoppt."
-	case "restart":
-		if err = slaveCall(v.Slave, 2*time.Minute, "POST", path+"/stop", nil, nil); err == nil {
-			err = slaveCall(v.Slave, 30*time.Second, "POST", path+"/start", w.startRequest(v), nil)
-		}
-		msg = "Der Server wurde neu gestartet."
-	case "command":
-		cmd := strings.TrimSpace(r.PostFormValue("command"))
-		if r.PostFormValue("reset") != "" {
-			cmd = newCommand(v.Game)
-		}
-		if cmd == "" || len(cmd) > 4000 {
-			err = errors.New("Der Startbefehl ist leer oder zu lang.")
-		} else {
-			err = w.store.SetCommand(v.ID, cmd)
-		}
-		msg = "Gespeichert. Der Befehl gilt ab dem nächsten Start."
-	case "reinstall":
-		err = slaveCall(v.Slave, 30*time.Second, "POST", path+"/install", proto.InstallRequest{AppID: v.Game.AppID}, nil)
-		msg = "Die Installation läuft."
-	case "delete":
-		if r.PostFormValue("confirm") != strconv.FormatInt(v.ID, 10) {
-			err = errors.New("Zum Löschen bitte die Server-ID eintippen.")
-			break
-		}
-		if err = slaveCall(v.Slave, 2*time.Minute, "DELETE", path, nil, nil); err == nil {
-			err = w.store.DeleteServer(v.ID)
-		}
-		if err == nil {
-			w.store.Audit(s.user.Name, fmt.Sprintf("Server %d „%s“ gelöscht", v.ID, v.Name))
-			w.redirect(rw, r, s, "/admin/servers", "Der Server wurde gelöscht. Backups bleiben erhalten.", nil)
-			return
-		}
-	case "access":
-		err = w.saveAccess(r, v.ID)
-		msg = "Zugriff gespeichert."
-	}
-	if err == nil {
-		w.store.Audit(s.user.Name, fmt.Sprintf("Server %d: %s", v.ID, action))
-	}
-	w.redirect(rw, r, s, base, msg, err)
-}
-
 func (w *Web) saveAccess(r *http.Request, serverID int64) error {
 	users, err := w.store.users("WHERE role=?", RoleUser)
 	if err != nil {
@@ -351,7 +252,8 @@ func (w *Web) saveAccess(r *http.Request, serverID int64) error {
 		id := strconv.FormatInt(u.ID, 10)
 		var p *Perm
 		if r.PostFormValue("see-"+id) != "" {
-			p = &Perm{r.PostFormValue("start-"+id) != "", r.PostFormValue("console-"+id) != "", r.PostFormValue("startcmd-"+id) != ""}
+			has := func(k string) bool { return r.PostFormValue(k+"-"+id) != "" }
+			p = &Perm{has("start"), has("console"), has("startcmd"), has("settings"), has("files"), has("mods"), has("backups"), has("update")}
 		}
 		if err := w.store.SetPerm(u.ID, serverID, p); err != nil {
 			return err
@@ -362,13 +264,13 @@ func (w *Web) saveAccess(r *http.Request, serverID int64) error {
 
 // --- wizard ---
 
-func newCommand(t games.Template) string {
-	if !t.NeedsSecret {
-		return t.Command
-	}
+func newSecret() string {
 	secret, _ := newToken()
-	secret = strings.NewReplacer("-", "x", "_", "y").Replace(secret[:14])
-	return strings.ReplaceAll(t.Command, "{SECRET}", secret)
+	return strings.NewReplacer("-", "x", "_", "y").Replace(secret[:14])
+}
+
+func newCommand(t games.Template) string {
+	return strings.ReplaceAll(t.Command, "{SECRET}", newSecret())
 }
 
 // portsTaken returns the ports already assigned on a slave.
@@ -410,15 +312,49 @@ type wizardData struct {
 	Owner  int64
 	RAMGB  int
 	Ports  map[string]int
+
+	AppID    int
+	Account  int64
+	Accounts []SteamAccount // without passwords
+}
+
+// chosenGame resolves the game picked in the wizard.
+func chosenGame(get func(string) string) (games.Template, int, bool) {
+	t, ok := games.ByID(get("game"))
+	if !ok {
+		return t, 0, false
+	}
+	if t.ID != games.Custom.ID {
+		return t, 0, true
+	}
+	app, _ := strconv.Atoi(get("appid"))
+	if app < 0 || app > 100_000_000 {
+		app = 0
+	}
+	if app > 0 {
+		t = gameOf(Server{Game: t.ID, AppID: app})
+	}
+	return t, app, true
 }
 
 // wizardValues reads and checks the choices made so far (step 2 onwards).
 func (w *Web) wizardValues(get func(string) string, d *wizardData) error {
-	t, ok := games.ByID(get("game"))
+	t, app, ok := chosenGame(get)
 	if !ok {
 		return errors.New("Bitte zuerst ein Spiel wählen.")
 	}
-	d.Game = t
+	d.Game, d.AppID = t, app
+	if t.ID == games.Custom.ID && app == 0 {
+		return errors.New("Bitte die Steam-App-ID angeben.")
+	}
+	d.Account, _ = strconv.ParseInt(get("account"), 10, 64)
+	if d.Account != 0 {
+		if _, err := w.store.SteamAccount(d.Account); err != nil {
+			return errors.New("Diesen Steam-Zugang gibt es nicht.")
+		}
+	} else if t.Account {
+		return errors.New("Dieses Spiel braucht einen Steam-Zugang. Er wird unter „Steam“ angelegt.")
+	}
 	d.Name = strings.TrimSpace(get("name"))
 	if d.Name == "" || len([]rune(d.Name)) > 60 || strings.ContainsFunc(d.Name, unicode.IsControl) {
 		return errors.New("Der Servername braucht 1 bis 60 Zeichen.")
@@ -487,7 +423,13 @@ func (w *Web) wizardBase() (wizardData, error) {
 	if d.Slaves, err = w.slaveRows(false); err != nil {
 		return d, err
 	}
-	d.Users, err = w.store.Users()
+	if d.Users, err = w.store.Users(); err != nil {
+		return d, err
+	}
+	d.Accounts, err = w.store.SteamAccounts()
+	for i := range d.Accounts {
+		d.Accounts[i].User, d.Accounts[i].Password = "", ""
+	}
 	return d, err
 }
 
@@ -501,8 +443,8 @@ func (w *Web) wizard(rw http.ResponseWriter, r *http.Request, s *session) {
 	q := r.URL.Query()
 	step, _ := strconv.Atoi(q.Get("step"))
 	msg := ""
-	if t, ok := games.ByID(q.Get("game")); ok {
-		d.Game, d.Step = t, 2
+	if t, app, ok := chosenGame(q.Get); ok {
+		d.Game, d.AppID, d.Step = t, app, 2
 		d.RAMGB = t.DefaultRAM / 1024
 		d.Owner = s.user.ID
 		if step >= 3 {
@@ -546,13 +488,17 @@ func (w *Web) createServer(rw http.ResponseWriter, r *http.Request, s *session) 
 		return
 	}
 	id, err := w.store.CreateServer(Server{SlaveID: d.Slave.ID, OwnerID: d.Owner, Name: d.Name, Game: d.Game.ID,
-		RAMMB: d.RAMGB * 1024, Command: newCommand(d.Game), Ports: d.Ports})
+		RAMMB: d.RAMGB * 1024, Command: newCommand(d.Game), Ports: d.Ports, AppID: d.AppID, Account: d.Account})
 	if err != nil {
 		fatal(rw, err)
 		return
 	}
-	err = slaveCall(d.Slave.Slave, 30*time.Second, "POST", fmt.Sprintf("/v1/servers/%d/install", id),
-		proto.InstallRequest{AppID: d.Game.AppID}, nil)
+	v, err := w.store.Server(id)
+	if err != nil {
+		fatal(rw, err)
+		return
+	}
+	err = w.install(serverRow{Server: v, Game: d.Game, Slave: d.Slave.Slave}, false, false, "")
 	if err != nil {
 		_ = w.store.DeleteServer(id)
 		w.redirect(rw, r, s, back, "", err)

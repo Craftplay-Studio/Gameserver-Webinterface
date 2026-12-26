@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/proto"
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/settings"
 )
 
 type PortDef struct {
@@ -31,7 +32,31 @@ type Template struct {
 	Env         []string
 	NeedsSecret bool // {SECRET} is replaced with a random password at creation
 	Note        string
+
+	Fields       []Field          // settings form
+	Files        []string         // main configuration files, {ID} is replaced
+	Init         []proto.InitFile // written after installation if missing, {NAME} is replaced
+	PortSettings []PortSetting    // ports that belong into a file
+	Console      bool             // the server reads commands from its input
+	Mods         string           // proto.ModsFolder or proto.ModsZomboid
+	WorkshopApp  int
+	ModsIni      string
+	Account      bool // needs a Steam account with the game
 }
+
+// Field is one entry of the settings form. Format "arg" edits the value behind
+// a flag of the start command, all others a configuration file.
+type Field struct {
+	Key, Label string
+	Format     string
+	File       string
+	Section    string
+	Number     bool
+	Options    []string // "value|Label"
+}
+
+// PortSetting writes the port of Var into a configuration file.
+type PortSetting struct{ Var, File, Format, Key string }
 
 var Templates = []Template{
 	{
@@ -40,7 +65,18 @@ var Templates = []Template{
 		DefaultRAM: 4096, DiskGB: 70,
 		Command: `./game/bin/linuxsteamrt64/cs2 -dedicated -port {PORT} -maxplayers 16 +hostname "{NAME}" +map de_dust2`,
 		Env:     []string{"LD_LIBRARY_PATH={DIR}/game/bin/linuxsteamrt64"},
-		Note:    "Für die öffentliche Serverliste braucht CS2 ein Game-Server-Login-Token: +sv_setsteamaccount TOKEN an den Startbefehl anhängen.",
+		Note:    "Für die öffentliche Serverliste braucht CS2 ein Game-Server-Login-Token (Einstellungen).",
+		Console: true,
+		Files:   []string{cs2Cfg},
+		Fields: []Field{
+			arg("+sv_setsteamaccount", "Game-Server-Login-Token"),
+			number("-maxplayers", "Maximale Spieler", "arg", ""),
+			arg("+map", "Startkarte"),
+			arg("+host_workshop_map", "Workshop-Karte (ID, leer = keine)"),
+			{Key: "+game_mode", Label: "Spielmodus", Format: "arg", Options: []string{"0|Gelegenheit", "1|Wettkampf", "2|Wingman"}},
+			{Key: "sv_password", Label: "Server-Passwort", Format: settings.Cfg, File: cs2Cfg},
+			{Key: "rcon_password", Label: "RCON-Passwort", Format: settings.Cfg, File: cs2Cfg},
+		},
 	},
 	{
 		ID: "rust", Name: "Rust", Short: "RU", Color: "#a33c2a", AppID: 258550,
@@ -53,7 +89,15 @@ var Templates = []Template{
 		Command:     `./RustDedicated -batchmode -nographics +server.port {PORT} +server.queryport {QUERYPORT} +rcon.port {RCONPORT} +rcon.password "{SECRET}" +rcon.web 1 +server.identity "{ID}" +server.hostname "{NAME}" +server.maxplayers 50 +server.worldsize 3500`,
 		Env:         []string{"LD_LIBRARY_PATH={DIR}:{DIR}/RustDedicated_Data/Plugins/x86_64"},
 		NeedsSecret: true,
-		Note:        "Das RCON-Passwort steht im Startbefehl.",
+		Note:        "Befehle gehen bei Rust über RCON.",
+		Files:       []string{rustCfg},
+		Fields: []Field{
+			number("+server.maxplayers", "Maximale Spieler", "arg", ""),
+			number("+server.worldsize", "Kartengröße", "arg", ""),
+			number("+server.seed", "Karten-Seed", "arg", ""),
+			arg("+rcon.password", "RCON-Passwort"),
+			{Key: "server.description", Label: "Beschreibung", Format: settings.Cfg, File: rustCfg},
+		},
 	},
 	{
 		ID: "valheim", Name: "Valheim", Short: "VA", Color: "#3d6b8e", AppID: 896660,
@@ -65,11 +109,32 @@ var Templates = []Template{
 		Command:     `./valheim_server.x86_64 -nographics -batchmode -name "{NAME}" -port {PORT} -world "Dedicated" -password "{SECRET}" -savedir "{DIR}/saves" -public 1`,
 		Env:         []string{"LD_LIBRARY_PATH={DIR}/linux64", "SteamAppId=892970"},
 		NeedsSecret: true,
-		Note:        "Das Server-Passwort steht im Startbefehl. Der Query-Port ist immer Spielport + 1.",
+		Note:        "Der Query-Port ist immer Spielport + 1.",
+		Fields: []Field{
+			arg("-name", "Name in der Serverliste"),
+			arg("-password", "Server-Passwort (mindestens 5 Zeichen)"),
+			arg("-world", "Weltname"),
+			{Key: "-public", Label: "In der Serverliste", Format: "arg", Options: []string{"1|Ja", "0|Nein"}},
+		},
 	},
 }
 
+func init() { Templates = append(Templates, more...) }
+
+// Custom is used for any Steam server without a template. App ID, start command
+// and port come from the administrator.
+var Custom = Template{
+	ID: "custom", Name: "Eigene App-ID", Short: "ID", Color: "#54646c",
+	Ports:      []PortDef{{"PORT", "Spielport", "udp", 27015}},
+	DefaultRAM: 4096,
+	Console:    true,
+	Note:       "Startbefehl selbst eintragen, zum Beispiel ./server -port {PORT}.",
+}
+
 func ByID(id string) (Template, bool) {
+	if id == Custom.ID {
+		return Custom, true
+	}
 	for _, t := range Templates {
 		if t.ID == id {
 			return t, true

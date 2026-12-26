@@ -21,6 +21,33 @@ type Launch struct {
 	Env  []string `json:"env"`
 	Dir  string   `json:"dir"`
 	Log  string   `json:"log"`
+	// Stdin is a named pipe for console commands.
+	Stdin string `json:"stdin"`
+}
+
+// openStdin creates the pipe. It is opened for reading and writing, so the game
+// server never sees the end of its input.
+func openStdin(path string) (*os.File, error) {
+	_ = os.Remove(path)
+	if err := syscall.Mkfifo(path, 0o600); err != nil {
+		return nil, err
+	}
+	return os.OpenFile(path, os.O_RDWR|syscall.O_NOFOLLOW, 0)
+}
+
+// writeStdin sends a line to a running server. The server can replace the file,
+// so only a pipe with a reader is written to, and never blocking.
+func writeStdin(path, line string) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return errors.New("Der Server nimmt keine Befehle an, bitte einmal neu starten")
+	}
+	defer f.Close()
+	if st, err := f.Stat(); err != nil || st.Mode()&os.ModeNamedPipe == 0 {
+		return errors.New("Der Server nimmt keine Befehle an")
+	}
+	_, err = f.WriteString(line + "\n")
+	return err
 }
 
 // Exec replaces the current process with the game server. It is run by the
@@ -43,6 +70,15 @@ func Exec(launchFile string) error {
 	}
 	if err := syscall.Dup3(int(logf.Fd()), 2, 0); err != nil {
 		return err
+	}
+	if l.Stdin != "" {
+		in, err := openStdin(l.Stdin)
+		if err != nil {
+			return err
+		}
+		if err := syscall.Dup3(int(in.Fd()), 0, 0); err != nil {
+			return err
+		}
 	}
 	if err := os.Chdir(l.Dir); err != nil {
 		return err
@@ -157,6 +193,15 @@ func (p *Process) Start(id int64, launchFile string, _ int) error {
 	}
 	cmd := &exec.Cmd{Path: l.Argv[0], Args: l.Argv, Env: l.Env, Dir: l.Dir, Stdout: logf, Stderr: logf,
 		SysProcAttr: &syscall.SysProcAttr{Setpgid: true}}
+	if l.Stdin != "" {
+		in, err := openStdin(l.Stdin)
+		if err != nil {
+			logf.Close()
+			return err
+		}
+		defer in.Close() // the child keeps its own descriptor
+		cmd.Stdin = in
+	}
 	if err := cmd.Start(); err != nil {
 		logf.Close()
 		return err

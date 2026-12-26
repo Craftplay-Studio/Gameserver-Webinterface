@@ -19,6 +19,7 @@
       <a href="/admin/games" {{if eq .Active "games"}}class="on"{{end}}>Spiele</a>
       <a href="/admin/slaves" {{if eq .Active "slaves"}}class="on"{{end}}>Slaves</a>
       <a href="/admin/accounts" {{if eq .Active "accounts"}}class="on"{{end}}>Accounts</a>
+      <a href="/admin/steam" {{if eq .Active "steam"}}class="on"{{end}}>Steam</a>
       <a href="/admin/email" {{if eq .Active "email"}}class="on"{{end}}>E-Mail</a>
       <a href="/admin/log" {{if eq .Active "log"}}class="on"{{end}}>Protokoll</a>
     {{else}}
@@ -43,6 +44,7 @@
 {{- if eq .State "running"}}<span class="st ok">Läuft</span>
 {{- else if eq .State "stopped"}}<span class="st">Gestoppt</span>
 {{- else if eq .State "installing"}}<span class="st w">Installation {{.Progress}} %</span>
+{{- else if eq .State "busy"}}<span class="st w">Beschäftigt {{.Progress}} %</span>
 {{- else if eq .State "error"}}<span class="st bad">Fehler</span>
 {{- else if eq .State "missing"}}<span class="st bad">Nicht installiert</span>
 {{- else}}<span class="st w">Slave nicht erreichbar</span>{{end -}}

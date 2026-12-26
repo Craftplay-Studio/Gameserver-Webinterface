@@ -48,3 +48,7 @@ form.inline{display:inline}
 .g{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:5px;color:#fff;font-size:11px;font-weight:700;margin-right:8px;vertical-align:middle}
 .steps{display:flex;gap:6px;margin:12px 0 16px}.steps span{flex:1;border-top:4px solid #cfd8db;padding-top:6px;font-size:12.5px;color:var(--mut)}.steps span.done{border-color:var(--top)}
 img.qr{display:block;margin:0 auto 10px;width:200px;image-rendering:pixelated}
+.tabs{display:flex;flex-wrap:wrap;gap:2px 18px;border-bottom:1px solid var(--line);margin:16px 0}
+.tabs a{padding:8px 0;text-decoration:none;color:var(--mut);border-bottom:3px solid transparent}
+.tabs a.on{color:var(--ink);font-weight:600;border-color:var(--top)}
+button:disabled{opacity:.5;cursor:default}
