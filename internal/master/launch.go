@@ -1,6 +1,7 @@
 package master
 
 import (
+	"cmp"
 	"encoding/base32"
 	"net/url"
 	"regexp"
@@ -84,19 +85,28 @@ func (w *Web) startRequest(v serverRow) proto.StartRequest {
 	for k, p := range v.Ports {
 		vars[k] = strconv.Itoa(p)
 	}
-	req := proto.StartRequest{Command: v.Command, Vars: vars, Env: v.Game.Env, MemoryMB: v.RAMMB}
+	vars["SLOTS"] = strconv.Itoa(cmp.Or(v.Slots, v.Game.DefaultSlots, 1))
+	vars["HEAP"] = strconv.Itoa(v.RAMMB * 4 / 5) // Java needs memory beside its heap
+	req := proto.StartRequest{Command: v.Command, Vars: vars, Env: v.Game.Env, MemoryMB: v.RAMMB, Dir: v.Game.Dir, QueryKind: v.Game.QueryKind}
+	for _, f := range initFiles(v) {
+		if f.CopyFrom == "" {
+			req.Init = append(req.Init, f)
+		}
+	}
 	set := func(file, format, section, key, value string, create bool) {
 		req.Set = append(req.Set, proto.Setting{Path: expandID(v, file), Format: format, Section: section, Key: key, Value: value, Create: create})
 	}
 	for _, p := range v.Game.PortSettings {
-		set(p.File, p.Format, "", p.Key, strconv.Itoa(v.Ports[p.Var]), false)
+		section, key := splitKey(p.Key)
+		set(p.File, p.Format, section, key, strconv.Itoa(v.Ports[p.Var]), false)
 	}
 	if v.Slots > 0 {
 		if v.Game.SlotFlag != "" {
 			req.Command = withSlots(req.Command, v.Game.SlotFlag, v.Slots)
 		}
 		if s := v.Game.SlotSetting; s != nil {
-			set(s.File, s.Format, "", s.Key, strconv.Itoa(v.Slots), false)
+			section, key := splitKey(s.Key)
+			set(s.File, s.Format, section, key, strconv.Itoa(v.Slots), false)
 		}
 	}
 	switch v.Game.RCON {

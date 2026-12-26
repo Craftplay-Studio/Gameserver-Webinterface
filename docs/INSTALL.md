@@ -1,7 +1,7 @@
 # Installation auf Ubuntu 24.04
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.5.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.6.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
@@ -18,8 +18,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.5.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.5.0-linux-amd64.tar.gz && cd gsw-0.5.0
+    scp gsw-0.6.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.6.0-linux-amd64.tar.gz && cd gsw-0.6.0
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -68,10 +68,10 @@ Zertifikat und der Browser warnt.
 
 ### 2. Master
 
-    scp gsw-master_0.5.0_amd64.deb root@MASTER-IP:/root/
+    scp gsw-master_0.6.0_amd64.deb root@MASTER-IP:/root/
     ssh root@MASTER-IP
     ss -tlnp | grep ':8443'          # keine Ausgabe = Port ist frei
-    apt install ./gsw-master_0.5.0_amd64.deb
+    apt install ./gsw-master_0.6.0_amd64.deb
     gsw-master setup
     ufw allow 8443/tcp               # nur falls ufw aktiv ist
 
@@ -80,9 +80,9 @@ Port oder Zertifikat änderst du später durch erneutes `gsw-master setup`.
 
 ### 3. Slave (auf jedem Gameserver-Rechner, auch der Master-Rechner ist möglich)
 
-    scp gsw-slave_0.5.0_amd64.deb root@SLAVE-IP:/root/
+    scp gsw-slave_0.6.0_amd64.deb root@SLAVE-IP:/root/
     ssh root@SLAVE-IP
-    apt install ./gsw-slave_0.5.0_amd64.deb
+    apt install ./gsw-slave_0.6.0_amd64.deb
     gsw-slave setup                  # oder: gsw-slave setup --user NAME --listen :9440
 
 `setup` legt den User an (Standard `gameserver`), richtet die Dienste ein und zeigt
@@ -116,7 +116,7 @@ Als User, erst auf jedem Slave-Rechner, dann auf dem Master-Rechner:
 
     export XDG_RUNTIME_DIR=/run/user/$(id -u)
     cp -a ~/.local/share/gsw-master ~/gsw-sicherung-$(date +%F)    # nur auf dem Master
-    tar xzf gsw-0.5.0-linux-amd64.tar.gz && cd gsw-0.5.0
+    tar xzf gsw-0.6.0-linux-amd64.tar.gz && cd gsw-0.6.0
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 
@@ -129,10 +129,26 @@ einem Neustart an.
 
 - **Backups** liegen auf dem Slave in `~/backups/ID/`. Gesichert wird der ganze Serverordner samt
   Spieldateien, bei CS2 also rund 70 GB pro Backup. Der Server ist solange gestoppt.
-- **Steam-Zugänge** brauchen DayZ und Arma 3 (Seite „Steam“). Das Passwort liegt verschlüsselt auf
+- **Steam-Zugänge** brauchen zum Beispiel DayZ und Arma 3 (alle stehen auf der Seite „Steam“). Das Passwort liegt verschlüsselt auf
   dem Master und geht nur an den Slave. Der Schlüssel dazu liegt auf demselben Rechner.
 - **Mods** gibt es für DayZ, Arma 3 und Project Zomboid. Bei CS2 und Garry's Mod trägst du
   Workshop-Karte oder Sammlung in den Einstellungen ein.
+
+## Spiele, Einstellungen, Minecraft
+
+- **Zusätzliche Pakete:** Manche Spiele brauchen Ubuntu-Pakete auf dem Slave. Der Assistent zeigt den
+  Befehl dazu an. Er wird einmal mit root ausgeführt. Pakete mit `:i386` brauchen vorher
+  `sudo dpkg --add-architecture i386 && sudo apt update`.
+- **Einstellungen:** Unter „Weitere“ stehen alle übrigen Werte aus den Dateien des Spiels. Viele
+  Spiele legen diese Dateien erst beim ersten Start an. Änderungen bei laufendem Server gelten ab dem
+  nächsten Start. Ports und Slots setzt das Webinterface selbst.
+- **Counter-Strike 2:** Die Regeln liegen in `game/csgo/cfg/gsw_rules.cfg`. Sie werden aus den Dateien
+  `gamemode_…_server.cfg` geladen. Hast du diese schon selbst angelegt, ergänze dort `exec gsw_rules.cfg`.
+- **Minecraft Java:** Vanilla kommt von Mojang, Paper von PaperMC, das passende Java wird mitgeladen. Ohne
+  Angabe wird die neueste Version genommen, bei Paper die neueste stabile. Plugins lädst du unter
+  „Dateien“ in den Ordner `plugins` hoch. Eine Welt lässt sich nicht auf eine ältere Version zurücksetzen.
+  Der Slave braucht Zugriff auf `piston-meta.mojang.com`, `piston-data.mojang.com`, `fill.papermc.io`
+  und `fill-data.papermc.io`.
 
 ## Zeitpläne, Dateimanager, Extras
 

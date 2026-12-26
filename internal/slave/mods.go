@@ -87,7 +87,7 @@ func (a *Agent) doInstallMods(id int64, req proto.ModsRequest, j *job) error {
 	for i, m := range req.Mods {
 		label := fmt.Sprintf("Mod %d von %d wird geladen", i+1, len(req.Mods))
 		command := fmt.Sprintf("workshop_download_item %d %d validate", req.GameApp, m.ID)
-		err := a.steamRun(dir, req.Steam, []string{command}, fmt.Sprintf("Success. Downloaded item %d", m.ID),
+		err := a.steamRun(dir, req.Steam, false, []string{command}, fmt.Sprintf("Success. Downloaded item %d", m.ID),
 			filepath.Join(a.logDir(id), "install.log"), func(_ string, p int) { a.report(j, label, p) })
 		if err != nil {
 			return fmt.Errorf("Mod %d: %w", m.ID, err)

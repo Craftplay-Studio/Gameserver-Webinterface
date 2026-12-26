@@ -52,7 +52,7 @@ func (r serverRow) Running() bool    { return r.Status.State == proto.StateRunni
 func (r serverRow) Installing() bool { return r.Status.State == proto.StateInstalling }
 
 // HasSlots says whether the number of slots of this game can be set.
-func (r serverRow) HasSlots() bool { return r.Game.SlotFlag != "" || r.Game.SlotSetting != nil }
+func (r serverRow) HasSlots() bool { return r.Game.HasSlots() }
 
 // PlayersText is "3 / 16", with what the running server answers.
 func (r serverRow) PlayersText() string {
@@ -329,6 +329,7 @@ type wizardData struct {
 	Ports  map[string]int
 
 	Slots    int
+	Version  string
 	AppID    int
 	Account  int64
 	Accounts []SteamAccount // without passwords
@@ -364,12 +365,18 @@ func (w *Web) wizardValues(get func(string) string, d *wizardData) error {
 		return errors.New("Bitte die Steam-App-ID angeben.")
 	}
 	d.Slots = 0
-	if t.SlotFlag != "" || t.SlotSetting != nil {
+	if t.HasSlots() {
 		n, err := parseSlots(get("slots"))
 		if err != nil {
 			return err
 		}
 		d.Slots = n
+	}
+	if t.Source != "" {
+		var err error
+		if d.Version, err = parseVersion(get("version")); err != nil {
+			return err
+		}
 	}
 	d.Account, _ = strconv.ParseInt(get("account"), 10, 64)
 	if d.Account != 0 {
@@ -508,12 +515,15 @@ func (w *Web) createServer(rw http.ResponseWriter, r *http.Request, s *session) 
 	if err = w.wizardValues(r.PostFormValue, &d); err == nil {
 		err = w.wizardPorts(r.PostFormValue, &d)
 	}
+	if err == nil && d.Game.EULA != "" && r.PostFormValue("eula") == "" {
+		err = errors.New("Bitte die Lizenzbedingungen des Herstellers bestätigen.")
+	}
 	if err != nil {
 		w.redirect(rw, r, s, back, "", err)
 		return
 	}
 	id, err := w.store.CreateServer(Server{SlaveID: d.Slave.ID, OwnerID: d.Owner, Name: d.Name, Game: d.Game.ID,
-		RAMMB: d.RAMGB * 1024, Command: newCommand(d.Game), Ports: d.Ports, AppID: d.AppID, Account: d.Account, Slots: d.Slots})
+		RAMMB: d.RAMGB * 1024, Command: newCommand(d.Game), Ports: d.Ports, AppID: d.AppID, Account: d.Account, Slots: d.Slots, Version: d.Version})
 	if err != nil {
 		fatal(rw, err)
 		return
@@ -568,7 +578,7 @@ func (w *Web) games(rw http.ResponseWriter, r *http.Request, s *session) {
 			}
 		}
 		have[t.AppID] = true
-		add(gameRow{games.Entry{Name: t.Name, AppID: t.AppID}, t.ID, n})
+		add(gameRow{games.Entry{Name: t.Name, AppID: t.AppID, Account: t.Account}, t.ID, n})
 	}
 	for _, e := range games.Catalog() {
 		if !have[e.AppID] {

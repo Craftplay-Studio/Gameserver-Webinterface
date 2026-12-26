@@ -92,3 +92,8 @@ img.qr{display:block;margin:0 auto 14px;width:200px;image-rendering:pixelated;bo
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 td.acts{white-space:nowrap;text-align:right}
 td.acts form{display:inline;margin-left:6px}
+
+details.group>summary{cursor:pointer;font-weight:650;font-size:16px}
+details.group[open]>summary{margin-bottom:14px}
+.find{position:sticky;top:8px;z-index:2}
+[hidden]{display:none!important}

@@ -3,10 +3,12 @@
 <div class="steps"><span class="done">1. Spiel</span><span {{if ge .D.Step 2}}class="done"{{end}}>2. Slave und Name</span><span {{if ge .D.Step 3}}class="done"{{end}}>3. Ports</span><span {{if ge .D.Step 4}}class="done"{{end}}>4. Prüfen und installieren</span></div>
 
 {{if eq .D.Step 1}}
+<input type="search" data-filter=".tile" placeholder="Spiel suchen" aria-label="Spiel suchen" autofocus style="margin-bottom:14px">
 <div class="tiles">
-{{range .D.Games}}<a class="tile" href="/admin/servers/new?game={{.ID}}">{{template "icon" .}}<div><strong>{{.Name}}</strong><div class="hint">App-ID {{.AppID}} · ca. {{.DiskGB}} GB Platz</div></div></a>{{end}}
+{{range .D.Games}}<a class="tile" href="/admin/servers/new?game={{.ID}}">{{template "icon" .}}<div><strong>{{.Name}}</strong><div class="hint">{{if .Steam}}App-ID {{.AppID}}{{else}}ohne Steam{{end}}{{if .DiskGB}} · ca. {{.DiskGB}} GB Platz{{end}}{{if .Account}} · Steam-Zugang nötig{{end}}</div></div></a>{{end}}
 <a class="tile" href="/admin/servers/new?game=custom"><span class="g" style="background-color:#54646c">ID</span><div><strong>Eigene App-ID</strong><div class="hint">Jeder andere Steam-Server, Startbefehl selbst eintragen</div></div></a>
 </div>
+<script src="/static/settings.js"></script>
 {{if not .D.Slaves}}<div class="msg warn" style="margin-top:14px">Zuerst braucht es einen <a href="/admin/slaves/new">Slave</a>.</div>{{end}}
 {{end}}
 
@@ -18,11 +20,14 @@
     {{if eq .D.Game.ID "custom"}}<div class="f"><label for="a">Steam-App-ID</label><input id="a" type="number" name="appid" min="1" value="{{if .D.AppID}}{{.D.AppID}}{{end}}" required></div>{{end}}
     {{if or .D.Game.Account (eq .D.Game.ID "custom")}}<div class="f"><label for="acc">Steam-Zugang</label><select id="acc" name="account">{{if not .D.Game.Account}}<option value="0">anonym</option>{{end}}{{range .D.Accounts}}<option value="{{.ID}}" {{if eq .ID $.D.Account}}selected{{end}}>{{.Label}}</option>{{end}}</select>{{if and .D.Game.Account (not .D.Accounts)}}<div class="hint">Dieses Spiel braucht einen Zugang. <a href="/admin/steam">Zuerst anlegen</a>.</div>{{end}}</div>{{end}}
     <div class="f"><label for="s">Slave</label><select id="s" name="slave">{{range .D.Slaves}}<option value="{{.ID}}" {{if eq .ID $.D.Slave.ID}}selected{{end}}>{{.Name}} ({{gb .UsedMB}} von {{gb .MaxMB}} GB vergeben)</option>{{end}}</select></div>
-    {{if or .D.Game.SlotFlag .D.Game.SlotSetting}}<div class="f"><label for="sl">Slots (maximale Spieler)</label><input id="sl" type="number" name="slots" min="1" max="1000" value="{{.D.Slots}}" required></div>{{end}}
+    {{if .D.Game.Source}}<div class="f"><label for="ver">Minecraft-Version</label><input id="ver" name="version" value="{{.D.Version}}" placeholder="neueste" maxlength="40" autocomplete="off"></div>{{end}}
+    {{if .D.Game.HasSlots}}<div class="f"><label for="sl">Slots (maximale Spieler)</label><input id="sl" type="number" name="slots" min="1" max="1000" value="{{.D.Slots}}" required></div>{{end}}
     <div class="f"><label for="r">Arbeitsspeicher in GB</label><input id="r" type="number" name="ram" min="1" value="{{.D.RAMGB}}" required></div>
     <div class="f"><label for="n">Servername</label><input id="n" name="name" maxlength="60" value="{{.D.Name}}" required></div>
     <div class="f"><label for="o">Besitzer</label><select id="o" name="owner">{{range .D.Users}}<option value="{{.ID}}" {{if eq .ID $.D.Owner}}selected{{end}}>{{.Name}}</option>{{end}}</select></div>
   </div>
+  {{if .D.Game.Note}}<p class="hint">{{.D.Game.Note}}</p>{{end}}
+  {{template "packages" .D.Game}}
   <div class="row"><a class="btn" href="/admin/servers/new">Zurück</a><span class="right"></span><button class="p">Weiter</button></div>
 </form>
 {{end}}
@@ -31,7 +36,7 @@
 <form method="get" action="/admin/servers/new" class="box">
   <input type="hidden" name="game" value="{{.D.Game.ID}}"><input type="hidden" name="step" value="4">
   <input type="hidden" name="slave" value="{{.D.Slave.ID}}"><input type="hidden" name="ram" value="{{.D.RAMGB}}">
-  <input type="hidden" name="appid" value="{{.D.AppID}}"><input type="hidden" name="slots" value="{{.D.Slots}}"><input type="hidden" name="account" value="{{.D.Account}}">
+  <input type="hidden" name="appid" value="{{.D.AppID}}"><input type="hidden" name="slots" value="{{.D.Slots}}"><input type="hidden" name="version" value="{{.D.Version}}"><input type="hidden" name="account" value="{{.D.Account}}">
   <input type="hidden" name="name" value="{{.D.Name}}"><input type="hidden" name="owner" value="{{.D.Owner}}">
   <div class="cols">
   {{range .D.Game.Ports}}<div class="f"><label for="port_{{.Var}}">{{.Label}}</label><input id="port_{{.Var}}" type="number" name="port_{{.Var}}" min="1024" max="65535" value="{{index $.D.Ports .Var}}" required></div>{{end}}
@@ -45,10 +50,11 @@
 <form method="post" action="/admin/servers" class="box">
   <input type="hidden" name="game" value="{{.D.Game.ID}}"><input type="hidden" name="slave" value="{{.D.Slave.ID}}">
   <input type="hidden" name="ram" value="{{.D.RAMGB}}"><input type="hidden" name="name" value="{{.D.Name}}"><input type="hidden" name="owner" value="{{.D.Owner}}">
-  <input type="hidden" name="appid" value="{{.D.AppID}}"><input type="hidden" name="slots" value="{{.D.Slots}}"><input type="hidden" name="account" value="{{.D.Account}}">
+  <input type="hidden" name="appid" value="{{.D.AppID}}"><input type="hidden" name="slots" value="{{.D.Slots}}"><input type="hidden" name="version" value="{{.D.Version}}"><input type="hidden" name="account" value="{{.D.Account}}">
   {{range $k, $v := .D.Ports}}<input type="hidden" name="port_{{$k}}" value="{{$v}}">{{end}}
   <table>
     <tr><td>Spiel</td><td>{{.D.Game.Name}}</td></tr>
+    {{if .D.Game.Source}}<tr><td>Version</td><td>{{if .D.Version}}{{.D.Version}}{{else}}neueste{{end}}</td></tr>{{end}}
     <tr><td>Servername</td><td>{{.D.Name}}</td></tr>
     <tr><td>Slave</td><td>{{.D.Slave.Name}}</td></tr>
     <tr><td>Arbeitsspeicher</td><td>{{.D.RAMGB}} GB</td></tr>
@@ -56,7 +62,10 @@
     {{range .D.Game.Ports}}<tr><td>{{.Label}}</td><td class="mono">{{index $.D.Ports .Var}}</td></tr>{{end}}
   </table>
   <p class="hint">Der Ordner ergibt sich aus der Server-ID. Vergiss nicht, die Ports in der Firewall des Slaves freizugeben.</p>
+  {{template "packages" .D.Game}}
+  {{if .D.Game.EULA}}<p><label class="inline"><input type="checkbox" name="eula" value="1" required><span>Ich akzeptiere die <a href="{{.D.Game.EULA}}" target="_blank" rel="noopener">Lizenzbedingungen des Herstellers</a>.</span></label></p>{{end}}
   <div class="row"><a class="btn" href="/admin/servers/new">Abbrechen</a><span class="right"></span><button class="p">Jetzt installieren</button></div>
 </form>
 {{end}}
 {{end}}
+{{define "packages"}}{{if .Packages}}<div class="msg warn">Dieses Spiel braucht auf dem Slave zusätzliche Ubuntu-Pakete. Einmalig als Administrator ausführen:<br><span class="mono">{{.Packages}}</span></div>{{end}}{{end}}

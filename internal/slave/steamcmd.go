@@ -118,8 +118,11 @@ var steamName = regexp.MustCompile(`^[A-Za-z0-9_.@-]{1,64}$`)
 // steamScript writes the SteamCMD commands to a file. A password on the command
 // line would be visible in the process list. The state folder is hidden from
 // the game servers.
-func (a *Agent) steamScript(dir string, login *proto.SteamLogin, commands []string) (string, error) {
+func (a *Agent) steamScript(dir string, login *proto.SteamLogin, windows bool, commands []string) (string, error) {
 	lines := []string{"@ShutdownOnFailedCommand 1", "@NoPromptForPassword 1", "force_install_dir \"" + dir + "\""}
+	if windows {
+		lines = append(lines, "@sSteamCmdForcePlatformType windows")
+	}
 	if login == nil {
 		lines = append(lines, "login anonymous")
 	} else {
@@ -159,13 +162,13 @@ func steamError(line string) string {
 }
 
 // runSteamCMD runs the commands and succeeds if a line starts with success.
-func (a *Agent) runSteamCMD(dir string, login *proto.SteamLogin, commands []string, success, logPath string, status func(string, int)) error {
+func (a *Agent) runSteamCMD(dir string, login *proto.SteamLogin, windows bool, commands []string, success, logPath string, status func(string, int)) error {
 	logf, err := openLog(logPath)
 	if err != nil {
 		return err
 	}
 	defer logf.Close()
-	script, err := a.steamScript(dir, login, commands)
+	script, err := a.steamScript(dir, login, windows, commands)
 	if err != nil {
 		return err
 	}
@@ -234,7 +237,7 @@ func (a *Agent) runSteamCMD(dir string, login *proto.SteamLogin, commands []stri
 // steam runs SteamCMD, one at a time. A fresh SteamCMD often fails its first
 // run, so anonymous runs are tried twice. A second login attempt with an
 // account would only burn the Steam Guard code.
-func (a *Agent) steamRun(dir string, login *proto.SteamLogin, commands []string, success, logPath string, status func(string, int)) error {
+func (a *Agent) steamRun(dir string, login *proto.SteamLogin, windows bool, commands []string, success, logPath string, status func(string, int)) error {
 	a.steam.Lock()
 	defer a.steam.Unlock()
 	status("SteamCMD wird vorbereitet", 0)
@@ -242,9 +245,9 @@ func (a *Agent) steamRun(dir string, login *proto.SteamLogin, commands []string,
 		return err
 	}
 	status("Wird heruntergeladen", 0)
-	err := a.runSteamCMD(dir, login, commands, success, logPath, status)
+	err := a.runSteamCMD(dir, login, windows, commands, success, logPath, status)
 	if err != nil && login == nil {
-		err = a.runSteamCMD(dir, login, commands, success, logPath, status)
+		err = a.runSteamCMD(dir, login, windows, commands, success, logPath, status)
 	}
 	return err
 }

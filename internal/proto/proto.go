@@ -93,7 +93,18 @@ type InstallRequest struct {
 	Init     []InitFile  `json:"init,omitempty"`
 	MemoryMB int         `json:"memoryMB"`
 	Offsite  *Offsite    `json:"offsite,omitempty"`
+	AppMod   string      `json:"appMod,omitempty"`  // mod of the Half-Life server (app 90)
+	Windows  bool        `json:"windows,omitempty"` // the depot is marked as Windows
+	// Source is "" for Steam, SourceMinecraft or SourcePaper. Version is the
+	// Minecraft version, "" for the latest release.
+	Source  string `json:"source,omitempty"`
+	Version string `json:"version,omitempty"`
 }
+
+const (
+	SourceMinecraft = "minecraft"
+	SourcePaper     = "paper"
+)
 
 type StartRequest struct {
 	// Command is the raw start command. The slave splits it into arguments
@@ -107,6 +118,12 @@ type StartRequest struct {
 	Set []Setting `json:"set,omitempty"`
 	// QueryPort answers Steam server queries, 0 = none.
 	QueryPort int `json:"queryPort,omitempty"`
+	// QueryKind is "" for Steam or "minecraft".
+	QueryKind string `json:"queryKind,omitempty"`
+	// Dir is the working directory inside the server folder.
+	Dir string `json:"dir,omitempty"`
+	// Init are files that are written if they are missing.
+	Init []InitFile `json:"init,omitempty"`
 }
 
 // Setting is one value in a configuration file, see package settings.
@@ -118,6 +135,7 @@ type Setting struct {
 	// Section is where a missing ini key goes. Create makes a missing file.
 	Section string `json:"section,omitempty"`
 	Create  bool   `json:"create,omitempty"`
+	Remove  bool   `json:"remove,omitempty"` // back to the default of the game
 }
 
 type Port struct {

@@ -14,6 +14,7 @@ const (
 	tf2Cfg   = "tf/cfg/server.cfg"
 	zedCfg   = "Zomboid/Server/server.ini"
 	arkCfg   = "ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini"
+	arkGame  = "ShooterGame/Saved/Config/LinuxServer/Game.ini"
 	dayzCfg  = "serverDZ.cfg"
 	armaCfg  = "server.cfg"
 	yesNo    = "true|Ja"
@@ -31,7 +32,7 @@ func in(format, file, key, label string) Field {
 }
 
 func ark(key, label string) Field {
-	return Field{Key: key, Label: label, Format: settings.Ini, File: arkCfg, Section: "ServerSettings"}
+	return Field{Key: key, Label: label, Format: settings.Ini, File: arkCfg, Section: "ServerSettings", Create: true}
 }
 
 var sourceFields = func(file string) []Field {
@@ -146,16 +147,18 @@ var more = []Template{
 		DefaultRAM: 12288, DiskGB: 25,
 		Command:      `./ShooterGame/Binaries/Linux/ShooterGameServer "TheIsland?listen?SessionName={NAME}?Port={PORT}?QueryPort={QUERYPORT}?ServerAdminPassword={SECRET}" -server -log -servergamelog`,
 		NeedsSecret:  true,
-		Files:        []string{arkCfg},
+		Files:        []string{arkCfg, arkGame},
 		LogFile:      "ShooterGame/Saved/Logs/ShooterGame.log",
-		Note:         "Die Karte steht im Startbefehl. Der erste Start dauert einige Minuten.",
+		Note:         "Der erste Start dauert einige Minuten. Ein leeres Feld bedeutet: Standard des Spiels.",
 		DefaultSlots: 70, SlotFlag: "?MaxPlayers=", Query: "QUERYPORT", RCON: "ark", Console: true,
 		Fields: []Field{
+			{Key: "?", Label: "Karte", Format: Map, Options: []string{"TheIsland|The Island", "TheCenter|The Center", "ScorchedEarth_P|Scorched Earth", "Ragnarok|Ragnarok", "Aberration_P|Aberration", "Extinction|Extinction", "Valguero_P|Valguero", "Genesis|Genesis: Part 1", "Gen2|Genesis: Part 2", "CrystalIsles|Crystal Isles", "LostIsland|Lost Island", "Fjordur|Fjordur"}},
 			ark("ServerPassword", "Server-Passwort"),
-			ark("DifficultyOffset", "Schwierigkeit (0 bis 1)"),
-			ark("XPMultiplier", "EP-Faktor"),
-			ark("TamingSpeedMultiplier", "Zähmtempo"),
-			ark("HarvestAmountMultiplier", "Erntemenge"),
+			{Key: "-NoBattlEye", Label: "BattlEye abschalten", Format: Flag, Options: onOff},
+			{Key: "-crossplay", Label: "Spieler aus dem Epic Games Store", Format: Flag, Options: onOff},
+			{Key: "-ForceAllowCaveFlyers", Label: "Flieger in Höhlen", Format: Flag, Options: onOff},
+			{Key: "-NoTransferFromFiltering", Label: "Transfer aus anderen Clustern verhindern", Format: Flag, Options: onOff},
+			{Key: "-ActiveEvent=", Label: "Event", Format: Prefix, Options: []string{"|keins", "Easter|Ostern", "Summer|Sommer", "FearEvolved|Halloween", "TurkeyTrial|Thanksgiving", "WinterWonderland|Winter", "vday|Valentinstag", "Arkaeology|Arkaeology", "birthday|Geburtstag"}},
 		},
 	},
 	{

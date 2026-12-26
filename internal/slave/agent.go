@@ -117,6 +117,7 @@ func (a *Agent) Handler() http.Handler {
 	m.HandleFunc("GET /v1/servers/{id}/files", a.withID(a.files))
 	m.HandleFunc("GET /v1/servers/{id}/file", a.withID(a.readFile))
 	m.HandleFunc("PUT /v1/servers/{id}/file", a.withID(a.writeFile))
+	m.HandleFunc("POST /v1/servers/{id}/settings", a.withID(a.saveSettings))
 	m.HandleFunc("GET /v1/servers/{id}/dir", a.withID(a.listDir))
 	m.HandleFunc("POST /v1/servers/{id}/dir", a.withID(a.fileAction))
 	m.HandleFunc("GET /v1/servers/{id}/content", a.withID(a.getContent))
@@ -224,7 +225,9 @@ func (a *Agent) status(id int64) proto.ServerStatus {
 		switch s.State {
 		case proto.StateRunning:
 			s.MemMB = a.runner.MemoryMB(id)
-			if port := a.queryPort(id); port > 0 {
+			if port, kind := a.query(id); port > 0 && kind == "minecraft" {
+				s.Players, s.Slots, _ = pingMinecraft(port, 500*time.Millisecond)
+			} else if port > 0 {
 				s.Players, s.Slots, _ = queryPlayers(port, 300*time.Millisecond)
 			}
 		case proto.StateError:
@@ -291,7 +294,7 @@ func (a *Agent) install(w http.ResponseWriter, r *http.Request, id int64) {
 	if !decode(w, r, &req) {
 		return
 	}
-	if req.AppID <= 0 {
+	if req.AppID <= 0 && req.Source == "" {
 		fail(w, http.StatusBadRequest, "ungültige App-ID")
 		return
 	}
@@ -299,7 +302,7 @@ func (a *Agent) install(w http.ResponseWriter, r *http.Request, id int64) {
 		fail(w, http.StatusConflict, "Der Server läuft, bitte zuerst stoppen")
 		return
 	}
-	accepted(w, a.startJob(id, proto.StateInstalling, "Wartet auf SteamCMD", req.Update, func(j *job) error {
+	accepted(w, a.startJob(id, proto.StateInstalling, "Wartet auf den Start", req.Update, func(j *job) error {
 		return a.doInstall(id, req, j)
 	}))
 }
@@ -319,11 +322,31 @@ func (a *Agent) doInstall(id int64, req proto.InstallRequest, j *job) error {
 		}
 		a.copyLater(j, id, file, proto.BackupRequest{Offsite: req.Offsite})
 	}
+	if req.Source != "" {
+		if err := a.installMinecraft(id, req, j); err != nil {
+			return err
+		}
+		if err := writeInitFiles(dir, req.Init); err != nil {
+			return err
+		}
+		return os.WriteFile(a.marker(id), []byte(req.Source), 0o600)
+	}
+	var commands []string
+	if req.AppMod != "" {
+		if !appMod.MatchString(req.AppMod) {
+			return errors.New("ungültiger Mod-Name")
+		}
+		commands = append(commands, "app_set_config "+strconv.Itoa(req.AppID)+" mod "+req.AppMod)
+	}
 	command := "app_update " + strconv.Itoa(req.AppID)
 	if !req.Update {
 		command += " validate" // updates keep changed files
 	}
-	err := a.steamRun(dir, req.Steam, []string{command}, fmt.Sprintf("Success! App '%d'", req.AppID),
+	commands = append(commands, command)
+	if req.AppID == 90 { // Valve's Half-Life depot is known to need several runs
+		commands = append(commands, command, command)
+	}
+	err := a.steamRun(dir, req.Steam, req.Windows, commands, fmt.Sprintf("Success! App '%d'", req.AppID),
 		filepath.Join(a.logDir(id), "install.log"), func(msg string, p int) { a.report(j, msg, p) })
 	if err != nil {
 		return err
@@ -339,6 +362,12 @@ func (a *Agent) doInstall(id int64, req proto.InstallRequest, j *job) error {
 
 // prepare writes the port settings and builds the launch description.
 func (a *Agent) prepare(id int64, req proto.StartRequest) (Launch, error) {
+	if err := writeInitFiles(a.serverDir(id), req.Init); err != nil {
+		return Launch{}, err
+	}
+	if err := a.applyPending(id); err != nil {
+		return Launch{}, err
+	}
 	if err := applySettings(a.serverDir(id), req.Set); err != nil {
 		return Launch{}, err
 	}
@@ -393,12 +422,12 @@ func (a *Agent) setLaunch(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// queryPort is taken from the last start request.
-func (a *Agent) queryPort(id int64) int {
+// query is where the last start request says the server answers.
+func (a *Agent) query(id int64) (int, string) {
 	var req proto.StartRequest
 	b, _ := os.ReadFile(a.requestFile(id))
 	_ = json.Unmarshal(b, &req)
-	return req.QueryPort
+	return req.QueryPort, req.QueryKind
 }
 
 func (a *Agent) launch(id int64, req proto.StartRequest) (Launch, error) {
@@ -421,8 +450,14 @@ func (a *Agent) launch(id int64, req proto.StartRequest) (Launch, error) {
 		}
 		l.Argv = append(l.Argv, v)
 	}
+	if req.Dir != "" {
+		if !filepath.IsLocal(req.Dir) {
+			return l, errors.New("ungültiges Arbeitsverzeichnis")
+		}
+		l.Dir = filepath.Join(dir, req.Dir)
+	}
 	if !filepath.IsAbs(l.Argv[0]) {
-		l.Argv[0] = filepath.Join(dir, l.Argv[0])
+		l.Argv[0] = filepath.Join(l.Dir, l.Argv[0])
 	}
 	l.Env = []string{"HOME=" + dir, "PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8"}
 	for _, e := range req.Env {
@@ -509,6 +544,7 @@ func (a *Agent) delete(w http.ResponseWriter, _ *http.Request, id int64) {
 	_ = os.Remove(a.marker(id))
 	_ = os.Remove(a.modsFile(id))
 	_ = os.Remove(a.requestFile(id))
+	_ = os.Remove(a.pendingFile(id))
 	a.mu.Lock()
 	delete(a.jobs, id)
 	a.mu.Unlock()

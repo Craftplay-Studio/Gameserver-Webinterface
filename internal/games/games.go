@@ -4,6 +4,7 @@ package games
 import (
 	_ "embed"
 	"encoding/csv"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -39,6 +40,7 @@ type Template struct {
 	SlotSetting  *PortSetting // or the line of a configuration file
 	Query        string       // port variable that answers Steam server queries
 	QueryOffset  int
+	QueryKind    string // "" for Steam or "minecraft"
 	RCON         string // how the remote console is switched on: "source", "ark", "rust", "palworld", "zomboid"
 
 	Fields       []Field          // settings form
@@ -50,10 +52,39 @@ type Template struct {
 	WorkshopApp  int
 	ModsIni      string
 	Account      bool // needs a Steam account with the game
+
+	Dir      string // working directory inside the server folder
+	AppMod   string // mod of the Half-Life server (app 90)
+	Windows  bool   // the depot is marked as Windows
+	Source   string // proto.SourceMinecraft or proto.SourcePaper instead of Steam
+	EULA     string // address of terms the administrator has to accept
+	Packages string // Ubuntu packages the server needs on the slave
+	Forms    []Form // files whose other values also appear in the settings form
 }
 
-// Field is one entry of the settings form. Format "arg" edits the value behind
-// a flag of the start command, all others a configuration file.
+// Form is a configuration file that is shown completely in the settings form.
+type Form struct {
+	File, Format string
+	Sections     []string // only these, empty for all
+}
+
+// HasSlots says whether the number of slots can be set.
+func (t Template) HasSlots() bool {
+	return t.SlotFlag != "" || t.SlotSetting != nil || strings.Contains(t.Command, "{SLOTS}")
+}
+
+// Steam says whether the game is installed with SteamCMD.
+func (t Template) Steam() bool { return t.Source == "" }
+
+// Formats of fields that edit the start command.
+const (
+	Arg    = "arg"  // -name value
+	Prefix = "arg=" // -name=value
+	Flag   = "flag" // -name is there or not
+	Map    = "map"  // the map before the first ? of an Unreal server
+)
+
+// Field is one entry of the settings form.
 type Field struct {
 	Key, Label string
 	Format     string
@@ -61,9 +92,13 @@ type Field struct {
 	Section    string
 	Number     bool
 	Options    []string // "value|Label"
+	Group      string   // heading in the form
+	Def        string   // default of the game, shown while nothing is set
+	Create     bool     // the file may be created before the first start
 }
 
-// PortSetting writes the port of Var into a configuration file.
+// PortSetting writes the port of Var into a configuration file. In an ini file
+// the key may be "Section|Key".
 type PortSetting struct{ Var, File, Format, Key string }
 
 var Templates = []Template{
@@ -127,7 +162,15 @@ var Templates = []Template{
 	},
 }
 
-func init() { Templates = append(Templates, more...) }
+func init() {
+	Templates = append(Templates, more...)
+	Templates = append(Templates, minecraft...)
+	Templates = append(Templates, catalogTemplates()...)
+	slices.SortStableFunc(Templates, func(a, b Template) int {
+		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+	})
+	addSettings()
+}
 
 // Custom is used for any Steam server without a template. App ID, start command
 // and port come from the administrator.

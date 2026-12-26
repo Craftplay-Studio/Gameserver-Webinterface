@@ -7,15 +7,14 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/cmdline"
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/games"
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/proto"
-	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/settings"
 )
 
 func apiPath(v serverRow) string { return "/v1/servers/" + strconv.FormatInt(v.ID, 10) }
@@ -37,21 +36,39 @@ func (w *Web) steamLogin(v serverRow, guard string) (*proto.SteamLogin, error) {
 	return &proto.SteamLogin{User: a.User, Password: a.Password, Guard: strings.TrimSpace(guard)}, nil
 }
 
+// initFiles are the first configuration files of a server.
+func initFiles(v serverRow) []proto.InitFile {
+	clean := strings.NewReplacer(`"`, "", `\`, "", "\n", "")
+	var out []proto.InitFile
+	for _, f := range v.Game.Init {
+		f.Content = strings.NewReplacer("{NAME}", clean.Replace(v.Name), "{SECRET}", newSecret()).Replace(f.Content)
+		f.Path = expandID(v, f.Path)
+		out = append(out, f)
+	}
+	return out
+}
+
+var versionName = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._-]{0,40}$`)
+
+func parseVersion(s string) (string, error) {
+	s = strings.TrimSpace(s)
+	if s != "" && !versionName.MatchString(s) {
+		return "", errors.New("Diese Version ist ungültig. Beispiel: 1.21.4")
+	}
+	return s, nil
+}
+
 func (w *Web) install(v serverRow, update, backup bool, guard string) error {
 	login, err := w.steamLogin(v, guard)
 	if err != nil {
 		return err
 	}
-	req := proto.InstallRequest{AppID: v.Game.AppID, Update: update, Backup: backup, Steam: login, MemoryMB: v.RAMMB}
+	req := proto.InstallRequest{AppID: v.Game.AppID, Update: update, Backup: backup, Steam: login, MemoryMB: v.RAMMB,
+		AppMod: v.Game.AppMod, Windows: v.Game.Windows, Source: v.Game.Source, Version: v.Version}
 	if backup {
 		req.Offsite = w.offsite()
 	}
-	clean := strings.NewReplacer(`"`, "", `\`, "", "\n", "")
-	for _, f := range v.Game.Init {
-		f.Content = strings.NewReplacer("{NAME}", clean.Replace(v.Name), "{SECRET}", newSecret()).Replace(f.Content)
-		f.Path = expandID(v, f.Path)
-		req.Init = append(req.Init, f)
-	}
+	req.Init = initFiles(v)
 	return slaveCall(v.Slave, 30*time.Second, "POST", apiPath(v)+"/install", req, nil)
 }
 
@@ -64,20 +81,6 @@ func parseSlots(s string) (int, error) {
 }
 
 // --- the page ---
-
-type fieldView struct {
-	Name    string // form field name
-	Label   string
-	Value   string
-	Number  bool
-	Options []option
-	Missing bool // the file does not exist yet
-}
-
-type option struct {
-	Value, Label string
-	Selected     bool
-}
 
 type modView struct {
 	proto.Mod
@@ -92,7 +95,7 @@ type serverData struct {
 	LogKind string
 	Users   []accessRow
 
-	Fields   []fieldView
+	Fields   []fieldGroup
 	Files    []string
 	Path     string
 	Content  string
@@ -115,7 +118,7 @@ func tabs(v serverRow, admin bool) []option {
 		show       bool
 	}{
 		{"", "Konsole", true},
-		{"settings", "Einstellungen", v.Perm.Settings && len(v.Game.Fields) > 0},
+		{"settings", "Einstellungen", v.Perm.Settings && len(v.Game.Fields)+len(v.Game.Forms) > 0},
 		{"start", "Startbefehl", v.Perm.StartCmd},
 		{"files", "Config-Editor", v.Perm.Files},
 		{"mods", "Mods", v.Perm.Mods && v.Game.Mods != ""},
@@ -171,7 +174,7 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 		if d.Path = q.Get("path"); d.Path != "" && err == nil {
 			var f proto.File
 			e := slaveCall(v.Slave, 10*time.Second, "GET", apiPath(v)+"/file?path="+url.QueryEscape(d.Path), nil, &f)
-			if e != nil && e.Error() == "Die Datei gibt es noch nicht" {
+			if e != nil && e.Error() == noFile {
 				d.NewFile = true
 			} else {
 				d.Content, err = f.Content, e
@@ -250,117 +253,6 @@ func (w *Web) serverLog(rw http.ResponseWriter, r *http.Request, s *session) {
 	}
 	rw.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = io.WriteString(rw, strings.Join(w.logLines(v, "server"), "\n"))
-}
-
-// fields reads the current values of the settings form.
-func (w *Web) fields(v serverRow) ([]fieldView, error) {
-	files := map[string]*string{} // nil: not there
-	read := func(path string) (*string, error) {
-		if c, ok := files[path]; ok {
-			return c, nil
-		}
-		var f proto.File
-		err := slaveCall(v.Slave, 10*time.Second, "GET", apiPath(v)+"/file?path="+url.QueryEscape(path), nil, &f)
-		switch {
-		case err == nil:
-			files[path] = &f.Content
-		case err.Error() == "Die Datei gibt es noch nicht":
-			files[path] = nil
-		default:
-			return nil, err
-		}
-		return files[path], nil
-	}
-	var out []fieldView
-	for i, def := range v.Game.Fields {
-		f := fieldView{Name: "f" + strconv.Itoa(i), Label: def.Label, Number: def.Number}
-		if def.Format == "arg" {
-			f.Value, _ = cmdline.Arg(v.Command, def.Key)
-			if f.Value == "{NAME}" {
-				f.Value = v.Name
-			}
-		} else {
-			content, err := read(expandID(v, def.File))
-			if err != nil {
-				return nil, err
-			}
-			switch {
-			case content != nil:
-				f.Value, _ = settings.Get(def.Format, *content, def.Key)
-			case def.Format != settings.Cfg: // a new cfg file is fine
-				f.Missing = true
-			}
-		}
-		if len(def.Options) > 0 {
-			known := false
-			for _, o := range def.Options {
-				value, label, _ := strings.Cut(o, "|")
-				sel := strings.EqualFold(value, f.Value)
-				known = known || sel
-				f.Options = append(f.Options, option{value, label, sel})
-			}
-			if !known {
-				f.Options = slices.Insert(f.Options, 0, option{f.Value, "unverändert " + f.Value, true})
-			}
-		}
-		out = append(out, f)
-	}
-	return out, nil
-}
-
-// saveSettings writes only the values that were changed.
-func (w *Web) saveSettings(r *http.Request, v serverRow) error {
-	current, err := w.fields(v)
-	if err != nil {
-		return err
-	}
-	command := v.Command
-	files := map[string]string{}
-	var order []string
-	for i, def := range v.Game.Fields {
-		c := current[i]
-		if _, sent := r.PostForm[c.Name]; !sent || c.Missing {
-			continue
-		}
-		value := r.PostFormValue(c.Name)
-		if value == c.Value {
-			continue
-		}
-		if def.Number && value != "" {
-			if _, err := strconv.ParseFloat(value, 64); err != nil {
-				return fmt.Errorf("%s: bitte eine Zahl angeben.", def.Label)
-			}
-		}
-		if def.Format == "arg" {
-			if command, err = cmdline.SetArg(command, def.Key, value); err != nil {
-				return fmt.Errorf("%s: %w", def.Label, err)
-			}
-			continue
-		}
-		path := expandID(v, def.File)
-		content, ok := files[path]
-		if !ok {
-			var f proto.File
-			err := slaveCall(v.Slave, 10*time.Second, "GET", apiPath(v)+"/file?path="+url.QueryEscape(path), nil, &f)
-			if err != nil && err.Error() != "Die Datei gibt es noch nicht" {
-				return err
-			}
-			content, order = f.Content, append(order, path)
-		}
-		if content, err = settings.Set(def.Format, content, def.Section, def.Key, value); err != nil {
-			return fmt.Errorf("%s: %w", def.Label, err)
-		}
-		files[path] = content
-	}
-	for _, path := range order {
-		if err := slaveCall(v.Slave, 10*time.Second, "PUT", apiPath(v)+"/file", proto.File{Path: path, Content: files[path]}, nil); err != nil {
-			return err
-		}
-	}
-	if command != v.Command {
-		return w.store.SetCommand(v.ID, command)
-	}
-	return nil
 }
 
 func (w *Web) modsRequest(v serverRow, ids []uint64, guard string) (proto.ModsRequest, error) {
@@ -540,6 +432,15 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 		err = slaveCall(v.Slave, 30*time.Second, "DELETE", path+"/backups/"+url.PathEscape(name), nil, nil)
 		msg = "Das Backup wurde gelöscht."
 	case "update":
+		if v.Game.Source != "" {
+			if v.Version, err = parseVersion(r.PostFormValue("version")); err == nil {
+				err = w.store.SetVersion(v.ID, v.Version)
+			}
+			if err != nil {
+				back += "?tab=update"
+				break
+			}
+		}
 		err = w.install(v, true, r.PostFormValue("backup") != "", guard)
 		if err != nil {
 			back += "?tab=update"

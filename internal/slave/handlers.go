@@ -134,7 +134,7 @@ func (a *Agent) restoreBackup(w http.ResponseWriter, r *http.Request, id int64) 
 
 // --- configuration files ---
 
-var configExt = []string{".cfg", ".conf", ".ini", ".json", ".properties", ".toml", ".txt", ".xml", ".yaml", ".yml", ".lua"}
+var configExt = []string{".cfg", ".conf", ".config", ".eco", ".ini", ".json", ".properties", ".sii", ".toml", ".txt", ".xml", ".yaml", ".yml", ".lua"}
 
 // cleanPath accepts only relative paths to configuration files, so that the
 // editor cannot be used to place programs.
@@ -273,23 +273,39 @@ func writeInitFiles(dir string, files []proto.InitFile) error {
 }
 
 func applySettings(dir string, set []proto.Setting) error {
+	type file struct{ old, content string }
+	files := map[string]*file{}
+	var order []string
 	for _, v := range set {
-		c, err := readConfig(dir, v.Path)
-		if errors.Is(err, os.ErrNotExist) {
-			if !v.Create {
-				continue // the game writes the file at its first start
+		f := files[v.Path]
+		if f == nil {
+			c, err := readConfig(dir, v.Path)
+			if errors.Is(err, os.ErrNotExist) {
+				if !v.Create || v.Remove {
+					continue // the game writes the file at its first start
+				}
+				c, err = "", nil
 			}
-			c, err = "", nil
+			if err != nil {
+				return fmt.Errorf("%s: %w", v.Path, err)
+			}
+			f = &file{c, c}
+			files[v.Path] = f
+			order = append(order, v.Path)
+		}
+		var err error
+		if v.Remove {
+			f.content, err = settings.Remove(v.Format, f.content, v.Section, v.Key)
+		} else {
+			f.content, err = settings.Set(v.Format, f.content, v.Section, v.Key, v.Value)
 		}
 		if err != nil {
-			return fmt.Errorf("%s: %w", v.Path, err)
+			return fmt.Errorf("%s: %w", v.Key, err)
 		}
-		n, err := settings.Set(v.Format, c, v.Section, v.Key, v.Value)
-		if err != nil {
-			return err
-		}
-		if n != c || c == "" {
-			if err := saveConfig(dir, v.Path, n); err != nil {
+	}
+	for _, p := range order { // nothing is written if one value is refused
+		if files[p].content != files[p].old {
+			if err := saveConfig(dir, p, files[p].content); err != nil {
 				return err
 			}
 		}
@@ -299,6 +315,9 @@ func applySettings(dir string, set []proto.Setting) error {
 
 func (a *Agent) readFile(w http.ResponseWriter, r *http.Request, id int64) {
 	p := r.URL.Query().Get("path")
+	if a.runner.State(id) == proto.StateStopped && !a.busy(id) {
+		_ = a.applyPending(id) // the game has written its files by now
+	}
 	c, err := readConfig(a.serverDir(id), p)
 	if errors.Is(err, os.ErrNotExist) {
 		fail(w, http.StatusNotFound, "Die Datei gibt es noch nicht")
@@ -324,5 +343,6 @@ func (a *Agent) writeFile(w http.ResponseWriter, r *http.Request, id int64) {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	a.dropPending(id, f.Path)
 	w.WriteHeader(http.StatusNoContent)
 }

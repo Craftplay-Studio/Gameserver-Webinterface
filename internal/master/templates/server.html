@@ -36,17 +36,20 @@
 {{end}}
 
 {{if eq .D.Tab "settings"}}
-<form method="post" action="{{$base}}/settings" class="box">
+<form method="post" action="{{$base}}/settings" data-changed>
+  <div class="box row find"><input type="search" data-filter="details.group .f" placeholder="Einstellung suchen" aria-label="Einstellung suchen" style="flex:1;width:auto"><button class="p">Speichern</button></div>
+  {{range $i, $g := .D.Fields}}<details class="box group" {{if eq $i 0}}open{{end}}><summary>{{.Name}} <span class="hint">{{len .Fields}}</span></summary>
   <div class="cols">
-  {{range .D.Fields}}<div class="f"><label for="{{.Name}}">{{.Label}}</label>
+  {{range .Fields}}<div class="f" data-key="{{.Key}}"><label for="{{.Name}}">{{.Label}}</label>
     {{if .Missing}}<input id="{{.Name}}" disabled placeholder="nach dem ersten Start">
     {{else if .Options}}<select id="{{.Name}}" name="{{.Name}}">{{range .Options}}<option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>{{end}}</select>
-    {{else}}<input id="{{.Name}}" name="{{.Name}}" value="{{.Value}}" {{if .Number}}inputmode="decimal"{{end}} autocomplete="off">{{end}}
+    {{else}}<input id="{{.Name}}" name="{{.Name}}" value="{{.Value}}" placeholder="{{.Empty}}" {{if .Number}}inputmode="decimal"{{end}} autocomplete="off">{{end}}
+    {{if .Hint}}<div class="hint">{{.Hint}}</div>{{end}}
   </div>{{end}}
-  </div>
-  <p class="hint">{{.D.Game.Note}} Gespeichert werden nur geänderte Felder, sie gelten ab dem nächsten Start.</p>
-  <button class="p">Speichern</button>
+  </div></details>{{else}}<div class="box">Die Einstellungen erscheinen nach dem ersten Start.</div>{{end}}
+  <p class="hint">{{.D.Game.Note}} Graue Werte sind der Standard des Spiels. Gespeichert werden nur geänderte Felder, sie gelten ab dem nächsten Start.</p>
 </form>
+<script src="/static/settings.js"></script>
 {{end}}
 
 {{if eq .D.Tab "start"}}
@@ -116,7 +119,8 @@
 
 {{if eq .D.Tab "update"}}
 <form method="post" action="{{$base}}/update" class="box">
-  <p>Holt die neueste Version des Spiels über Steam. Läuft der Server, wird er gestoppt und danach wieder gestartet. Geänderte Konfigurationsdateien bleiben in der Regel erhalten.</p>
+  <p>{{if .D.Game.Source}}Holt die gewählte Minecraft-Version.{{else}}Holt die neueste Version des Spiels über Steam.{{end}} Läuft der Server, wird er gestoppt und danach wieder gestartet. Geänderte Konfigurationsdateien bleiben in der Regel erhalten.</p>
+  {{if .D.Game.Source}}<div class="f"><label for="ver">Minecraft-Version</label><input id="ver" name="version" value="{{.D.Version}}" placeholder="neueste" maxlength="40" autocomplete="off" style="width:260px"><div class="hint">Leer lassen für die neueste. Eine Welt lässt sich nicht auf eine ältere Version zurücksetzen.</div></div>{{end}}
   <p><label class="inline"><input type="checkbox" name="backup" value="1" checked>Vorher ein Backup erstellen (die letzten 3 davon bleiben)</label></p>
   {{if and (eq .Area "admin") .D.Account}}<div class="f"><input name="guard" placeholder="Steam-Guard-Code, nur wenn Steam danach fragt" aria-label="Steam-Guard-Code" autocomplete="off"></div>{{end}}
   <button class="p" {{if .D.Working}}disabled{{end}}>Jetzt aktualisieren</button>
