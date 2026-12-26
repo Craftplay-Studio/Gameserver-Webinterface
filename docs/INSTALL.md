@@ -8,7 +8,6 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 ### Einmalig mit root (pro Rechner)
 
-    sudo dpkg --add-architecture i386 && sudo apt update      # falls apt ein Paket nicht findet
     sudo apt install lib32gcc-s1 lib32stdc++6 lib32z1 libatomic1 libpulse0 libicu74
     sudo loginctl enable-linger DEINUSER     # Dienste laufen ohne Anmeldung und nach Neustarts
     sudo ufw allow 8443/tcp                  # Master, falls ufw aktiv ist
@@ -38,7 +37,8 @@ nach jeder Erneuerung neu angelegt wird. Gib dann im Setup die Pfade dieser Kopi
     EOF
     sudo chmod 755 /etc/letsencrypt/renewal-hooks/deploy/gsw
     sudo /etc/letsencrypt/renewal-hooks/deploy/gsw
-    # nach einer Erneuerung zusätzlich als User: ~/.local/bin/gsw-master setup
+
+Im Setup sind das `/home/DEINUSER/cert.pem` und `/home/DEINUSER/key.pem`. Erneuerungen übernimmt der Master selbst.
 
 **Abschottung der Gameserver:** Ubuntu 24.04 verbietet normalen Usern von Haus aus die
 Technik dafür. `gsw-slave setup` prüft das und meldet es. Ohne Abschottung kann ein Gameserver

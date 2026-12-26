@@ -273,7 +273,13 @@ func Setup(in io.Reader, out io.Writer) error {
 			defKey = filepath.Join(filepath.Dir(c.SourceCert), "privkey.pem")
 		}
 		c.SourceKey = p.ask("Schlüsseldatei", defKey)
-		if err := writeCert(c, uid, gid); err != nil {
+		if pt.user {
+			// Read the files where they are, so a renewal is picked up by itself.
+			c.CertFile, c.KeyFile = c.SourceCert, c.SourceKey
+			if _, err := tls.LoadX509KeyPair(c.CertFile, c.KeyFile); err != nil {
+				return fmt.Errorf("Zertifikat: %w", err)
+			}
+		} else if err := writeCert(c, uid, gid); err != nil {
 			return err
 		}
 	} else if _, err := os.Stat(c.CertFile); err != nil || old.SourceCert != "" || oldHost != domain {
