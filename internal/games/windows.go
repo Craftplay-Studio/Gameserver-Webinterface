@@ -90,7 +90,7 @@ func windowsGames() []Template {
 				}
 				t.Fields = asaFields()
 				t.Console = true
-				t.Note = "Der erste Start dauert mehrere Minuten. Mods lädt der Server beim Start selbst, wenn ihre CurseForge-IDs in den Einstellungen stehen."
+				t.Note = "Der Server erscheint nicht in der Serverliste von Steam, sondern nur im Spiel unter „Join Game“, „Unofficial“. Direkt geht es in der Spielkonsole mit open IP:PORT. Der erste Start dauert mehrere Minuten. Mods lädt der Server beim Start selbst, wenn ihre CurseForge-IDs in den Einstellungen stehen."
 			}),
 		windows("vr", "V Rising", 1829350, 40, 6144, []PortDef{game(9876), query(9877)},
 			`./VRisingServer.exe -persistentDataPath save-data -address 0.0.0.0 -serverName "{NAME}" -saveName server`, func(t *Template) {
