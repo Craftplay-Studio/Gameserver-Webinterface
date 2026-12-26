@@ -58,6 +58,7 @@ func appIDFile(folder, id string) proto.InitFile {
 // asaFields are the fields of ARK: Survival Evolved that the successor shares.
 func asaFields() []Field {
 	out := []Field{
+		arkName(asaCfg),
 		{Key: "?", Label: "Karte", Format: Map, Options: []string{"TheIsland_WP|The Island", "ScorchedEarth_WP|Scorched Earth", "TheCenter_WP|The Center", "Aberration_WP|Aberration", "Extinction_WP|Extinction", "Astraeos_WP|Astraeos", "Ragnarok_WP|Ragnarok", "Valguero_WP|Valguero", "LostColony_WP|Lost Colony"}},
 		{Key: "-mods=", Label: "Mods (CurseForge-IDs, mit Komma getrennt)", Format: Prefix},
 		ark("ServerPassword", "Server-Passwort"),
@@ -79,7 +80,7 @@ func asaFields() []Field {
 func windowsGames() []Template {
 	return []Template{
 		windows("asa", "ARK: Survival Ascended", 2430930, 70, 16384, []PortDef{game(7777)},
-			`./ShooterGame/Binaries/Win64/ArkAscendedServer.exe "TheIsland_WP?listen?SessionName={NAME}?ServerAdminPassword={SECRET}" -Port={PORT} -WinLiveMaxPlayers=70 -oldconsole -servergamelog -NoBattlEye`, func(t *Template) {
+			`./ShooterGame/Binaries/Win64/ArkAscendedServer.exe "TheIsland_WP?listen?ServerAdminPassword={SECRET}" -Port={PORT} -WinLiveMaxPlayers=70 -oldconsole -servergamelog -NoBattlEye`, func(t *Template) {
 				t.Short, t.DiskGB = "AA", 35
 				t.LogFile = "ShooterGame/Saved/Logs/ShooterGame.log"
 				t.SlotFlag, t.RCON = "-WinLiveMaxPlayers=", "ark"
@@ -133,7 +134,7 @@ func windowsGames() []Template {
 			`./TheForestDedicatedServer.exe -batchmode -nographics -nosteamclient -savefolderpath "{WDIR}\saves" -configfilepath "{WDIR}\server.cfg" -serverip 0.0.0.0 -servergameport {PORT} -serverqueryport {QUERYPORT} -serversteamport {STEAMPORT} -servername "{NAME}" -serverplayers 8 -serverpassword_admin {SECRET} -difficulty Normal -inittype Continue -slot 1`, func(t *Template) {
 				t.SlotFlag = "-serverplayers"
 				t.Fields = []Field{
-					arg("-servername", "Name in der Serverliste"),
+					arg("-servername", "Servername im Spiel"),
 					arg("-serverpassword", "Server-Passwort"),
 					arg("-serverpassword_admin", "Admin-Passwort"),
 					{Key: "-difficulty", Label: "Schwierigkeit", Format: Arg, Options: []string{"Peaceful|Friedlich", "Normal|Normal", "Hard|Schwer", "HardSurvival|Schweres Überleben"}},
@@ -148,7 +149,7 @@ func windowsGames() []Template {
 				t.config(winConfig("AbioticFactor", "SandboxSettings.ini"), settings.Ini, "wabi.ini")
 				t.Files = append(t.Files, "AbioticFactor/Saved/SaveGames/Server/Admin.ini")
 				t.Fields = []Field{
-					{Key: "-SteamServerName=", Label: "Name in der Serverliste (Leerzeichen werden zu _)", Format: Prefix},
+					{Key: "-SteamServerName=", Label: "Servername im Spiel (Leerzeichen werden zu _)", Format: Prefix},
 					{Key: "-ServerPassword=", Label: "Server-Passwort", Format: Prefix},
 					{Key: "-AdminPassword=", Label: "Admin-Passwort", Format: Prefix},
 				}
@@ -174,7 +175,7 @@ func windowsGames() []Template {
 			`LargeTerrain_Central_Main -game -server -DataLocalFile -NotCheckServerSteamAuth -LOCALLOGTIMES -PrivateServer -MultiHome=0.0.0.0 "-SessionName={NAME}" -GameServerPVPType=1 -MaxPlayers=50 -MapDifficultyRate=1 -UseACE -EnableVACBan=1 -ServerId=100 -ClusterId=1 -Port={PORT} -QueryPort={QUERYPORT} -bStartShutDownServiceInPrivateServer=1 -ShutDownServiceIP=127.0.0.1 -ShutDownServicePort={SHUTDOWNPORT} -ShutDownServiceKey={SECRET}`, func(t *Template) {
 				t.SlotFlag = "-MaxPlayers="
 				t.Fields = []Field{
-					{Key: "-SessionName=", Label: "Name in der Serverliste (Leerzeichen werden zu _)", Format: Prefix},
+					{Key: "-SessionName=", Label: "Servername im Spiel (Leerzeichen werden zu _)", Format: Prefix},
 					{Key: "-GameServerPVPType=", Label: "PvP-Typ (Zahl)", Format: Prefix, Number: true},
 					{Key: "-ServerAdminAccounts=", Label: "Admins (Steam-IDs, mit ; getrennt)", Format: Prefix},
 					{Key: "-OutAddress=", Label: "Öffentliche IP-Adresse", Format: Prefix},
@@ -207,7 +208,7 @@ func windowsGames() []Template {
 			[]PortDef{game(7777), query(27015), udp("BEACONPORT", "Beacon-Port", 7787)},
 			`-server -log -port={PORT} -queryport={QUERYPORT} -BeaconPort={BEACONPORT} -multihome=0.0.0.0 -Map=Asylum "-Gamename={NAME}" -Region=Europe -BotDifficulty=Auto`, func(t *Template) {
 				t.Fields = []Field{
-					{Key: "-Gamename=", Label: "Name in der Serverliste (Leerzeichen werden zu _)", Format: Prefix},
+					{Key: "-Gamename=", Label: "Servername im Spiel (Leerzeichen werden zu _)", Format: Prefix},
 					{Key: "-password=", Label: "Server-Passwort", Format: Prefix},
 					{Key: "-Map=", Label: "Karte", Format: Prefix},
 				}
@@ -215,7 +216,7 @@ func windowsGames() []Template {
 		unrealWindows("nll", "No Love Lost", "NoLoveLost", "NoLoveLostServer-Win64-Shipping.exe", 2833050, 0, 4096,
 			[]PortDef{game(7777), query(27015)}, `-port={PORT} -queryport={QUERYPORT} "-servername={NAME}" -log`, func(t *Template) {
 				t.Init = []proto.InitFile{appIDFile("", "1873120")}
-				t.Fields = []Field{{Key: "-servername=", Label: "Name in der Serverliste (Leerzeichen werden zu _)", Format: Prefix}}
+				t.Fields = []Field{{Key: "-servername=", Label: "Servername im Spiel (Leerzeichen werden zu _)", Format: Prefix}}
 			}),
 		unrealWindows("srup", "StarRupture", "StarRupture", "StarRuptureServerEOS-Win64-Shipping.exe", 3809400, 0, 8192,
 			[]PortDef{game(7777), query(27015)}, `-Log -Port={PORT} -QueryPort={QUERYPORT} -RCWebControlDisable -RCWebInterfaceDisable`, func(t *Template) {
@@ -261,7 +262,7 @@ func windowsGames() []Template {
 				t.Init = []proto.InitFile{initial(file, "wf2.json"), appIDFile("", "1203190")}
 				t.PortSettings = []PortSetting{put("PORT", file, settings.JSON, "net server config[0].game port")}
 				t.Fields = []Field{
-					in(settings.JSON, file, "net server config[0].name", "Name in der Serverliste"),
+					in(settings.JSON, file, "net server config[0].name", "Servername im Spiel"),
 					in(settings.JSON, file, "net server config[0].description", "Beschreibung"),
 					in(settings.JSON, file, "net server config[0].password", "Server-Passwort"),
 				}

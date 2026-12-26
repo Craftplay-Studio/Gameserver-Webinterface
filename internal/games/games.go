@@ -165,7 +165,7 @@ var Templates = []Template{
 		Query:       "QUERYPORT",
 		Note:        "Der Query-Port ist immer Spielport + 1. Valheim erlaubt fest 10 Spieler.",
 		Fields: []Field{
-			arg("-name", "Name in der Serverliste"),
+			arg("-name", "Servername im Spiel"),
 			arg("-password", "Server-Passwort (mindestens 5 Zeichen)"),
 			arg("-world", "Weltname"),
 			{Key: "-public", Label: "In der Serverliste", Format: "arg", Options: []string{"1|Ja", "0|Nein"}},

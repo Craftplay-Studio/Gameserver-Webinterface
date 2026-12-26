@@ -1,7 +1,7 @@
 # Installation auf Ubuntu 24.04
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.12.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.13.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
@@ -18,8 +18,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.12.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.12.0-linux-amd64.tar.gz && cd gsw-0.12.0
+    scp gsw-0.13.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.13.0-linux-amd64.tar.gz && cd gsw-0.13.0
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -68,10 +68,10 @@ Zertifikat und der Browser warnt.
 
 ### 2. Master
 
-    scp gsw-master_0.12.0_amd64.deb root@MASTER-IP:/root/
+    scp gsw-master_0.13.0_amd64.deb root@MASTER-IP:/root/
     ssh root@MASTER-IP
     ss -tlnp | grep ':8443'          # keine Ausgabe = Port ist frei
-    apt install ./gsw-master_0.12.0_amd64.deb
+    apt install ./gsw-master_0.13.0_amd64.deb
     gsw-master setup
     ufw allow 8443/tcp               # nur falls ufw aktiv ist
 
@@ -80,9 +80,9 @@ Port oder Zertifikat änderst du später durch erneutes `gsw-master setup`.
 
 ### 3. Slave (auf jedem Gameserver-Rechner, auch der Master-Rechner ist möglich)
 
-    scp gsw-slave_0.12.0_amd64.deb root@SLAVE-IP:/root/
+    scp gsw-slave_0.13.0_amd64.deb root@SLAVE-IP:/root/
     ssh root@SLAVE-IP
-    apt install ./gsw-slave_0.12.0_amd64.deb
+    apt install ./gsw-slave_0.13.0_amd64.deb
     gsw-slave setup                  # oder: gsw-slave setup --user NAME --listen :9440
 
 `setup` legt den User an (Standard `gameserver`), richtet die Dienste ein und zeigt
@@ -121,7 +121,7 @@ Als User, erst auf jedem Slave-Rechner, dann auf dem Master-Rechner:
 
     export XDG_RUNTIME_DIR=/run/user/$(id -u)
     cp -a ~/.local/share/gsw-master ~/gsw-sicherung-$(date +%F)    # nur auf dem Master
-    tar xzf gsw-0.12.0-linux-amd64.tar.gz && cd gsw-0.12.0
+    tar xzf gsw-0.13.0-linux-amd64.tar.gz && cd gsw-0.13.0
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 
@@ -159,6 +159,10 @@ einem Neustart an.
 - **Zusätzliche Pakete:** Manche Spiele brauchen Ubuntu-Pakete auf dem Slave. Der Assistent zeigt den
   Befehl dazu an. Er wird einmal mit root ausgeführt. Pakete mit `:i386` brauchen vorher
   `sudo dpkg --add-architecture i386 && sudo apt update`.
+- **Servername:** Der Name beim Anlegen gilt nur im Webinterface, du änderst ihn unter „Verwaltung“. Der
+  Servername im Spiel ist davon getrennt und steht unter „Einstellungen“ oder in der Konfigurationsdatei. Ein
+  neuer Server heißt zuerst wie sein Spiel mit seiner ID, zum Beispiel „Valheim 1001“. Bei ARK steht der Name in
+  `GameUserSettings.ini` unter `[SessionSettings]` als `SessionName`.
 - **Einstellungen:** Unter „Weitere“ stehen alle übrigen Werte aus den Dateien des Spiels. Viele
   Spiele legen diese Dateien erst beim ersten Start an. Änderungen bei laufendem Server gelten ab dem
   nächsten Start. Ports und Slots setzt das Webinterface selbst.

@@ -216,7 +216,8 @@ type Setting struct {
 	// Section is where a missing ini key goes. Create makes a missing file.
 	Section string `json:"section,omitempty"`
 	Create  bool   `json:"create,omitempty"`
-	Remove  bool   `json:"remove,omitempty"` // back to the default of the game
+	Remove  bool   `json:"remove,omitempty"`  // back to the default of the game
+	Default bool   `json:"default,omitempty"` // only if there is no value yet
 }
 
 type Port struct {

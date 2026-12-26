@@ -270,14 +270,14 @@ func unrealGames() []Template {
 		unreal("sbots", "StickyBots", "blank1", "blank1Server-Linux-Shipping", 974130, 0,
 			[]PortDef{game(7777), query(27015)},
 			`-Port={PORT} -QueryPort={QUERYPORT} -startup_map StationKappa -server_name "{NAME}"`, func(t *Template) {
-				t.Fields = []Field{arg("-startup_map", "Startkarte"), arg("-server_name", "Name in der Serverliste")}
+				t.Fields = []Field{arg("-startup_map", "Startkarte"), arg("-server_name", "Servername im Spiel")}
 			}),
 		unreal("sm", "Soulmask", "WS", "WSServer-Linux-Shipping", 3017300, 50,
 			[]PortDef{game(8777), query(27015), tcp("ECHOPORT", "Wartungs-Port, nur lokal", 18888)},
 			`WS Level01_Main -Port={PORT} -EchoPort={ECHOPORT} -QueryPort={QUERYPORT} "-SteamServerName={NAME}" -adminpsw={SECRET} -MaxPlayers=50 -initbackup -backupinterval=15 -UTF8Output -forcepassthrough -log`, func(t *Template) {
 				t.SlotFlag, t.DefaultRAM = "-MaxPlayers=", 16384
 				t.Fields = []Field{
-					{Key: "-SteamServerName=", Label: "Name in der Serverliste", Format: Prefix},
+					{Key: "-SteamServerName=", Label: "Servername im Spiel", Format: Prefix},
 					{Key: "-PSW=", Label: "Server-Passwort", Format: Prefix},
 					{Key: "-adminpsw=", Label: "Admin-Passwort", Format: Prefix},
 					{Key: "-backupinterval=", Label: "Eigene Sicherung alle … Minuten", Format: Prefix, Number: true},
@@ -291,7 +291,7 @@ func unrealGames() []Template {
 				t.SlotFlag, t.DefaultRAM = "?MaxPlayers=", 16384
 				yes := []string{"true|Ja", "false|Nein"}
 				t.Fields = []Field{
-					{Key: "-ServerName=", Label: "Name in der Serverliste", Format: Prefix},
+					{Key: "-ServerName=", Label: "Servername im Spiel", Format: Prefix},
 					{Key: "-ServerPassword=", Label: "Server-Passwort", Format: Prefix},
 					{Key: "-ServerAdminAccounts=", Label: "Admins (Steam-IDs, mit ; getrennt)", Format: Prefix},
 					{Key: "-ServerFightModeType=", Label: "Spielart", Format: Prefix, Options: []string{"0|PvP", "1|PvE"}},
@@ -507,12 +507,12 @@ func otherGames() []Template {
 		simple("ns2", "Natural Selection 2", 4940, 20, []PortDef{udp("PORT", "Spielport, der folgende gehört dazu", 27015), tcp("WEBPORT", "Web-Admin", 8080), tcp("MODPORT", "Mod-Port", 27031)},
 			`./server_linux -name "{NAME}" -port {PORT} -webadmin -webdomain 127.0.0.1 -webuser admin -webpassword "{SECRET}" -webport {WEBPORT} -startmodserver -modserverport {MODPORT} -map ns2_summit -limit 20 -speclimit 5 -config_path "{DIR}/server" -logdir "{DIR}/server/logs" -modstorage "{DIR}/server/Workshop"`, func(t *Template) {
 				t.Dir, t.SlotFlag, t.Query, t.QueryOffset, t.Packages = "x64", "-limit", "PORT", 1, "sudo apt install speex"
-				t.Fields = []Field{arg("-name", "Name in der Serverliste"), arg("-password", "Server-Passwort"), arg("-map", "Startkarte"), arg("-speclimit", "Zuschauerplätze"), arg("-mods", "Mods (IDs mit Leerzeichen)"), arg("-webpassword", "Web-Admin-Passwort")}
+				t.Fields = []Field{arg("-name", "Servername im Spiel"), arg("-password", "Server-Passwort"), arg("-map", "Startkarte"), arg("-speclimit", "Zuschauerplätze"), arg("-mods", "Mods (IDs mit Leerzeichen)"), arg("-webpassword", "Web-Admin-Passwort")}
 			}),
 		simple("ns2c", "NS2: Combat", 313900, 24, []PortDef{udp("PORT", "Spielport, der folgende gehört dazu", 27015), tcp("WEBPORT", "Web-Admin", 8080)},
 			`./ns2combatserver_linux32 -name "{NAME}" -port {PORT} -webadmin -webdomain 127.0.0.1 -webuser admin -webpassword "{SECRET}" -webport {WEBPORT} -map co_core -limit 24 -config_path "{DIR}/server" -modstorage "{DIR}/server/Workshop"`, func(t *Template) {
 				t.Dir, t.SlotFlag, t.Query, t.QueryOffset, t.Packages = "ia32", "-limit", "PORT", 1, i386+"speex:i386"
-				t.Fields = []Field{arg("-name", "Name in der Serverliste"), arg("-password", "Server-Passwort"), arg("-map", "Startkarte"), arg("-mods", "Mods (IDs mit Leerzeichen)"), arg("-webpassword", "Web-Admin-Passwort")}
+				t.Fields = []Field{arg("-name", "Servername im Spiel"), arg("-password", "Server-Passwort"), arg("-map", "Startkarte"), arg("-mods", "Mods (IDs mit Leerzeichen)"), arg("-webpassword", "Web-Admin-Passwort")}
 			}),
 		projectCars("pc", "Project Cars", "DedicatedServerCmd", 332670, false),
 		projectCars("pc2", "Project Cars 2", "DedicatedServerCmd.elf", 413770, true),
@@ -564,7 +564,7 @@ func otherGames() []Template {
 		simple("st", "Stationeers", 600760, 10, []PortDef{game(27016), query(27015)},
 			`./rocketstation_DedicatedServer.x86_64 -LOAD moon_save Lunar -settings StartLocalHost true ServerVisible true GamePort {PORT} UpdatePort {QUERYPORT} ServerMaxPlayers {SLOTS} ServerName "{NAME}" ServerPassword "" AutoSave true SaveInterval 300`, func(t *Template) {
 				t.Files, t.Query, t.DefaultRAM = []string{"setting.xml"}, "QUERYPORT", 8192
-				t.Fields = []Field{arg("ServerName", "Name in der Serverliste"), arg("ServerPassword", "Server-Passwort"), arg("-LOAD", "Spielstand"), arg("SaveInterval", "Speichern alle … Sekunden"),
+				t.Fields = []Field{arg("ServerName", "Servername im Spiel"), arg("ServerPassword", "Server-Passwort"), arg("-LOAD", "Spielstand"), arg("SaveInterval", "Speichern alle … Sekunden"),
 					{Key: "ServerVisible", Label: "In der Serverliste", Format: Arg, Options: []string{"true|Ja", "false|Nein"}}}
 			}),
 		simple("stn", "Survive the Nights", 1502300, 20, []PortDef{udp("PORT", "Spielport, der folgende gehört dazu", 7950)}, "./Server_Linux_x64 -mc {SLOTS} -r 0", func(t *Template) {
@@ -589,7 +589,7 @@ func otherGames() []Template {
 				t.SlotFlag, t.Query = "-maxplayers", "PORT"
 				t.Files = []string{"Servers/server/Config.json", "Servers/server/Config.txt", "Servers/server/Server/Commands.dat"}
 				t.Forms = []Form{{File: "Servers/server/Config.json", Format: settings.JSON}}
-				t.Fields = []Field{arg("-name", "Name in der Serverliste"), arg("-password", "Server-Passwort"), arg("-map", "Karte"), arg("-gslt", "Game-Server-Login-Token"),
+				t.Fields = []Field{arg("-name", "Servername im Spiel"), arg("-password", "Server-Passwort"), arg("-map", "Karte"), arg("-gslt", "Game-Server-Login-Token"),
 					{Key: "-mode", Label: "Schwierigkeit", Format: Arg, Options: []string{"easy|Leicht", "normal|Normal", "hard|Schwer"}},
 					{Key: "-perspective", Label: "Ansicht", Format: Arg, Options: []string{"first|Erste Person", "third|Dritte Person", "both|Beide", "vehicle|Dritte Person nur im Fahrzeug"}}}
 			}),
@@ -603,7 +603,7 @@ func otherGames() []Template {
 			`./WurmServerLauncher start=Creative adminpwd={SECRET} epicsettings=false externalport={PORT} homeserver=true homekingdom=4 loginserver=true maxplayers=200 queryport={QUERYPORT} rmiport={RMIPORT} rmiregport={REGPORT} "servername={NAME}"`, func(t *Template) {
 				t.SlotFlag, t.Query, t.Packages = "maxplayers=", "QUERYPORT", "sudo apt install xvfb"
 				t.Fields = []Field{
-					{Key: "servername=", Label: "Name in der Serverliste", Format: Prefix}, {Key: "serverpassword=", Label: "Server-Passwort", Format: Prefix},
+					{Key: "servername=", Label: "Servername im Spiel", Format: Prefix}, {Key: "serverpassword=", Label: "Server-Passwort", Format: Prefix},
 					{Key: "adminpwd=", Label: "Admin-Passwort", Format: Prefix}, {Key: "start=", Label: "Welt", Format: Prefix, Options: []string{"Creative|Creative", "Adventure|Adventure"}},
 					{Key: "homekingdom=", Label: "Königreich", Format: Prefix, Options: []string{"0|Keines", "1|Jenn-Kellon", "2|Mol-Rehan", "3|Horde of the Summoned", "4|Freedom"}},
 					{Key: "epicsettings=", Label: "Epic-Regeln", Format: Prefix, Options: []string{"true|Ja", "false|Nein"}}}

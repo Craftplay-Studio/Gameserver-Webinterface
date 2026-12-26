@@ -21,6 +21,8 @@ const (
 	noFile      = "Die Datei gibt es noch nicht" // answer of the slave
 	maxFound    = 400                            // values listed from files without a description
 	firstFields = "Wichtigste Einstellungen"
+	gameName    = "Servername im Spiel"
+	nameField   = "servername" // form field for {NAME} in the start command
 )
 
 type fieldView struct {
@@ -167,13 +169,14 @@ func (w *Web) fields(v serverRow) ([]fieldGroup, error) {
 		section, key := splitKey(p.Key)
 		known[id(p.File, section, key)] = true
 	}
+	named := false // there is a field for the name in the game
 	for i, def := range v.Game.Fields {
 		f := fieldView{Name: "f" + strconv.Itoa(i), Label: def.Label, Number: def.Number, Empty: def.Def, def: def}
 		set := false
 		if inCommand(def.Format) {
 			f.Value, set = commandValue(v.Command, def)
 			if f.Value == "{NAME}" {
-				f.Value = v.Name
+				f.Value = v.GameName
 			}
 		} else {
 			known[id(def.File, def.Section, def.Key)] = true
@@ -193,10 +196,20 @@ func (w *Web) fields(v serverRow) ([]fieldGroup, error) {
 				f.Missing = true
 			}
 		}
+		if strings.HasPrefix(def.Label, gameName) {
+			named = true
+			if !set && strings.Contains(v.Command, "{NAME}") {
+				f.Empty = v.GameName
+			}
+		}
 		if len(def.Options) > 0 {
 			f.Options = options(def, f.Value, set)
 		}
 		add(def.Group, f)
+	}
+	if !named && strings.Contains(v.Command, "{NAME}") {
+		named = true
+		add("", fieldView{Name: nameField, Label: gameName, Value: v.GameName, def: games.Field{Key: "{NAME}", Label: gameName}})
 	}
 	left := maxFound
 	for n, form := range v.Game.Forms {
@@ -224,6 +237,12 @@ func (w *Web) fields(v serverRow) ([]fieldGroup, error) {
 				}
 				f.Options = []option{{yes, "Ja", strings.EqualFold(item.Value, yes)}, {no, "Nein", strings.EqualFold(item.Value, no)}}
 			}
+			if !named && namesServer(v.Game, form, item) {
+				named = true
+				f.Label = gameName
+				add("", f)
+				continue
+			}
 			group := "Weitere: " + path.Base(expandID(v, form.File))
 			if item.Section != "" {
 				group += " [" + item.Section + "]"
@@ -231,7 +250,32 @@ func (w *Web) fields(v serverRow) ([]fieldGroup, error) {
 			add(group, f)
 		}
 	}
+	if i := slices.IndexFunc(out, func(g fieldGroup) bool { return g.Name == firstFields }); i > 0 {
+		out[0], out[i] = out[i], out[0]
+	}
 	return out, nil
+}
+
+// serverName is what most games call it.
+var serverName = regexp.MustCompile(`(?i)^(server_?name|(sv_)?hostname)$`)
+
+// namesServer finds the value that got the name of the server when the file was
+// made for the first time.
+func namesServer(t games.Template, form games.Form, item settings.Item) bool {
+	if serverName.MatchString(item.Key) {
+		return true
+	}
+	for _, f := range t.Init {
+		if f.Path != form.File || !strings.Contains(f.Content, "{NAME}") {
+			continue
+		}
+		for _, first := range settings.List(form.Format, f.Content) {
+			if first.Key == item.Key && first.Section == item.Section && strings.Contains(first.Value, "{NAME}") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func slotSetting(t games.Template) []games.PortSetting {
@@ -262,6 +306,15 @@ func (w *Web) saveSettings(r *http.Request, v serverRow) error {
 				if _, err := strconv.ParseFloat(value, 64); err != nil {
 					return fmt.Errorf("%s: bitte eine Zahl angeben.", def.Label)
 				}
+			}
+			if f.Name == nameField {
+				if value == "" || len([]rune(value)) > 100 || strings.ContainsAny(value, "\r\n\x00\";?") {
+					return fmt.Errorf("%s: bitte 1 bis 100 Zeichen ohne Anführungszeichen, Strichpunkt und Fragezeichen.", def.Label)
+				}
+				if err := w.store.SetNames(v.ID, v.Name, value); err != nil {
+					return err
+				}
+				continue
 			}
 			if inCommand(def.Format) {
 				if command, err = setCommandValue(command, def, value); err != nil {

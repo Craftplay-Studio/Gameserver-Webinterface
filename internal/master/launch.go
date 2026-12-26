@@ -81,7 +81,7 @@ func (w *Web) rcon(v serverRow) *proto.RCON {
 }
 
 func (w *Web) startRequest(v serverRow) proto.StartRequest {
-	vars := map[string]string{"ID": strconv.FormatInt(v.ID, 10), "NAME": v.Name}
+	vars := map[string]string{"ID": strconv.FormatInt(v.ID, 10), "NAME": v.GameName}
 	for k, p := range v.Ports {
 		vars[k] = strconv.Itoa(p)
 	}
@@ -111,6 +111,8 @@ func (w *Web) startRequest(v serverRow) proto.StartRequest {
 	}
 	switch v.Game.RCON {
 	case "ark":
+		req.Set = append(req.Set, proto.Setting{Path: v.Game.Files[0], Format: settings.Ini, Section: "SessionSettings", Key: "SessionName",
+			Value: strings.ReplaceAll(v.GameName, `"`, ""), Create: true, Default: true})
 		set(v.Game.Files[0], settings.Ini, "ServerSettings", "RCONEnabled", "True", true)
 		set(v.Game.Files[0], settings.Ini, "ServerSettings", "RCONPort", strconv.Itoa(rconPort(v)), true)
 	case "palworld":

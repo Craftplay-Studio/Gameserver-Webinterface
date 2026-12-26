@@ -70,7 +70,7 @@ func cfx(id, name, game string) Template {
 		Query: "PORT", QueryKind: "fivem",
 		Fields: []Field{
 			field("sv_licenseKey", "Lizenzschlüssel (portal.cfx.re)"),
-			field("sv_hostname", "Name in der Serverliste"),
+			field("sv_hostname", "Servername im Spiel"),
 			field("sv_projectName", "Projektname"),
 			field("sv_projectDesc", "Beschreibung"),
 			field("locale", "Sprache, zum Beispiel de-DE"),

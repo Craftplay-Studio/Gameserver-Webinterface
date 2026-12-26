@@ -226,3 +226,19 @@ func TestPlaceMod(t *testing.T) {
 		t.Fatal("item without mod files accepted")
 	}
 }
+
+func TestDefaultSettingKeepsAValue(t *testing.T) {
+	dir := t.TempDir()
+	set := []proto.Setting{{Path: "a.ini", Format: "ini", Section: "S", Key: "Name", Value: "neu", Create: true, Default: true}}
+	for _, c := range [][2]string{{"", "[S]\nName=neu\n"}, {"[S]\nName=\n", "[S]\nName=neu\n"}, {"[S]\nName=alt\n", "[S]\nName=alt\n"}} {
+		if c[0] != "" {
+			put(t, dir, "a.ini", []byte(c[0]))
+		}
+		if err := applySettings(dir, set); err != nil {
+			t.Fatal(err)
+		}
+		if got := read(t, dir, "a.ini"); got != c[1] {
+			t.Errorf("%q: %q", c[0], got)
+		}
+	}
+}

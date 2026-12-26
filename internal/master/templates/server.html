@@ -282,6 +282,9 @@
 </form>
 <h2>Verwaltung</h2>
 <div class="box">
+  <form method="post" action="{{$base}}/rename" class="row f"><label for="pn">Name im Panel</label>
+    <input id="pn" name="name" maxlength="60" value="{{.D.Name}}" style="width:260px" required><button>Speichern</button>
+    <span class="hint">Der Servername im Spiel steht unter „Einstellungen“.</span></form>
   {{if .D.HasSlots}}
   <form method="post" action="{{$base}}/slots" class="row f"><label for="slots">Slots (maximale Spieler)</label>
     <input id="slots" type="number" name="slots" min="1" max="1000" value="{{if .D.Slots}}{{.D.Slots}}{{end}}" placeholder="wie im Spiel" style="width:140px" required><button>Speichern</button></form>

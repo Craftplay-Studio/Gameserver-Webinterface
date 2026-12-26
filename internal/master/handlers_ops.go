@@ -41,7 +41,7 @@ func initFiles(v serverRow) []proto.InitFile {
 	clean := strings.NewReplacer(`"`, "", `\`, "", "\n", "")
 	var out []proto.InitFile
 	for _, f := range v.Game.Init {
-		f.Content = strings.NewReplacer("{NAME}", clean.Replace(v.Name), "{SECRET}", newSecret()).Replace(f.Content)
+		f.Content = strings.NewReplacer("{NAME}", clean.Replace(v.GameName), "{SECRET}", newSecret()).Replace(f.Content)
 		f.Path = expandID(v, f.Path)
 		out = append(out, f)
 	}
@@ -124,7 +124,7 @@ func tabs(v serverRow, admin bool) []option {
 	}{
 		{"", "Konsole", true},
 		{"usage", "Auslastung", true},
-		{"settings", "Einstellungen", v.Perm.Settings && len(v.Game.Fields)+len(v.Game.Forms) > 0},
+		{"settings", "Einstellungen", v.Perm.Settings && (len(v.Game.Fields)+len(v.Game.Forms) > 0 || strings.Contains(v.Command, "{NAME}"))},
 		{"start", "Startbefehl", v.Perm.StartCmd},
 		{"files", "Config-Editor", v.Perm.Files},
 		{"mods", "Mods", v.Perm.Mods && v.Game.Mods != ""},
@@ -321,7 +321,7 @@ func allowed(action string, p Perm, admin bool) bool {
 		return p.Backups || p.Start || p.Update // checked again per action
 	case "update":
 		return p.Update
-	case "reinstall", "delete", "access", "account", "slots", "move":
+	case "reinstall", "delete", "access", "account", "slots", "rename", "move":
 		return admin
 	}
 	return false
@@ -496,6 +496,13 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 	case "reinstall":
 		err = w.install(v, false, false, guard)
 		msg = "Die Installation läuft."
+	case "rename":
+		back += "?tab=admin"
+		var n string
+		if n, err = panelName(name); err == nil {
+			err = w.store.SetNames(v.ID, n, v.GameName)
+		}
+		msg = "Gespeichert."
 	case "slots":
 		back += "?tab=admin"
 		var n int

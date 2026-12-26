@@ -24,7 +24,7 @@
     {{if .D.Game.Source}}<div class="f"><label for="ver">Version</label><input id="ver" name="version" value="{{.D.Version}}" placeholder="neueste" maxlength="40" autocomplete="off"></div>{{end}}
     {{if .D.Game.HasSlots}}<div class="f"><label for="sl">Slots (maximale Spieler)</label><input id="sl" type="number" name="slots" min="1" max="1000" value="{{.D.Slots}}" required></div>{{end}}
     <div class="f"><label for="r">Arbeitsspeicher in GB</label><input id="r" type="number" name="ram" min="1" value="{{.D.RAMGB}}" required></div>
-    <div class="f"><label for="n">Servername</label><input id="n" name="name" maxlength="60" value="{{.D.Name}}" required></div>
+    <div class="f"><label for="n">Name im Panel</label><input id="n" name="name" maxlength="60" value="{{.D.Name}}" required><div class="hint">Nur für dieses Webinterface. Den Servernamen im Spiel stellst du danach unter „Einstellungen“ ein.</div></div>
     <div class="f"><label for="o">Besitzer</label><select id="o" name="owner">{{range .D.Users}}<option value="{{.ID}}" {{if eq .ID $.D.Owner}}selected{{end}}>{{.Name}}</option>{{end}}</select></div>
   </div>
   {{if .D.Game.Wine}}<p class="hint">Diesen Server gibt es nur für Windows. Er läuft auf dem Slave über Wine, das die erste Installation einmalig mitlädt (68 MB, entpackt 700 MB).</p>{{end}}
@@ -57,7 +57,7 @@
   <table>
     <tr><td>Spiel</td><td>{{.D.Game.Name}}</td></tr>
     {{if .D.Game.Source}}<tr><td>Version</td><td>{{if .D.Version}}{{.D.Version}}{{else}}neueste{{end}}</td></tr>{{end}}
-    <tr><td>Servername</td><td>{{.D.Name}}</td></tr>
+    <tr><td>Name im Panel</td><td>{{.D.Name}}</td></tr>
     <tr><td>Slave</td><td>{{.D.Slave.Name}}</td></tr>
     <tr><td>Arbeitsspeicher</td><td>{{.D.RAMGB}} GB</td></tr>
     {{if .D.Slots}}<tr><td>Slots</td><td>{{.D.Slots}}</td></tr>{{end}}

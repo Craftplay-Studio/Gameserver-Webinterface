@@ -211,8 +211,8 @@ func TestWholeFlow(t *testing.T) {
 	waitFor(t, admin, "/admin/server/1001", "ARGS=")
 	_, _, body = admin.get("/admin/server/1001")
 	want(t, body, "HOME="+filepath.Join(home, "server", "1001"))
-	// The name stays one argument, nothing is run by a shell.
-	want(t, body, "-name Mid&#34;gard; rm -rf -port 42456")
+	// The game does not get the name from the interface.
+	want(t, body, "-name Valheim 1001 -port 42456")
 
 	// The user sees the server, but may not edit the command or reach /admin.
 	user := newBrowser(t, ts)
@@ -407,6 +407,19 @@ func stage2(t *testing.T, admin, user *browser, web *Web, home, sid, lid string)
 	want(t, body, "msg err")
 	_, _, body = user.post("/server/1001/settings", "f1", "neues-passwort", "f3", "0")
 	want(t, body, "Gespeichert.")
+	// The name in the game is a setting, the one in the interface is not.
+	_, _, body = user.get("/server/1001?tab=settings")
+	want(t, body, `value="Valheim 1001"`)
+	_, _, body = user.post("/server/1001/settings", "f0", `Mid gard; rm -rf`)
+	want(t, body, "Gespeichert.")
+	if code, _, _ := user.post("/server/1001/rename", "name", "x"); code != http.StatusForbidden {
+		t.Fatal("user may rename the server", code)
+	}
+	_, _, body = admin.post(base+"/rename", "name", " Neuer Panelname ")
+	want(t, body, "<h1>Neuer Panelname</h1>")
+	if v, _ := web.store.Server(1001); v.Name != "Neuer Panelname" || !strings.Contains(v.Command, `Mid gard; rm -rf`) || strings.Contains(v.Command, "Panel") {
+		t.Fatal(v)
+	}
 	_, _, body = admin.get(base + "?tab=start")
 	want(t, body, `-password neues-passwort`)
 	want(t, body, `-public 0`)

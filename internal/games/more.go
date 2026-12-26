@@ -39,7 +39,7 @@ var sourceFields = func(file string) []Field {
 	return []Field{
 		arg("+sv_setsteamaccount", "Game-Server-Login-Token"),
 		arg("+map", "Startkarte"),
-		in(settings.Cfg, file, "hostname", "Name in der Serverliste"),
+		in(settings.Cfg, file, "hostname", "Servername im Spiel"),
 		in(settings.Cfg, file, "sv_password", "Server-Passwort"),
 		in(settings.Cfg, file, "rcon_password", "RCON-Passwort"),
 	}
@@ -58,7 +58,7 @@ var more = []Template{
 		PortSettings: []PortSetting{{"PORT", sdtdCfg, settings.XML, "ServerPort"}},
 		DefaultSlots: 8, SlotSetting: &PortSetting{"", sdtdCfg, settings.XML, "ServerMaxPlayerCount"}, Query: "PORT",
 		Fields: []Field{
-			in(settings.XML, sdtdCfg, "ServerName", "Name in der Serverliste"),
+			in(settings.XML, sdtdCfg, "ServerName", "Servername im Spiel"),
 			in(settings.XML, sdtdCfg, "ServerDescription", "Beschreibung"),
 			in(settings.XML, sdtdCfg, "ServerPassword", "Server-Passwort"),
 			in(settings.XML, sdtdCfg, "GameWorld", "Welt"),
@@ -75,7 +75,7 @@ var more = []Template{
 		Init:         []proto.InitFile{{Path: palCfg, CopyFrom: "DefaultPalWorldSettings.ini"}},
 		DefaultSlots: 32, SlotSetting: &PortSetting{"", palCfg, settings.Tuple, "ServerPlayerMaxNum"}, RCON: "palworld", Console: true,
 		Fields: []Field{
-			in(settings.Tuple, palCfg, "ServerName", "Name in der Serverliste"),
+			in(settings.Tuple, palCfg, "ServerName", "Servername im Spiel"),
 			in(settings.Tuple, palCfg, "ServerPassword", "Server-Passwort"),
 			in(settings.Tuple, palCfg, "AdminPassword", "Admin-Passwort"),
 			number("ExpRate", "EP-Faktor", settings.Tuple, palCfg),
@@ -119,7 +119,7 @@ var more = []Template{
 		DefaultSlots: 16, SlotSetting: &PortSetting{"", zedCfg, settings.Ini, "MaxPlayers"}, Query: "PORT", RCON: "zomboid",
 		Note: "Die Einstellungen erscheinen nach dem ersten Start.",
 		Fields: []Field{
-			in(settings.Ini, zedCfg, "PublicName", "Name in der Serverliste"),
+			in(settings.Ini, zedCfg, "PublicName", "Servername im Spiel"),
 			in(settings.Ini, zedCfg, "Password", "Server-Passwort"),
 			{Key: "Public", Label: "In der Serverliste", Format: settings.Ini, File: zedCfg, Options: []string{yesNo, noOption}},
 			{Key: "PauseEmpty", Label: "Pause ohne Spieler", Format: settings.Ini, File: zedCfg, Options: []string{yesNo, noOption}},
@@ -144,13 +144,14 @@ var more = []Template{
 			{"QUERYPORT", "Query-Port (UDP)", "udp", 27015},
 		},
 		DefaultRAM: 12288, DiskGB: 25,
-		Command:      `./ShooterGame/Binaries/Linux/ShooterGameServer "TheIsland?listen?SessionName={NAME}?Port={PORT}?QueryPort={QUERYPORT}?ServerAdminPassword={SECRET}" -server -log -servergamelog`,
+		Command:      `./ShooterGame/Binaries/Linux/ShooterGameServer "TheIsland?listen?Port={PORT}?QueryPort={QUERYPORT}?ServerAdminPassword={SECRET}" -server -log -servergamelog`,
 		NeedsSecret:  true,
 		Files:        []string{arkCfg, arkGame},
 		LogFile:      "ShooterGame/Saved/Logs/ShooterGame.log",
 		Note:         "Der erste Start dauert einige Minuten. Ein leeres Feld bedeutet: Standard des Spiels.",
 		DefaultSlots: 70, SlotFlag: "?MaxPlayers=", Query: "QUERYPORT", RCON: "ark", Console: true,
 		Fields: []Field{
+			arkName(arkCfg),
 			{Key: "?", Label: "Karte", Format: Map, Options: []string{"TheIsland|The Island", "TheCenter|The Center", "ScorchedEarth_P|Scorched Earth", "Ragnarok|Ragnarok", "Aberration_P|Aberration", "Extinction|Extinction", "Valguero_P|Valguero", "Genesis|Genesis: Part 1", "Gen2|Genesis: Part 2", "CrystalIsles|Crystal Isles", "LostIsland|Lost Island", "Fjordur|Fjordur"}},
 			ark("ServerPassword", "Server-Passwort"),
 			{Key: "-NoBattlEye", Label: "BattlEye abschalten", Format: Flag, Options: onOff},
@@ -173,7 +174,7 @@ var more = []Template{
 		PortSettings: []PortSetting{{"QUERYPORT", dayzCfg, settings.SQM, "steamQueryPort"}},
 		DefaultSlots: 60, SlotSetting: &PortSetting{"", dayzCfg, settings.SQM, "maxPlayers"}, Query: "QUERYPORT",
 		Fields: []Field{
-			in(settings.SQM, dayzCfg, "hostname", "Name in der Serverliste"),
+			in(settings.SQM, dayzCfg, "hostname", "Servername im Spiel"),
 			in(settings.SQM, dayzCfg, "password", "Server-Passwort"),
 			in(settings.SQM, dayzCfg, "passwordAdmin", "Admin-Passwort"),
 		},
@@ -189,7 +190,7 @@ var more = []Template{
 		NeedsSecret:  true,
 		DefaultSlots: 32, SlotSetting: &PortSetting{"", armaCfg, settings.SQM, "maxPlayers"}, Query: "PORT", QueryOffset: 1,
 		Fields: []Field{
-			in(settings.SQM, armaCfg, "hostname", "Name in der Serverliste"),
+			in(settings.SQM, armaCfg, "hostname", "Servername im Spiel"),
 			in(settings.SQM, armaCfg, "password", "Server-Passwort"),
 			in(settings.SQM, armaCfg, "passwordAdmin", "Admin-Passwort"),
 		},

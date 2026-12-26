@@ -395,11 +395,11 @@ func (w *Web) wizardValues(get func(string) string, d *wizardData) error {
 			return errors.New("Diesen Steam-Zugang gibt es nicht.")
 		}
 	} else if t.Account {
-		return errors.New("Dieses Spiel braucht einen Steam-Zugang. Er wird unter „Steam“ angelegt.")
+		return errors.New("Dieses Spiel braucht einen Steam-Zugang. Er wird unter „Einstellungen“ angelegt.")
 	}
-	d.Name = strings.TrimSpace(get("name"))
-	if d.Name == "" || len([]rune(d.Name)) > 60 || strings.ContainsFunc(d.Name, unicode.IsControl) {
-		return errors.New("Der Servername braucht 1 bis 60 Zeichen.")
+	var err error
+	if d.Name, err = panelName(get("name")); err != nil {
+		return err
 	}
 	slaveID, _ := strconv.ParseInt(get("slave"), 10, 64)
 	d.Slave = slaveRow{}
@@ -540,7 +540,8 @@ func (w *Web) createServer(rw http.ResponseWriter, r *http.Request, s *session) 
 		return
 	}
 	id, err := w.store.CreateServer(Server{SlaveID: d.Slave.ID, OwnerID: d.Owner, Name: d.Name, Game: d.Game.ID,
-		RAMMB: d.RAMGB * 1024, Command: newCommand(d.Game), Ports: d.Ports, AppID: d.AppID, Account: d.Account, Slots: d.Slots, Version: d.Version})
+		RAMMB: d.RAMGB * 1024, Command: newCommand(d.Game), Ports: d.Ports, AppID: d.AppID, Account: d.Account, Slots: d.Slots, Version: d.Version,
+		GameName: strings.ReplaceAll(d.Game.Name, ":", "")})
 	if err != nil {
 		fatal(rw, err)
 		return
@@ -604,4 +605,13 @@ func (w *Web) games(rw http.ResponseWriter, r *http.Request, s *session) {
 	}
 	w.render(rw, s, "games", page{Title: "Alle Spiele", Active: "games",
 		D: map[string]any{"Games": rows, "Q": r.URL.Query().Get("q"), "F": filter}})
+}
+
+// panelName checks the name that a server has in this interface.
+func panelName(s string) (string, error) {
+	s = strings.TrimSpace(s)
+	if s == "" || len([]rune(s)) > 60 || strings.ContainsFunc(s, unicode.IsControl) {
+		return s, errors.New("Der Name braucht 1 bis 60 Zeichen.")
+	}
+	return s, nil
 }

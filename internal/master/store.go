@@ -10,8 +10,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -101,6 +104,9 @@ type Server struct {
 	Account int64          // Steam account, 0 = anonymous
 	Slots   int            // maximum players, 0 = as the game has it
 	Version string         // Minecraft version, "" = newest
+	// GameName is {NAME} in start commands and first configuration files. Name
+	// is only shown in this interface.
+	GameName string
 }
 
 // Perm is what a user may do with one assigned server.
@@ -162,7 +168,62 @@ func OpenStore(dir string) (*Store, error) {
 	if err := addColumn(db, "perms", "manager", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return nil, err
 	}
+	if err := addGameName(db); err != nil {
+		return nil, err
+	}
 	return &Store{db, aead, k}, os.Chmod(path, 0o600)
+}
+
+var arkSession = regexp.MustCompile(`\?SessionName=([^?"']*)`)
+
+// addGameName separates the name in the game from the one in the interface.
+// Existing servers keep the name that players know. ARK takes it from its
+// configuration file from now on.
+func addGameName(db *sql.DB) error {
+	var n int
+	if err := db.QueryRow("SELECT COUNT(*) FROM pragma_table_info('servers') WHERE name='game_name'").Scan(&n); err != nil || n > 0 {
+		return err
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec("ALTER TABLE servers ADD COLUMN game_name TEXT NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if _, err := tx.Exec("UPDATE servers SET game_name=name"); err != nil {
+		return err
+	}
+	rows, err := tx.Query("SELECT id,name,command FROM servers WHERE game IN ('ark','asa')")
+	if err != nil {
+		return err
+	}
+	type row struct {
+		id            int64
+		name, command string
+	}
+	var ark []row
+	for rows.Next() {
+		var r row
+		if err := rows.Scan(&r.id, &r.name, &r.command); err != nil {
+			rows.Close()
+			return err
+		}
+		ark = append(ark, r)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, r := range ark {
+		if m := arkSession.FindStringSubmatch(r.command); m != nil && m[1] != "" && m[1] != "{NAME}" {
+			r.name = m[1]
+		}
+		if _, err := tx.Exec("UPDATE servers SET game_name=?,command=? WHERE id=?", r.name, arkSession.ReplaceAllString(r.command, ""), r.id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func addColumn(db *sql.DB, table, column, def string) error {
@@ -394,7 +455,7 @@ func (s *Store) DeleteSlave(id int64) error {
 }
 
 func (s *Store) Servers() ([]Server, error) {
-	rows, err := s.db.Query("SELECT id,slave_id,owner_id,name,game,ram,command,ports,app_id,account_id,slots,version FROM servers ORDER BY id")
+	rows, err := s.db.Query("SELECT id,slave_id,owner_id,name,game,ram,command,ports,app_id,account_id,slots,version,game_name FROM servers ORDER BY id")
 	if err != nil {
 		return nil, err
 	}
@@ -403,7 +464,7 @@ func (s *Store) Servers() ([]Server, error) {
 	for rows.Next() {
 		var v Server
 		var ports string
-		if err := rows.Scan(&v.ID, &v.SlaveID, &v.OwnerID, &v.Name, &v.Game, &v.RAMMB, &v.Command, &ports, &v.AppID, &v.Account, &v.Slots, &v.Version); err != nil {
+		if err := rows.Scan(&v.ID, &v.SlaveID, &v.OwnerID, &v.Name, &v.Game, &v.RAMMB, &v.Command, &ports, &v.AppID, &v.Account, &v.Slots, &v.Version, &v.GameName); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(ports), &v.Ports); err != nil {
@@ -441,8 +502,17 @@ func (s *Store) CreateServer(v Server) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	// The interface name is private, so the game gets a neutral one.
+	if _, err := s.db.Exec("UPDATE servers SET game_name=? WHERE id=?", strings.TrimSpace(fmt.Sprintf("%s %d", v.GameName, id)), id); err != nil {
+		return 0, err
+	}
 	p := ownerPerm
 	return id, s.SetPerm(v.OwnerID, id, &p)
+}
+
+func (s *Store) SetNames(id int64, name, gameName string) error {
+	_, err := s.db.Exec("UPDATE servers SET name=?,game_name=? WHERE id=?", name, gameName, id)
+	return err
 }
 
 func (s *Store) SetCommand(id int64, command string) error {

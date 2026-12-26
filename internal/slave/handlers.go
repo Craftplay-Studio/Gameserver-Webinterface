@@ -293,6 +293,11 @@ func applySettings(dir string, set []proto.Setting) error {
 			files[v.Path] = f
 			order = append(order, v.Path)
 		}
+		if v.Default {
+			if have, _ := settings.GetIn(v.Format, f.content, v.Section, v.Key); strings.TrimSpace(have) != "" {
+				continue
+			}
+		}
 		var err error
 		if v.Remove {
 			f.content, err = settings.Remove(v.Format, f.content, v.Section, v.Key)

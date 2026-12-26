@@ -114,7 +114,7 @@ func sourceRules(file string) []Field { return list(settings.Cfg, file, "", sour
 func goldsrcFields(file string) []Field {
 	return []Field{
 		arg("+map", "Startkarte"),
-		in(settings.Cfg, file, "hostname", "Name in der Serverliste"),
+		in(settings.Cfg, file, "hostname", "Servername im Spiel"),
 		in(settings.Cfg, file, "sv_password", "Server-Passwort"),
 		in(settings.Cfg, file, "rcon_password", "RCON-Passwort"),
 	}
@@ -245,7 +245,7 @@ func cs2Fields() []Field {
 	out := []Field{{Key: "+game_type", Label: "Spielart", Format: Arg, Options: []string{"0|Klassisch (Modus: Gelegenheit, Wettkampf, Wingman)", "1|Arcade (Modus 0: Wettrüsten, Modus 2: Deathmatch)"}}}
 	out = append(out, list(settings.Cfg, cs2Cfg, "", `
 # Server
-hostname | Name in der Serverliste (überschreibt den Startbefehl) | t
+hostname | Servername im Spiel | t
 sv_tags | Schlagworte | t
 sv_region | Region | 255=Welt;0=USA Ost;1=USA West;2=Südamerika;3=Europa;4=Asien;5=Australien;6=Naher Osten;7=Afrika
 sv_lan | Nur im lokalen Netz | s | 0
@@ -656,6 +656,12 @@ resource-pack | Adresse | t
 resource-pack-sha1 | SHA-1 | t
 require-resource-pack | Spieler müssen es annehmen | l | false
 `
+
+// arkName is the name of the server in the game. It is not in the start
+// command, because that would win over the file.
+func arkName(file string) Field {
+	return Field{Key: "SessionName", Label: "Servername im Spiel", Format: settings.Ini, File: file, Section: "SessionSettings", Create: true}
+}
 
 func arkFields() []Field {
 	out := list(settings.Ini, arkCfg, "ServerSettings", `
