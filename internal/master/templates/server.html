@@ -35,6 +35,19 @@
 {{else}}<p class="sub">Für die Konsole fehlt das Recht.</p>{{end}}
 {{end}}
 
+{{if eq .D.Tab "usage"}}
+<div class="row"><h2>Auslastung</h2><span class="right"></span>
+  <div class="tabs range" role="group" aria-label="Zeitraum"><button type="button" data-hours="1" aria-pressed="true">1 Stunde</button><button type="button" data-hours="6">6 Stunden</button><button type="button" data-hours="24">24 Stunden</button><button type="button" data-hours="168">7 Tage</button></div></div>
+<div id="usage" data-src="{{$base}}/usage" data-ram="{{.D.RAMMB}}">
+  <div class="box chart" data-kind="cpu"><h3>Prozessor</h3><p class="sub">100 % sind ein ganzer Kern</p><dl></dl><div class="plot"></div></div>
+  <div class="box chart" data-kind="mem"><h3>Arbeitsspeicher</h3><p class="sub">In GB, ohne den Zwischenspeicher von Linux</p><dl></dl><div class="plot"></div></div>
+  <p class="msg warn" hidden></p>
+  <details class="box"><summary>Werte als Tabelle</summary><table><thead><tr><th>Zeit</th><th>Prozessor</th><th>Arbeitsspeicher</th></tr></thead><tbody></tbody></table></details>
+</div>
+<p class="hint">Der Slave misst einmal pro Minute und behält sieben Tage. Längere Zeiträume zeigen Mittelwerte, die Spitze ist der höchste Wert einer einzelnen Minute.</p>
+<script src="/static/usage.js"></script>
+{{end}}
+
 {{if eq .D.Tab "settings"}}
 <form method="post" action="{{$base}}/settings" data-changed>
   <div class="box row find"><input type="search" data-filter="details.group .f" placeholder="Einstellung suchen" aria-label="Einstellung suchen" style="flex:1;width:auto"><button class="p">Speichern</button></div>
@@ -176,7 +189,7 @@
 <div class="box flush" style="margin-top:12px">
 <table>
   <tr><th>Name</th><th>Größe</th><th>Geändert</th><th></th></tr>
-  {{range .D.Entries}}<tr><td>{{if .Dir}}<a href="{{$base}}?tab=manager&dir={{.Path}}">📁 {{.Name}}</a>{{else}}{{.Name}}{{if .Link}} <span class="hint">(Verweis)</span>{{end}}{{end}}</td>
+  {{range .D.Entries}}<tr><td>{{if .Dir}}<a href="{{$base}}?tab=manager&dir={{.Path}}">📁 {{.Name}}</a>{{else}}{{.Name}}{{if .Link}} <span class="hint">(Verweis)</span>{{end}}{{end}}{{if .Archive}}<form class="unpack" method="post" action="{{$base}}/fm"><input type="hidden" name="do" value="unpack"><input type="hidden" name="path" value="{{.Path}}"><input type="hidden" name="dir" value="{{$.D.Dir}}"><label class="inline"><input type="checkbox" name="folder" value="1">in eigenen Ordner</label> <button>Entpacken</button></form>{{end}}</td>
     <td>{{if not .Dir}}{{size .Size}}{{end}}</td><td>{{unix .Time}}</td>
     <td class="acts">{{if not (or .Dir .Link)}}<a class="btn" href="{{$base}}/download?path={{.Path}}">Laden</a>{{end}}
       <form method="post" action="{{$base}}/fm"><input type="hidden" name="do" value="rename"><input type="hidden" name="path" value="{{.Path}}"><input type="hidden" name="dir" value="{{$.D.Dir}}"><input name="name" value="{{.Name}}" aria-label="Neuer Name" style="width:150px"> <button>Umbenennen</button></form>
@@ -186,7 +199,7 @@
 </div>
 <form method="post" action="{{$base}}/upload?dir={{.D.Dir}}" enctype="multipart/form-data" class="box row">
   <input type="file" name="files" multiple required style="flex:1;width:auto"><button class="p">Hierher hochladen</button>
-  <span class="hint">Gleichnamige Dateien werden ersetzt, höchstens 4 GB auf einmal.</span>
+  <span class="hint">Gleichnamige Dateien werden ersetzt, höchstens 4 GB auf einmal. ZIP und tar.gz lassen sich danach hier entpacken, solange der Server gestoppt ist.</span>
 </form>
 <form method="post" action="{{$base}}/fm" class="box row"><input type="hidden" name="do" value="mkdir"><input type="hidden" name="dir" value="{{.D.Dir}}">
   <input name="name" placeholder="Name des neuen Ordners" aria-label="Neuer Ordner" style="width:260px" required><button>Ordner anlegen</button></form>
@@ -249,5 +262,18 @@
     <button>Installation erneut ausführen</button><div class="hint">Lädt und prüft die Spieldateien neu. Der Server muss gestoppt sein. Angepasste Spieldateien können überschrieben werden.</div></form>
   <form method="post" action="{{$base}}/delete" class="row"><input name="confirm" placeholder="Server-ID {{.D.ID}} eintippen" aria-label="Server-ID zur Bestätigung" style="width:220px"><button class="r">Server löschen</button></form>
 </div>
+{{if .D.Targets}}
+<h2>Auf einen anderen Slave umziehen</h2>
+<form method="post" action="{{$base}}/move" class="box">
+  <div class="cols">
+    <div class="f"><label for="to">Neuer Slave</label><select id="to" name="slave" required>{{range .D.Targets}}<option value="{{.ID}}">{{.Name}} ({{.Host}}), {{gb .FreeMB}} GB frei</option>{{end}}</select></div>
+    {{$ports := .D.Ports}}{{$valheim := eq .D.Game.ID "valheim"}}
+    {{range .D.Game.Ports}}{{if not (and $valheim (eq .Var "QUERYPORT"))}}<div class="f"><label for="mp-{{.Var}}">{{.Label}}</label><input id="mp-{{.Var}}" type="number" name="port_{{.Var}}" min="1024" max="65535" value="{{index $ports .Var}}" required></div>{{end}}{{end}}
+  </div>
+  <p><label class="inline"><input type="checkbox" name="backups" value="1" checked>Backups mitnehmen</label></p>
+  <button class="p">Umziehen</button>
+  <div class="hint">Der Server ist gestoppt, während seine Dateien kopiert werden, und startet danach auf dem neuen Slave wieder. Der alte Stand wird erst gelöscht, wenn alles angekommen ist. Die Spieler brauchen danach die neue Adresse, und die Ports müssen dort freigegeben sein.</div>
+</form>
+{{end}}
 {{end}}
 {{end}}

@@ -112,6 +112,7 @@ type serverData struct {
 	Schedules []scheduleView
 	Actions   []option // schedule actions this person may plan
 	Zone      string
+	Targets   []slaveRow // where the server can move
 }
 
 func tabs(v serverRow, admin bool) []option {
@@ -120,6 +121,7 @@ func tabs(v serverRow, admin bool) []option {
 		show       bool
 	}{
 		{"", "Konsole", true},
+		{"usage", "Auslastung", true},
 		{"settings", "Einstellungen", v.Perm.Settings && len(v.Game.Fields)+len(v.Game.Forms) > 0},
 		{"start", "Startbefehl", v.Perm.StartCmd},
 		{"files", "Config-Editor", v.Perm.Files},
@@ -227,12 +229,16 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 				d.Accounts[i].User, d.Accounts[i].Password = "", ""
 			}
 		}
+		if err == nil {
+			d.Targets, err = w.slaveRows(false)
+			d.Targets = slices.DeleteFunc(d.Targets, func(sl slaveRow) bool { return sl.ID == v.SlaveID })
+		}
 	}
 	if err != nil {
 		p.Err = err.Error()
 	}
 	// Pages with text fields must not reload while somebody types.
-	p.Refresh = v.Working() && (d.Tab == "" || d.Tab == "backups")
+	p.Refresh = v.Working() && (d.Tab == "" || d.Tab == "backups" || d.Tab == "manager")
 	p.D = d
 	w.render(rw, s, "server", p)
 }
@@ -301,7 +307,7 @@ func allowed(action string, p Perm, admin bool) bool {
 		return p.Backups || p.Start || p.Update // checked again per action
 	case "update":
 		return p.Update
-	case "reinstall", "delete", "access", "account", "slots":
+	case "reinstall", "delete", "access", "account", "slots", "move":
 		return admin
 	}
 	return false
@@ -328,6 +334,10 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 	}
 	back := base
 	path := apiPath(v)
+	if w.moves.active(v.ID) {
+		w.redirect(rw, r, s, back, "", errMoving)
+		return
+	}
 	guard := ""
 	if admin {
 		guard = r.PostFormValue("guard")
@@ -343,6 +353,7 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 	msg := ""
 	switch action {
 	case "start":
+		w.moves.note(v.ID, "")
 		err = slaveCall(v.Slave, 30*time.Second, "POST", path+"/start", w.startRequest(v), nil)
 		msg = "Der Server wurde gestartet."
 	case "stop":
@@ -505,6 +516,9 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 		back += "?tab=manager&dir=" + url.QueryEscape(dir)
 		err = w.fileAction(r, v, dir)
 		msg = "Erledigt."
+		if r.PostFormValue("do") == "unpack" {
+			msg = "Das Archiv wird entpackt."
+		}
 	case "schedule":
 		back += "?tab=schedule"
 		err = w.addSchedule(r, v)
@@ -513,6 +527,11 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 		back += "?tab=schedule"
 		err = w.deleteSchedule(r, v)
 		msg = "Der Eintrag wurde entfernt."
+	case "move":
+		if err = w.startMove(r, v, s.who()); err != nil {
+			back += "?tab=admin"
+		}
+		msg = "Der Umzug läuft. Du kannst die Seite verlassen."
 	case "access":
 		back += "?tab=admin"
 		err = w.saveAccess(r, v.ID)

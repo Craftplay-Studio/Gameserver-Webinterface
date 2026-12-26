@@ -83,3 +83,20 @@ func (a *Agent) startJob(id int64, state, message string, stop bool, task func(*
 	}()
 	return nil
 }
+
+// occupy blocks other tasks of a server during a request. The caller calls
+// done at the end; nothing is left to see then.
+func (a *Agent) occupy(id int64, message string) (j *job, done func(), err error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if j := a.jobs[id]; j != nil && j.active {
+		return nil, nil, errBusy
+	}
+	j = &job{state: proto.StateBusy, active: true, message: message}
+	a.jobs[id] = j
+	return j, func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		delete(a.jobs, id)
+	}, nil
+}

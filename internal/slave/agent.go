@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -41,19 +42,21 @@ type Agent struct {
 	jobs       map[int64]*job     // running or failed tasks
 	answers    map[int64][]string // remote console, newest last
 	playerLogs map[int64]*playerLog
+	usage      map[int64]*usage
 	steam      sync.Mutex // one SteamCMD at a time
 	wine       sync.Mutex // one download of Wine
 }
 
 func NewAgent(cfg Config, token string, r Runner, version string) (*Agent, error) {
-	a := &Agent{cfg: cfg, token: token, runner: r, Version: version, jobs: map[int64]*job{}, answers: map[int64][]string{}, playerLogs: map[int64]*playerLog{}}
+	a := &Agent{cfg: cfg, token: token, runner: r, Version: version, jobs: map[int64]*job{}, answers: map[int64][]string{}, playerLogs: map[int64]*playerLog{}, usage: map[int64]*usage{}}
 	for _, d := range []string{a.serverRoot(), filepath.Join(cfg.Home, "backups"), filepath.Join(cfg.State, "run"),
-		filepath.Join(cfg.State, "logs"), filepath.Join(cfg.State, "installed"), filepath.Join(cfg.State, "desired")} {
+		filepath.Join(cfg.State, "logs"), filepath.Join(cfg.State, "installed"), filepath.Join(cfg.State, "desired"), filepath.Join(cfg.State, "usage")} {
 		if err := os.MkdirAll(d, 0o750); err != nil {
 			return nil, err
 		}
 	}
 	a.recoverRestores()
+	a.dropArrivals()
 	left, _ := filepath.Glob(filepath.Join(cfg.State, "steam-*.txt")) // may hold a password
 	for _, f := range left {
 		_ = os.Remove(f)
@@ -124,6 +127,13 @@ func (a *Agent) Handler() http.Handler {
 	m.HandleFunc("POST /v1/servers/{id}/dir", a.withID(a.fileAction))
 	m.HandleFunc("GET /v1/servers/{id}/content", a.withID(a.getContent))
 	m.HandleFunc("PUT /v1/servers/{id}/content", a.withID(a.putContent))
+	m.HandleFunc("GET /v1/servers/{id}/usage", a.withID(a.getUsage))
+	m.HandleFunc("GET /v1/servers/{id}/move", a.withID(a.moveInfo))
+	m.HandleFunc("POST /v1/servers/{id}/move", a.withID(a.finishMove))
+	m.HandleFunc("DELETE /v1/servers/{id}/move", a.withID(a.cancelMove))
+	m.HandleFunc("GET /v1/servers/{id}/move/content", a.withID(a.sendServer))
+	m.HandleFunc("PUT /v1/servers/{id}/move/content", a.withID(a.receiveServer))
+	m.HandleFunc("PUT /v1/servers/{id}/backups/{name}/content", a.withID(a.receiveBackup))
 	m.HandleFunc("POST /v1/offsite/test", a.testOffsite)
 	m.HandleFunc("GET /v1/servers/{id}/mods", a.withID(a.mods))
 	m.HandleFunc("POST /v1/servers/{id}/mods", a.withID(a.installMods))
@@ -140,6 +150,9 @@ func (a *Agent) Handler() http.Handler {
 		limit := int64(4 << 20)
 		if r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/content") { // uploads take longer
 			limit = proto.MaxUpload
+			if strings.HasSuffix(r.URL.Path, "/move/content") || strings.Contains(r.URL.Path, "/backups/") {
+				limit = math.MaxInt64 // a server moves here
+			}
 			_ = http.NewResponseController(w).SetReadDeadline(time.Time{})
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
@@ -228,7 +241,7 @@ func (a *Agent) status(id int64) proto.ServerStatus {
 		s.State = a.runner.State(id)
 		switch s.State {
 		case proto.StateRunning:
-			s.MemMB = a.runner.MemoryMB(id)
+			_, s.MemMB = a.runner.Usage(id)
 			port, kind := a.query(id)
 			switch {
 			case port <= 0:
@@ -582,9 +595,11 @@ func (a *Agent) delete(w http.ResponseWriter, _ *http.Request, id int64) {
 	_ = os.Remove(a.modsFile(id))
 	_ = os.Remove(a.requestFile(id))
 	_ = os.Remove(a.pendingFile(id))
+	_ = os.Remove(a.usageFile(id))
 	a.mu.Lock()
 	delete(a.jobs, id)
 	delete(a.playerLogs, id)
+	delete(a.usage, id)
 	a.mu.Unlock()
 	if err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())

@@ -205,6 +205,7 @@ func serve(args []string) error {
 		return err
 	}
 	go agent.Resume()
+	go agent.WatchUsage()
 	srv := &http.Server{
 		Addr:              cfg.Listen,
 		Handler:           agent.Handler(),

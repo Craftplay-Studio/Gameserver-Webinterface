@@ -12,9 +12,9 @@ Installation: [docs/INSTALL.md](docs/INSTALL.md). Konzept: [docs/Konzept.pdf](do
 ## Bauen und testen (Linux, Go 1.27)
 
     go test ./...
-    packaging/build-deb.sh 0.9.0     # erzeugt dist/*.deb und dist/*.tar.gz
+    packaging/build-deb.sh 0.10.0     # erzeugt dist/*.deb und dist/*.tar.gz
 
-## Stand: Stufe 7
+## Stand: Stufe 8
 
 Vorhanden: beide Logins (Administratoren mit zweitem Faktor), Accounts mit Rechten pro
 Server, "Passwort vergessen", Slaves mit Name und RAM-Grenze, Einrichtungsassistent mit
@@ -25,7 +25,8 @@ Modpacks von Modrinth, Feed the Beast, Technic und CurseForge (mit Forge, NeoFor
 Befehlen, Updates, Backups mit Wiederherstellen und Download, Einstellungsformular mit Gruppen und Suche,
 Config-Editor, Workshop-Mods (DayZ, Arma 3, Project Zomboid), Steam-Zugänge,
 anpassbare Startbefehle, Installation als normaler User oder systemweit, Spielerzahl und
-Slots, Zeitpläne für Backups, Neustarts und Updates, Dateimanager, Discord-Meldungen und
+Slots, Verlauf von CPU und RAM, Umzug auf einen anderen Slave, Zeitpläne für Backups, Neustarts und
+Updates, Dateimanager mit Entpacken von ZIP und tar.gz, Discord-Meldungen und
 Backup-Kopien per SFTP auf einen zweiten Ort.
 
 Mit echten Servern erprobt sind bisher Counter-Strike 2, ARK: Survival Evolved und Minecraft

@@ -77,9 +77,36 @@ type Entry struct {
 
 // FileAction changes the folder of a server.
 type FileAction struct {
-	Action string `json:"action"` // "mkdir", "delete" or "rename"
+	Action string `json:"action"` // "mkdir", "delete", "rename" or "unpack"
 	Path   string `json:"path"`
-	To     string `json:"to,omitempty"`
+	To     string `json:"to,omitempty"` // new path, or the folder to unpack into
+}
+
+// Usage is what a server needed in the past.
+type Usage struct {
+	Cores int `json:"cores"` // of the machine
+	// Samples are averages, oldest first. Times without a sample are times
+	// in which the server did not run.
+	Samples []Sample `json:"samples"`
+	Step    int      `json:"step"` // seconds between two samples
+	MaxCPU  int      `json:"maxCPU"`
+	MaxMem  int      `json:"maxMem"`
+}
+
+// Sample is one moment: Unix time, percent of one CPU core, memory in MB.
+type Sample struct {
+	Time int64 `json:"t"`
+	CPU  int   `json:"cpu"`
+	Mem  int   `json:"mem"`
+}
+
+// Move is what a server needs on its new slave besides its folder.
+type Move struct {
+	Marker  string    `json:"marker"`
+	Mods    []byte    `json:"mods,omitempty"`
+	Pending []Setting `json:"pending,omitempty"`
+	Size    int64     `json:"size"` // of all files
+	Wine    bool      `json:"wine,omitempty"`
 }
 
 // Limit for uploads through the file manager.

@@ -20,6 +20,12 @@ const stateUnknown = "unknown" // slave not reachable
 // statuses asks all slaves at once.
 func (w *Web) statuses(slaves []Slave) (map[int64]proto.ServerStatus, map[int64]bool) {
 	st, up := map[int64]proto.ServerStatus{}, map[int64]bool{}
+	// While a server moves, two slaves know it.
+	home := map[int64]int64{}
+	servers, _ := w.store.Servers()
+	for _, v := range servers {
+		home[v.ID] = v.SlaveID
+	}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for _, sl := range slaves {
@@ -30,7 +36,9 @@ func (w *Web) statuses(slaves []Slave) (map[int64]proto.ServerStatus, map[int64]
 			defer mu.Unlock()
 			up[sl.ID] = err == nil
 			for _, s := range list {
-				st[s.ID] = s
+				if home[s.ID] == sl.ID {
+					st[s.ID] = s
+				}
 			}
 		})
 	}
@@ -122,6 +130,7 @@ func (w *Web) rows(s *session, only int64) ([]serverRow, []Slave, map[int64]bool
 		} else {
 			out[i].Status = proto.ServerStatus{State: proto.StateMissing}
 		}
+		w.moves.show(&out[i].Status, out[i].ID)
 	}
 	return out, slaves, up, nil
 }
@@ -151,6 +160,8 @@ type slaveRow struct {
 	UsedMB  int
 	Info    proto.Info
 }
+
+func (r slaveRow) FreeMB() int { return max(0, r.MaxMB-r.UsedMB) }
 
 func (w *Web) slaveRows(info bool) ([]slaveRow, error) {
 	slaves, err := w.store.Slaves()
@@ -419,33 +430,39 @@ func (w *Web) wizardPorts(get func(string) string, d *wizardData) error {
 	if err != nil {
 		return err
 	}
-	taken := portsTaken(servers, d.Slave.ID)
-	d.Ports = map[string]int{}
+	d.Ports, err = choosePorts(get, d.Game, d.Slave.Slave, portsTaken(servers, d.Slave.ID))
+	return err
+}
+
+// choosePorts reads the ports from a form and checks that they are free on a
+// slave.
+func choosePorts(get func(string) string, game games.Template, sl Slave, taken map[string]bool) (map[string]int, error) {
+	ports := map[string]int{}
 	var check []proto.Port
-	for _, def := range d.Game.Ports {
+	for _, def := range game.Ports {
 		n, _ := strconv.Atoi(get("port_" + def.Var))
-		if d.Game.ID == "valheim" && def.Var == "QUERYPORT" {
-			n = d.Ports["PORT"] + 1
+		if game.ID == "valheim" && def.Var == "QUERYPORT" {
+			n = ports["PORT"] + 1
 		}
-		d.Ports[def.Var] = n
+		ports[def.Var] = n
 		key := def.Proto + "/" + strconv.Itoa(n)
 		switch {
 		case n < 1024 || n > 65535:
-			return fmt.Errorf("%s: bitte eine Zahl von 1024 bis 65535.", def.Label)
+			return ports, fmt.Errorf("%s: bitte eine Zahl von 1024 bis 65535.", def.Label)
 		case taken[key]:
-			return fmt.Errorf("Port %d ist auf %s schon an einen anderen Server vergeben.", n, d.Slave.Name)
+			return ports, fmt.Errorf("Port %d ist auf %s schon an einen anderen Server vergeben.", n, sl.Name)
 		}
 		taken[key] = true
 		check = append(check, proto.Port{Number: n, Proto: def.Proto})
 	}
 	var res proto.PortCheckResponse
-	if err := slaveCall(d.Slave.Slave, 10*time.Second, "POST", "/v1/ports/check", proto.PortCheckRequest{Ports: check}, &res); err != nil {
-		return err
+	if err := slaveCall(sl, 10*time.Second, "POST", "/v1/ports/check", proto.PortCheckRequest{Ports: check}, &res); err != nil {
+		return ports, err
 	}
 	if len(res.Busy) > 0 {
-		return fmt.Errorf("Port %d ist auf %s schon belegt.", res.Busy[0].Number, d.Slave.Name)
+		return ports, fmt.Errorf("Port %d ist auf %s schon belegt.", res.Busy[0].Number, sl.Name)
 	}
-	return nil
+	return ports, nil
 }
 
 func (w *Web) wizardBase() (wizardData, error) {

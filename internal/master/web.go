@@ -41,6 +41,7 @@ type Web struct {
 	flash map[string][2]string // session token hash -> {ok, error}
 
 	monitor monitorState
+	moves   moveState
 
 	// send, workshop and post are replaced in tests.
 	post     func(url string, body []byte) error
@@ -156,6 +157,7 @@ func (w *Web) Handler() http.Handler {
 		m.HandleFunc("GET "+p+"/server/{id}", w.auth(area, w.serverPage))
 		m.HandleFunc("POST "+p+"/server/{id}/{action}", w.auth(area, w.serverAction))
 		m.HandleFunc("GET "+p+"/server/{id}/log", w.auth(area, w.serverLog))
+		m.HandleFunc("GET "+p+"/server/{id}/usage", w.auth(area, w.serverUsage))
 		m.HandleFunc("GET "+p+"/server/{id}/download", w.auth(area, w.downloadFile))
 		m.HandleFunc("POST "+p+"/server/{id}/upload", w.auth(area, w.uploadFile))
 		m.HandleFunc("GET "+p+"/server/{id}/backup/{name}", w.auth(area, w.downloadBackup))

@@ -115,7 +115,8 @@ type Runner interface {
 	Stop(id int64) error
 	// State returns "running", "stopped" or "error".
 	State(id int64) string
-	MemoryMB(id int64) int
+	// Usage returns the CPU time since the start and the memory in use.
+	Usage(id int64) (cpu time.Duration, memMB int)
 }
 
 // Systemd runs every game server as its own gsw-server@ID unit, either system
@@ -165,16 +166,69 @@ func (s Systemd) State(id int64) string {
 	return "stopped"
 }
 
-func (s Systemd) MemoryMB(id int64) int {
-	out, err := s.systemctl("show", "-p", "MemoryCurrent", "--value", unit(id))
+func (s Systemd) Usage(id int64) (cpu time.Duration, memMB int) {
+	out, err := s.systemctl("show", "-p", "ControlGroup", "-p", "MemoryCurrent", "-p", "CPUUsageNSec", unit(id))
 	if err != nil {
-		return 0
+		return 0, 0
 	}
-	n, err := strconv.ParseUint(out, 10, 64)
-	if err != nil || n > 1<<50 {
-		return 0
+	v := map[string]string{}
+	for line := range strings.Lines(out) {
+		key, value, _ := strings.Cut(strings.TrimSpace(line), "=")
+		v[key] = value
 	}
-	return int(n >> 20)
+	number := func(s string) uint64 { // systemd says "[not set]" or 2^64-1
+		n, err := strconv.ParseUint(s, 10, 64)
+		if err != nil || n > 1<<60 {
+			return 0
+		}
+		return n
+	}
+	mem := number(v["MemoryCurrent"])
+	// Files that Linux only keeps in case they are read again do not count.
+	b, _ := os.ReadFile(filepath.Join("/sys/fs/cgroup", v["ControlGroup"], "memory.stat"))
+	for line := range strings.Lines(string(b)) {
+		if n, ok := strings.CutPrefix(line, "inactive_file "); ok {
+			mem -= min(mem, number(strings.TrimSpace(n)))
+		}
+	}
+	cpu = time.Duration(number(v["CPUUsageNSec"]))
+	if cpu == 0 || mem == 0 { // systemd does not count here
+		c, m := processUsage(v["ControlGroup"])
+		if cpu == 0 {
+			cpu = c
+		}
+		if mem == 0 {
+			mem = m
+		}
+	}
+	return cpu, int(mem >> 20)
+}
+
+// processUsage adds up the processes of a control group. Those that have ended
+// are missing, and shared memory counts more than once.
+func processUsage(group string) (cpu time.Duration, mem uint64) {
+	if group == "" {
+		return 0, 0
+	}
+	b, err := os.ReadFile(filepath.Join("/sys/fs/cgroup", group, "cgroup.procs"))
+	if err != nil {
+		b, _ = os.ReadFile(filepath.Join("/sys/fs/cgroup/systemd", group, "cgroup.procs"))
+	}
+	for _, pid := range strings.Fields(string(b)) {
+		stat, _ := os.ReadFile(filepath.Join("/proc", pid, "stat"))
+		// The name in brackets may contain spaces, field 3 follows it.
+		f := strings.Fields(string(stat[strings.LastIndexByte(string(stat), ')')+1:]))
+		if len(f) < 22 {
+			continue
+		}
+		for _, i := range []int{11, 12, 13, 14} { // own time and that of ended children, in 1/100 s
+			n, _ := strconv.ParseInt(f[i], 10, 64)
+			cpu += time.Duration(n) * 10 * time.Millisecond
+		}
+		pages, _ := strconv.ParseUint(f[21], 10, 64)
+		mem += pages * uint64(os.Getpagesize())
+	}
+	return cpu, mem
 }
 
 // Process runs game servers as plain child processes, without sandbox or
@@ -262,7 +316,7 @@ func (p *Process) State(id int64) string {
 	}
 }
 
-func (p *Process) MemoryMB(int64) int { return 0 }
+func (p *Process) Usage(int64) (time.Duration, int) { return 0, 0 }
 
 // tail returns the last lines of a log file that a game server can write to,
 // so it refuses symlinks and anything that is not a regular file.

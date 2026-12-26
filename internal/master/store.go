@@ -450,6 +450,13 @@ func (s *Store) SetCommand(id int64, command string) error {
 	return err
 }
 
+// MoveServer puts a server on another slave.
+func (s *Store) MoveServer(id, slaveID int64, ports map[string]int) error {
+	b, _ := json.Marshal(ports)
+	_, err := s.db.Exec("UPDATE servers SET slave_id=?,ports=? WHERE id=?", slaveID, string(b), id)
+	return err
+}
+
 func (s *Store) DeleteServer(id int64) error {
 	_, err := s.db.Exec("DELETE FROM servers WHERE id=?", id)
 	return err

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 
@@ -18,6 +19,10 @@ type entryView struct {
 	proto.Entry
 	Path string
 }
+
+var archiveExt = regexp.MustCompile(`(?i)\.(zip|tar\.gz|tgz)$`)
+
+func (e entryView) Archive() bool { return !e.Dir && !e.Link && archiveExt.MatchString(e.Name) }
 
 func joinDir(dir, name string) string {
 	return strings.TrimPrefix(path.Join("/", dir, name), "/")
@@ -65,6 +70,11 @@ func (w *Web) fileAction(r *http.Request, v serverRow, dir string) error {
 			return err
 		}
 		req.To = joinDir(path.Dir(req.Path), name)
+	case "unpack":
+		req.To = dir
+		if r.PostFormValue("folder") != "" {
+			req.To = joinDir(dir, archiveExt.ReplaceAllString(path.Base(req.Path), ""))
+		}
 	case "delete":
 		if r.PostFormValue("sure") == "" {
 			return errors.New("Bitte zum Löschen das Häkchen setzen.")
@@ -113,6 +123,10 @@ func (w *Web) uploadFile(rw http.ResponseWriter, r *http.Request, s *session) {
 	}
 	if !v.Perm.Manager {
 		http.Error(rw, "Dafür fehlt das Recht.", http.StatusForbidden)
+		return
+	}
+	if w.moves.active(v.ID) {
+		http.Error(rw, errMoving.Error(), http.StatusConflict)
 		return
 	}
 	_ = http.NewResponseController(rw).SetReadDeadline(time.Time{}) // large files take longer
