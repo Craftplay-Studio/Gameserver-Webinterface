@@ -1,0 +1,11 @@
+{{define "content"}}
+<h1>Neues Passwort</h1>
+{{if .D.Valid}}
+<form method="post" action="/reset" class="box">
+  <input type="hidden" name="token" value="{{.D.Token}}">
+  <div class="f"><label for="a">Neues Passwort</label><input id="a" type="password" name="new" minlength="10" autocomplete="new-password" required></div>
+  <div class="f"><label for="b">Wiederholen</label><input id="b" type="password" name="repeat" minlength="10" autocomplete="new-password" required></div>
+  <button class="p">Speichern</button>
+</form>
+{{end}}
+{{end}}

@@ -1,0 +1,15 @@
+{{define "content"}}
+<h1>E-Mail-Versand</h1>
+<p class="sub">Für „Passwort vergessen“. Verschickt wird nur verschlüsselt.</p>
+<form method="post" class="box">
+  <div class="cols">
+    <div class="f"><label for="h">SMTP-Server</label><input id="h" name="host" value="{{.D.C.Host}}" required></div>
+    <div class="f"><label for="p">Port</label><input id="p" type="number" name="port" value="{{.D.C.Port}}" required></div>
+    <div class="f"><label for="m">Verschlüsselung</label><select id="m" name="mode"><option value="starttls">STARTTLS (meist Port 587)</option><option value="tls" {{if eq .D.C.Mode "tls"}}selected{{end}}>TLS (meist Port 465)</option></select></div>
+    <div class="f"><label for="u">Benutzername</label><input id="u" name="user" value="{{.D.C.User}}" autocomplete="off"></div>
+    <div class="f"><label for="w">Passwort</label><input id="w" type="password" name="password" autocomplete="new-password">{{if .D.HasPassword}}<div class="hint">Gespeichert. Leer lassen, um es zu behalten.</div>{{end}}</div>
+    <div class="f"><label for="f">Absender</label><input id="f" type="email" name="from" value="{{.D.C.From}}" required></div>
+  </div>
+  <div class="row"><button class="p">Speichern</button><button name="test" value="1">Speichern und Testmail an mich</button></div>
+</form>
+{{end}}

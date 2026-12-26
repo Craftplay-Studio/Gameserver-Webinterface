@@ -1,0 +1,57 @@
+{{define "content"}}
+{{$base := printf "%s/server/%d" (prefix .Area) .D.ID}}
+<div class="row">
+  <div>{{template "icon" .D.Game}}</div>
+  <div><h1>{{.D.Name}}</h1><div class="hint">{{.D.Game.Name}} · ID {{.D.ID}} · <span class="mono">{{.D.Address}}</span></div></div>
+  <span class="right"></span>
+  {{template "state" .D.Status}}
+  {{if .D.Perm.Start}}
+    {{if .D.Running}}
+      <form class="inline" method="post" action="{{$base}}/restart"><button>Neu starten</button></form>
+      <form class="inline" method="post" action="{{$base}}/stop"><button class="r">Stoppen</button></form>
+    {{else if or (eq .D.Status.State "stopped") (eq .D.Status.State "error")}}
+      <form class="inline" method="post" action="{{$base}}/start"><button class="p">Starten</button></form>
+    {{end}}
+  {{end}}
+</div>
+{{if .D.Status.Message}}<div class="msg {{if eq .D.Status.State "error"}}err{{else}}warn{{end}}" style="margin-top:12px">{{if or (eq .Area "admin") (eq .D.Status.State "installing")}}{{.D.Status.Message}}{{else}}Bitte den Administrator informieren.{{end}}</div>{{end}}
+
+{{if .D.Perm.Console}}
+<div class="row"><h2>{{if eq .D.LogKind "install"}}Installationsprotokoll{{else}}Serverausgabe{{end}}</h2><span class="right"></span>
+  <a class="btn" href="{{$base}}">Aktualisieren</a><a class="btn" href="{{$base}}?live=1">Laufend aktualisieren</a>
+  {{if eq .Area "admin"}}<a class="btn" href="{{$base}}?log=install">Installationsprotokoll</a>{{end}}</div>
+<pre class="con">{{range .D.Log}}{{.}}
+{{else}}Noch keine Ausgabe.{{end}}</pre>
+{{end}}
+
+{{if .D.Perm.StartCmd}}
+<h2>Startbefehl</h2>
+<form method="post" action="{{$base}}/command" class="box">
+  <textarea name="command" spellcheck="false" aria-label="Startbefehl">{{.D.Command}}</textarea>
+  <div class="hint">Platzhalter: {ID} {NAME} {DIR}{{range $k, $v := .D.Ports}} {{"{"}}{{$k}}{{"}"}}={{$v}}{{end}}. Der Befehl läuft ohne Shell. {{.D.Game.Note}}</div>
+  <p class="row"><button class="p">Speichern</button><button name="reset" value="1">Auf Vorlage zurücksetzen</button></p>
+</form>
+{{end}}
+
+{{if eq .Area "admin"}}
+<h2>Zugriff für User</h2>
+<form method="post" action="{{$base}}/access" class="box flush">
+  <table>
+    <tr><th>User</th><th>Zugewiesen</th><th>Start/Stopp</th><th>Konsole</th><th>Startbefehl ändern</th></tr>
+    {{range .D.Users}}
+    <tr><td>{{.User.Name}}{{if eq .User.ID $.D.OwnerID}} <span class="st">Besitzer</span>{{end}}</td>
+      <td><input type="checkbox" name="see-{{.User.ID}}" value="1" aria-label="zugewiesen" {{if .Assigned}}checked{{end}}></td>
+      <td><input type="checkbox" name="start-{{.User.ID}}" value="1" aria-label="Start und Stopp" {{if .Perm.Start}}checked{{end}}></td>
+      <td><input type="checkbox" name="console-{{.User.ID}}" value="1" aria-label="Konsole" {{if .Perm.Console}}checked{{end}}></td>
+      <td><input type="checkbox" name="startcmd-{{.User.ID}}" value="1" aria-label="Startbefehl" {{if .Perm.StartCmd}}checked{{end}}></td></tr>
+    {{else}}<tr><td colspan="5">Noch kein User-Account vorhanden.</td></tr>{{end}}
+  </table>
+  <p style="padding:0 12px"><button class="p">Zugriff speichern</button></p>
+</form>
+<h2>Verwaltung</h2>
+<div class="box">
+  <form method="post" action="{{$base}}/reinstall" class="f"><button>Installation erneut ausführen</button><div class="hint">Lädt und prüft die Spieldateien neu. Der Server muss gestoppt sein. Angepasste Spieldateien können überschrieben werden.</div></form>
+  <form method="post" action="{{$base}}/delete" class="row"><input name="confirm" placeholder="Server-ID {{.D.ID}} eintippen" aria-label="Server-ID zur Bestätigung" style="width:220px"><button class="r">Server löschen</button></form>
+</div>
+{{end}}
+{{end}}

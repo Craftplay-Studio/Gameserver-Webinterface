@@ -1,0 +1,12 @@
+{{define "content"}}
+<h1>Meine Server</h1>
+{{range .D}}
+<div class="box row">
+  <div style="min-width:220px">{{template "icon" .Game}}<strong>{{.Name}}</strong><div class="hint">{{.Game.Name}}</div></div>
+  {{template "state" .Status}}
+  <span class="mono">{{.Address}}</span>
+  <span class="right"></span>
+  <a class="btn p" href="/server/{{.ID}}">Öffnen</a>
+</div>
+{{else}}<div class="box">Dir ist noch kein Server zugewiesen.</div>{{end}}
+{{end}}

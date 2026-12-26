@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+if [ -f /etc/gsw-master/config.json ]; then
+	# Upgrade: keep a copy of the database, then restart.
+	if [ -f /var/lib/gsw-master/gsw.db ]; then
+		cp -p /var/lib/gsw-master/gsw.db /var/lib/gsw-master/gsw.db.vor-update
+	fi
+	systemctl daemon-reload || true
+	systemctl try-restart gsw-master || true
+else
+	echo "Jetzt einrichten mit: sudo gsw-master setup"
+fi

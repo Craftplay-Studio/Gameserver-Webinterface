@@ -1,0 +1,13 @@
+{{define "content"}}
+<div class="row"><div><h1>Alle Spiele</h1><p class="sub">Bekannte Steam-Server mit Linux-Installationsweg. Die Liste ist noch nicht vollständig.</p></div><span class="right"></span>
+  <form method="get"><input type="hidden" name="f" value="{{.D.F}}"><input name="q" value="{{.D.Q}}" placeholder="Name oder App-ID" aria-label="Suchen"></form></div>
+<p class="row"><a class="btn {{if eq .D.F ""}}p{{end}}" href="?q={{.D.Q}}">Alle</a><a class="btn {{if eq .D.F "template"}}p{{end}}" href="?f=template&q={{.D.Q}}">Mit Vorlage</a><a class="btn {{if eq .D.F "account"}}p{{end}}" href="?f=account&q={{.D.Q}}">Steam-Account nötig</a></p>
+<div class="box flush">
+<table>
+  <tr><th>Spiel</th><th>App-ID</th><th>Vorlage</th><th>Anmeldung</th><th>Server</th><th></th></tr>
+  {{range .D.Games}}
+  <tr><td>{{.Name}}</td><td class="mono">{{.AppID}}</td><td>{{if .Template}}<span class="st ok">Fertig</span>{{else}}<span class="st">Noch keine</span>{{end}}</td><td>{{if .Account}}Account{{else}}Anonym{{end}}</td><td>{{.Servers}}</td><td>{{if .Template}}<a class="btn" href="/admin/servers/new?game={{.Template}}">Server erstellen</a>{{end}}</td></tr>
+  {{else}}<tr><td colspan="6">Kein Spiel gefunden.</td></tr>{{end}}
+</table>
+</div>
+{{end}}

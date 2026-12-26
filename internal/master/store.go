@@ -1,0 +1,419 @@
+// Package master is the web interface and control centre.
+package master
+
+import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+const (
+	RoleUser  = "user"
+	RoleAdmin = "admin"
+)
+
+const schema = `
+CREATE TABLE IF NOT EXISTS users(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  email TEXT NOT NULL COLLATE NOCASE, pwhash TEXT NOT NULL, role TEXT NOT NULL,
+  must_change INTEGER NOT NULL, totp BLOB, totp_step INTEGER NOT NULL DEFAULT 0,
+  last_login INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS sessions(
+  token BLOB PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  area TEXT NOT NULL, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS resets(
+  token BLOB PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS slaves(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  host TEXT NOT NULL, port INTEGER NOT NULL, key BLOB NOT NULL, max_ram INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS servers(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, slave_id INTEGER NOT NULL REFERENCES slaves(id),
+  owner_id INTEGER NOT NULL REFERENCES users(id), name TEXT NOT NULL, game TEXT NOT NULL,
+  ram INTEGER NOT NULL, command TEXT NOT NULL, ports TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS perms(
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  server_id INTEGER NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+  start INTEGER NOT NULL, console INTEGER NOT NULL, startcmd INTEGER NOT NULL,
+  PRIMARY KEY(user_id, server_id));
+CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS audit(ts INTEGER NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL);
+-- server IDs start at 1001 and are never reused
+INSERT INTO sqlite_sequence(name, seq) SELECT 'servers', 1000
+  WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='servers');
+`
+
+type User struct {
+	ID         int64
+	Name       string
+	Email      string
+	PwHash     string
+	Role       string
+	MustChange bool
+	TOTP       []byte // encrypted, nil until set up
+	TOTPStep   int64
+	LastLogin  int64
+}
+
+type Slave struct {
+	ID    int64
+	Name  string
+	Host  string
+	Port  int
+	Key   string
+	MaxMB int
+}
+
+type Server struct {
+	ID      int64
+	SlaveID int64
+	OwnerID int64
+	Name    string
+	Game    string
+	RAMMB   int
+	Command string
+	Ports   map[string]int // placeholder name -> port number
+}
+
+type Perm struct{ Start, Console, StartCmd bool }
+
+type Store struct {
+	db   *sql.DB
+	aead cipher.AEAD
+}
+
+func OpenStore(dir string) (*Store, error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	keyFile := filepath.Join(dir, "secret.key")
+	k, err := os.ReadFile(keyFile)
+	if errors.Is(err, os.ErrNotExist) {
+		k = make([]byte, 32)
+		rand.Read(k)
+		err = os.WriteFile(keyFile, k, 0o600)
+	}
+	if err != nil {
+		return nil, err
+	}
+	block, err := aes.NewCipher(k)
+	if err != nil {
+		return nil, err
+	}
+	aead, err := cipher.NewGCMWithRandomNonce(block)
+	if err != nil {
+		return nil, err
+	}
+	path := filepath.Join(dir, "gsw.db")
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1) // one writer, small installation
+	if _, err := db.Exec(schema); err != nil {
+		return nil, err
+	}
+	return &Store{db, aead}, os.Chmod(path, 0o600)
+}
+
+func (s *Store) Close() error { return s.db.Close() }
+
+// Seal and Open encrypt values that must be readable again (keys, passwords).
+func (s *Store) Seal(v string) []byte { return s.aead.Seal(nil, nil, []byte(v), nil) }
+
+func (s *Store) Open(b []byte) (string, error) {
+	p, err := s.aead.Open(nil, nil, b, nil)
+	return string(p), err
+}
+
+const userCols = "id,name,email,pwhash,role,must_change,totp,totp_step,last_login"
+
+func scanUser(r interface{ Scan(...any) error }) (User, error) {
+	var u User
+	err := r.Scan(&u.ID, &u.Name, &u.Email, &u.PwHash, &u.Role, &u.MustChange, &u.TOTP, &u.TOTPStep, &u.LastLogin)
+	return u, err
+}
+
+func (s *Store) UserByID(id int64) (User, error) {
+	return scanUser(s.db.QueryRow("SELECT "+userCols+" FROM users WHERE id=?", id))
+}
+
+func (s *Store) UserByName(name string) (User, error) {
+	return scanUser(s.db.QueryRow("SELECT "+userCols+" FROM users WHERE name=?", name))
+}
+
+func (s *Store) users(where string, args ...any) ([]User, error) {
+	rows, err := s.db.Query("SELECT "+userCols+" FROM users "+where+" ORDER BY name", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []User
+	for rows.Next() {
+		u, err := scanUser(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) Users() ([]User, error) { return s.users("") }
+
+func (s *Store) CreateUser(name, email, password, role string, mustChange bool) (int64, error) {
+	res, err := s.db.Exec("INSERT INTO users(name,email,pwhash,role,must_change) VALUES(?,?,?,?,?)",
+		name, email, HashPassword(password), role, mustChange)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+func (s *Store) adminCount() (n int, err error) {
+	err = s.db.QueryRow("SELECT COUNT(*) FROM users WHERE role=?", RoleAdmin).Scan(&n)
+	return
+}
+
+var ErrLastAdmin = errors.New("Der letzte Administrator kann weder gelöscht noch herabgestuft werden")
+
+func (s *Store) UpdateUser(id int64, name, email, role string) error {
+	u, err := s.UserByID(id)
+	if err != nil {
+		return err
+	}
+	if u.Role == RoleAdmin && role != RoleAdmin {
+		if n, err := s.adminCount(); err != nil || n <= 1 {
+			return errors.Join(ErrLastAdmin, err)
+		}
+	}
+	if _, err := s.db.Exec("UPDATE users SET name=?,email=?,role=? WHERE id=?", name, email, role, id); err != nil {
+		return err
+	}
+	if u.Role != role {
+		_, err = s.db.Exec("DELETE FROM sessions WHERE user_id=?", id)
+	}
+	return err
+}
+
+// SetPassword changes a password and signs the user out everywhere.
+func (s *Store) SetPassword(id int64, password string, mustChange bool) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []struct {
+		sql  string
+		args []any
+	}{
+		{"UPDATE users SET pwhash=?,must_change=? WHERE id=?", []any{HashPassword(password), mustChange, id}},
+		{"DELETE FROM sessions WHERE user_id=?", []any{id}},
+		{"DELETE FROM resets WHERE user_id=?", []any{id}},
+	} {
+		if _, err := tx.Exec(q.sql, q.args...); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// DeleteUser removes an account. Its game servers move to heir.
+func (s *Store) DeleteUser(id, heir int64) error {
+	u, err := s.UserByID(id)
+	if err != nil {
+		return err
+	}
+	if u.Role == RoleAdmin {
+		if n, err := s.adminCount(); err != nil || n <= 1 {
+			return errors.Join(ErrLastAdmin, err)
+		}
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec("UPDATE servers SET owner_id=? WHERE owner_id=?", heir, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec("DELETE FROM users WHERE id=?", id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *Store) Slaves() ([]Slave, error) {
+	rows, err := s.db.Query("SELECT id,name,host,port,key,max_ram FROM slaves ORDER BY name")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Slave
+	for rows.Next() {
+		var sl Slave
+		var k []byte
+		if err := rows.Scan(&sl.ID, &sl.Name, &sl.Host, &sl.Port, &k, &sl.MaxMB); err != nil {
+			return nil, err
+		}
+		if sl.Key, err = s.Open(k); err != nil {
+			return nil, err
+		}
+		out = append(out, sl)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) Slave(id int64) (Slave, error) {
+	all, err := s.Slaves()
+	for _, sl := range all {
+		if sl.ID == id {
+			return sl, nil
+		}
+	}
+	return Slave{}, errors.Join(sql.ErrNoRows, err)
+}
+
+func (s *Store) SaveSlave(sl Slave) error {
+	if sl.ID == 0 {
+		_, err := s.db.Exec("INSERT INTO slaves(name,host,port,key,max_ram) VALUES(?,?,?,?,?)",
+			sl.Name, sl.Host, sl.Port, s.Seal(sl.Key), sl.MaxMB)
+		return err
+	}
+	_, err := s.db.Exec("UPDATE slaves SET name=?,host=?,port=?,key=?,max_ram=? WHERE id=?",
+		sl.Name, sl.Host, sl.Port, s.Seal(sl.Key), sl.MaxMB, sl.ID)
+	return err
+}
+
+func (s *Store) DeleteSlave(id int64) error {
+	_, err := s.db.Exec("DELETE FROM slaves WHERE id=?", id)
+	return err
+}
+
+func (s *Store) Servers() ([]Server, error) {
+	rows, err := s.db.Query("SELECT id,slave_id,owner_id,name,game,ram,command,ports FROM servers ORDER BY id")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Server
+	for rows.Next() {
+		var v Server
+		var ports string
+		if err := rows.Scan(&v.ID, &v.SlaveID, &v.OwnerID, &v.Name, &v.Game, &v.RAMMB, &v.Command, &ports); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(ports), &v.Ports); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) Server(id int64) (Server, error) {
+	all, err := s.Servers()
+	for _, v := range all {
+		if v.ID == id {
+			return v, nil
+		}
+	}
+	return Server{}, errors.Join(sql.ErrNoRows, err)
+}
+
+// UsedRAM is the memory already assigned to servers on a slave.
+func (s *Store) UsedRAM(slaveID int64) (n int, err error) {
+	err = s.db.QueryRow("SELECT COALESCE(SUM(ram),0) FROM servers WHERE slave_id=?", slaveID).Scan(&n)
+	return
+}
+
+func (s *Store) CreateServer(v Server) (int64, error) {
+	ports, _ := json.Marshal(v.Ports)
+	res, err := s.db.Exec("INSERT INTO servers(slave_id,owner_id,name,game,ram,command,ports) VALUES(?,?,?,?,?,?,?)",
+		v.SlaveID, v.OwnerID, v.Name, v.Game, v.RAMMB, v.Command, string(ports))
+	if err != nil {
+		return 0, err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return 0, err
+	}
+	return id, s.SetPerm(v.OwnerID, id, &Perm{Start: true, Console: true})
+}
+
+func (s *Store) SetCommand(id int64, command string) error {
+	_, err := s.db.Exec("UPDATE servers SET command=? WHERE id=?", command, id)
+	return err
+}
+
+func (s *Store) DeleteServer(id int64) error {
+	_, err := s.db.Exec("DELETE FROM servers WHERE id=?", id)
+	return err
+}
+
+func (s *Store) Perm(userID, serverID int64) (Perm, bool) {
+	var p Perm
+	err := s.db.QueryRow("SELECT start,console,startcmd FROM perms WHERE user_id=? AND server_id=?", userID, serverID).
+		Scan(&p.Start, &p.Console, &p.StartCmd)
+	return p, err == nil
+}
+
+// SetPerm assigns a server to a user; nil removes the assignment.
+func (s *Store) SetPerm(userID, serverID int64, p *Perm) error {
+	if p == nil {
+		_, err := s.db.Exec("DELETE FROM perms WHERE user_id=? AND server_id=?", userID, serverID)
+		return err
+	}
+	_, err := s.db.Exec(`INSERT INTO perms(user_id,server_id,start,console,startcmd) VALUES(?,?,?,?,?)
+		ON CONFLICT DO UPDATE SET start=excluded.start, console=excluded.console, startcmd=excluded.startcmd`,
+		userID, serverID, p.Start, p.Console, p.StartCmd)
+	return err
+}
+
+func (s *Store) Setting(k string) []byte {
+	var v []byte
+	_ = s.db.QueryRow("SELECT v FROM settings WHERE k=?", k).Scan(&v)
+	return v
+}
+
+func (s *Store) SetSetting(k string, v []byte) error {
+	_, err := s.db.Exec("INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT DO UPDATE SET v=excluded.v", k, v)
+	return err
+}
+
+type AuditEntry struct {
+	Time time.Time
+	Who  string
+	What string
+}
+
+func (s *Store) Audit(who, what string) {
+	_, _ = s.db.Exec("INSERT INTO audit(ts,who,what) VALUES(?,?,?)", time.Now().Unix(), who, what)
+}
+
+func (s *Store) AuditLog(limit int) ([]AuditEntry, error) {
+	rows, err := s.db.Query("SELECT ts,who,what FROM audit ORDER BY rowid DESC LIMIT ?", limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []AuditEntry
+	for rows.Next() {
+		var ts int64
+		var e AuditEntry
+		if err := rows.Scan(&ts, &e.Who, &e.What); err != nil {
+			return nil, err
+		}
+		e.Time = time.Unix(ts, 0)
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}

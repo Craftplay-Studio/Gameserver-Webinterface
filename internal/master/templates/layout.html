@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{{if .Refresh}}<meta http-equiv="refresh" content="5">{{end}}
+<title>{{.Title}} – Gameserver</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="{{.Area}}">
+<header>
+  <strong>Gameserver</strong>
+  {{if eq .Area "admin"}}<span class="tag">Admin</span>{{end}}
+  {{if .User}}
+  <nav>
+    {{if eq .Area "admin"}}
+      <a href="/admin" {{if eq .Active "dashboard"}}class="on"{{end}}>Übersicht</a>
+      <a href="/admin/servers" {{if eq .Active "servers"}}class="on"{{end}}>Server</a>
+      <a href="/admin/games" {{if eq .Active "games"}}class="on"{{end}}>Spiele</a>
+      <a href="/admin/slaves" {{if eq .Active "slaves"}}class="on"{{end}}>Slaves</a>
+      <a href="/admin/accounts" {{if eq .Active "accounts"}}class="on"{{end}}>Accounts</a>
+      <a href="/admin/email" {{if eq .Active "email"}}class="on"{{end}}>E-Mail</a>
+      <a href="/admin/log" {{if eq .Active "log"}}class="on"{{end}}>Protokoll</a>
+    {{else}}
+      <a href="/" {{if eq .Active "servers"}}class="on"{{end}}>Meine Server</a>
+    {{end}}
+    <a href="{{prefix .Area}}/password" {{if eq .Active "account"}}class="on"{{end}}>Mein Konto</a>
+  </nav>
+  <div class="right">
+    <span>{{.User.Name}}</span>
+    <form method="post" action="{{prefix .Area}}/logout"><button>Abmelden</button></form>
+  </div>
+  {{end}}
+</header>
+<main {{if not .User}}class="narrow"{{end}}>
+  {{with .OK}}<div class="msg">{{.}}</div>{{end}}
+  {{with .Err}}<div class="msg err">{{.}}</div>{{end}}
+  {{template "content" .}}
+</main>
+</body>
+</html>
+{{define "state"}}
+{{- if eq .State "running"}}<span class="st ok">Läuft</span>
+{{- else if eq .State "stopped"}}<span class="st">Gestoppt</span>
+{{- else if eq .State "installing"}}<span class="st w">Installation {{.Progress}} %</span>
+{{- else if eq .State "error"}}<span class="st bad">Fehler</span>
+{{- else if eq .State "missing"}}<span class="st bad">Nicht installiert</span>
+{{- else}}<span class="st w">Slave nicht erreichbar</span>{{end -}}
+{{end}}
+{{define "icon"}}<span class="g" style="background:{{.Color}}">{{.Short}}</span>{{end}}

@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ]; then
+	systemctl stop 'gsw-server@*' || true
+	systemctl disable --now gsw-slave || true
+fi

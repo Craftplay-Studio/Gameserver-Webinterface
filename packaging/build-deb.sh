@@ -1,0 +1,34 @@
+#!/bin/sh
+# Builds gsw-master and gsw-slave as .deb packages into dist/.
+# Usage: packaging/build-deb.sh [version]
+set -eu
+cd "$(dirname "$0")/.."
+VERSION="${1:-0.1.0}"
+ARCH=amd64
+rm -rf dist
+mkdir -p dist
+
+build() {
+	name=$1 depends=$2 description=$3
+	root="dist/$name"
+	mkdir -p "$root/DEBIAN" "$root/usr/bin"
+	CGO_ENABLED=0 GOOS=linux GOARCH=$ARCH go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "$root/usr/bin/$name" "./cmd/$name"
+	cat >"$root/DEBIAN/control" <<CONTROL
+Package: $name
+Version: $VERSION
+Architecture: $ARCH
+Maintainer: Craftplay-Studio
+Depends: $depends
+Section: admin
+Priority: optional
+Description: $description
+CONTROL
+	cp "packaging/$name.postinst" "$root/DEBIAN/postinst"
+	cp "packaging/$name.prerm" "$root/DEBIAN/prerm"
+	chmod 0755 "$root/DEBIAN/postinst" "$root/DEBIAN/prerm" "$root/usr/bin/$name"
+	dpkg-deb --root-owner-group --build "$root" "dist/${name}_${VERSION}_${ARCH}.deb"
+	rm -rf "$root"
+}
+
+build gsw-master "ca-certificates" "Gameserver-Webinterface: Master"
+build gsw-slave "ca-certificates, polkitd, lib32gcc-s1, lib32stdc++6, lib32z1, libatomic1, libpulse0, libicu74" "Gameserver-Webinterface: Slave"

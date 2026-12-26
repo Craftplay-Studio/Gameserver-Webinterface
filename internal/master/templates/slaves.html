@@ -1,0 +1,12 @@
+{{define "content"}}
+<div class="row"><h1>Slaves</h1><span class="right"></span><a class="btn p" href="/admin/slaves/new">+ Slave hinzufügen</a></div>
+<div class="box flush" style="margin-top:12px">
+<table>
+  <tr><th>Name</th><th>Adresse</th><th>Status</th><th>Server</th><th>Arbeitsspeicher</th><th></th></tr>
+  {{range .D}}
+  <tr><td><strong>{{.Name}}</strong></td><td class="mono">{{.Host}}:{{.Port}}</td><td>{{if .Up}}<span class="st ok">Verbunden</span>{{else}}<span class="st bad">Nicht erreichbar</span>{{end}}</td><td>{{.Servers}}</td>
+    <td><div class="bar"><i style="width:{{pct .UsedMB .MaxMB}}%"></i></div><div class="hint">{{gb .UsedMB}} von {{gb .MaxMB}} GB vergeben</div></td><td><a class="btn" href="/admin/slaves/{{.ID}}">Bearbeiten</a></td></tr>
+  {{else}}<tr><td colspan="6">Noch kein Slave.</td></tr>{{end}}
+</table>
+</div>
+{{end}}

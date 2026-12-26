@@ -1,0 +1,7 @@
+{{define "content"}}
+<h1>Protokoll</h1>
+<p class="sub">Die letzten 200 Aktionen</p>
+<div class="box flush"><table><tr><th>Zeit</th><th>Wer</th><th>Was</th></tr>
+{{range .D}}<tr><td class="mono">{{date .Time}}</td><td>{{.Who}}</td><td>{{.What}}</td></tr>{{end}}
+</table></div>
+{{end}}

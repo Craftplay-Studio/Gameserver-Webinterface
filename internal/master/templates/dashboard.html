@@ -1,0 +1,21 @@
+{{define "content"}}
+<div class="row"><h1>Übersicht</h1><span class="right"></span><a class="btn" href="/admin/slaves/new">Slave hinzufügen</a><a class="btn p" href="/admin/servers/new">+ Server erstellen</a></div>
+<div class="cols" style="margin-top:12px">
+{{range .D.Slaves}}
+  <div class="box">
+    <div class="row"><strong>{{.Name}}</strong><span class="hint mono">{{.Host}}</span><span class="right">{{if .Up}}<span class="st ok">Verbunden</span>{{else}}<span class="st bad">Nicht erreichbar</span>{{end}}</span></div>
+    <p class="hint">{{gb .UsedMB}} von {{gb .MaxMB}} GB RAM vergeben</p>
+    <div class="bar"><i style="width:{{pct .UsedMB .MaxMB}}%"></i></div>
+    {{if .Up}}<p class="hint">{{.Info.OS}} · {{.Info.CPUs}} Kerne · {{.Info.DiskFreeGB}} GB frei</p>{{end}}
+  </div>
+{{else}}<div class="box">Noch kein Slave eingetragen. <a href="/admin/slaves/new">Jetzt hinzufügen</a></div>{{end}}
+</div>
+<div class="box flush">
+<table>
+  <tr><th>Server</th><th>Spiel</th><th>Slave</th><th>Port</th><th>Besitzer</th><th>Status</th><th>RAM</th></tr>
+  {{range .D.Servers}}
+  <tr><td>{{template "icon" .Game}}<a href="/admin/server/{{.ID}}">{{.Name}}</a></td><td>{{.Game.Name}}</td><td>{{.Slave.Name}}</td><td class="mono">{{index .Ports "PORT"}}</td><td>{{.Owner}}</td><td>{{template "state" .Status}}</td><td>{{if .Status.MemMB}}{{gb1 .Status.MemMB}} GB{{else}}–{{end}}</td></tr>
+  {{else}}<tr><td colspan="7">Noch kein Gameserver.</td></tr>{{end}}
+</table>
+</div>
+{{end}}

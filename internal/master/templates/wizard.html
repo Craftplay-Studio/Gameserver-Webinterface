@@ -1,0 +1,55 @@
+{{define "content"}}
+<h1>Server erstellen</h1>
+<div class="steps"><span class="done">1. Spiel</span><span {{if ge .D.Step 2}}class="done"{{end}}>2. Slave und Name</span><span {{if ge .D.Step 3}}class="done"{{end}}>3. Ports</span><span {{if ge .D.Step 4}}class="done"{{end}}>4. Prüfen und installieren</span></div>
+
+{{if eq .D.Step 1}}
+<div class="tiles">
+{{range .D.Games}}<a class="tile" href="/admin/servers/new?game={{.ID}}">{{template "icon" .}}<div><strong>{{.Name}}</strong><div class="hint">App-ID {{.AppID}} · ca. {{.DiskGB}} GB Platz</div></div></a>{{end}}
+</div>
+{{if not .D.Slaves}}<div class="msg warn" style="margin-top:14px">Zuerst braucht es einen <a href="/admin/slaves/new">Slave</a>.</div>{{end}}
+{{end}}
+
+{{if eq .D.Step 2}}
+<form method="get" action="/admin/servers/new" class="box">
+  <input type="hidden" name="game" value="{{.D.Game.ID}}"><input type="hidden" name="step" value="3">
+  <p>{{template "icon" .D.Game}}<strong>{{.D.Game.Name}}</strong></p>
+  <div class="cols">
+    <div class="f"><label for="s">Slave</label><select id="s" name="slave">{{range .D.Slaves}}<option value="{{.ID}}" {{if eq .ID $.D.Slave.ID}}selected{{end}}>{{.Name}} ({{gb .UsedMB}} von {{gb .MaxMB}} GB vergeben)</option>{{end}}</select></div>
+    <div class="f"><label for="r">Arbeitsspeicher in GB</label><input id="r" type="number" name="ram" min="1" value="{{.D.RAMGB}}" required></div>
+    <div class="f"><label for="n">Servername</label><input id="n" name="name" maxlength="60" value="{{.D.Name}}" required></div>
+    <div class="f"><label for="o">Besitzer</label><select id="o" name="owner">{{range .D.Users}}<option value="{{.ID}}" {{if eq .ID $.D.Owner}}selected{{end}}>{{.Name}}</option>{{end}}</select></div>
+  </div>
+  <div class="row"><a class="btn" href="/admin/servers/new">Zurück</a><span class="right"></span><button class="p">Weiter</button></div>
+</form>
+{{end}}
+
+{{if eq .D.Step 3}}
+<form method="get" action="/admin/servers/new" class="box">
+  <input type="hidden" name="game" value="{{.D.Game.ID}}"><input type="hidden" name="step" value="4">
+  <input type="hidden" name="slave" value="{{.D.Slave.ID}}"><input type="hidden" name="ram" value="{{.D.RAMGB}}">
+  <input type="hidden" name="name" value="{{.D.Name}}"><input type="hidden" name="owner" value="{{.D.Owner}}">
+  <div class="cols">
+  {{range .D.Game.Ports}}<div class="f"><label for="port_{{.Var}}">{{.Label}}</label><input id="port_{{.Var}}" type="number" name="port_{{.Var}}" min="1024" max="65535" value="{{index $.D.Ports .Var}}" required></div>{{end}}
+  </div>
+  <p class="hint">Vorgeschlagen aus der Spielvorlage, passend zu den Servern, die schon auf {{.D.Slave.Name}} liegen.</p>
+  <div class="row"><a class="btn" href="/admin/servers/new?game={{.D.Game.ID}}">Zurück</a><span class="right"></span><button class="p">Ports prüfen und weiter</button></div>
+</form>
+{{end}}
+
+{{if eq .D.Step 4}}
+<form method="post" action="/admin/servers" class="box">
+  <input type="hidden" name="game" value="{{.D.Game.ID}}"><input type="hidden" name="slave" value="{{.D.Slave.ID}}">
+  <input type="hidden" name="ram" value="{{.D.RAMGB}}"><input type="hidden" name="name" value="{{.D.Name}}"><input type="hidden" name="owner" value="{{.D.Owner}}">
+  {{range $k, $v := .D.Ports}}<input type="hidden" name="port_{{$k}}" value="{{$v}}">{{end}}
+  <table>
+    <tr><td>Spiel</td><td>{{.D.Game.Name}}</td></tr>
+    <tr><td>Servername</td><td>{{.D.Name}}</td></tr>
+    <tr><td>Slave</td><td>{{.D.Slave.Name}}</td></tr>
+    <tr><td>Arbeitsspeicher</td><td>{{.D.RAMGB}} GB</td></tr>
+    {{range .D.Game.Ports}}<tr><td>{{.Label}}</td><td class="mono">{{index $.D.Ports .Var}}</td></tr>{{end}}
+  </table>
+  <p class="hint">Der Ordner ergibt sich aus der Server-ID. Vergiss nicht, die Ports in der Firewall des Slaves freizugeben.</p>
+  <div class="row"><a class="btn" href="/admin/servers/new">Abbrechen</a><span class="right"></span><button class="p">Jetzt installieren</button></div>
+</form>
+{{end}}
+{{end}}

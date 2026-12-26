@@ -1,0 +1,12 @@
+{{define "content"}}
+<h1>Passwort vergessen</h1>
+{{if .D.Sent}}
+<div class="box">Wenn es dazu einen Account gibt, ist eine E-Mail mit einem Link unterwegs. Er gilt 30 Minuten.</div>
+{{else}}
+<form method="post" class="box">
+  <div class="f"><label for="n">Benutzername oder E-Mail-Adresse</label><input id="n" name="name" required autofocus></div>
+  <button class="p">Link anfordern</button>
+</form>
+{{end}}
+<p><a href="{{prefix .Area}}/login">Zurück zur Anmeldung</a></p>
+{{end}}

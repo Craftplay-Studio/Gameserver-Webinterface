@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+if [ -f /etc/gsw-slave/config.json ]; then
+	# Upgrade: rewrite the units and restart the agent. Game servers keep running.
+	gsw-slave setup >/dev/null
+else
+	echo "Jetzt einrichten mit: sudo gsw-slave setup"
+fi
