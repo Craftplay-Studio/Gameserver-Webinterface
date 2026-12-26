@@ -121,7 +121,8 @@ type serverData struct {
 	Schedules []scheduleView
 	Actions   []option // schedule actions this person may plan
 	Zone      string
-	Targets   []slaveRow // where the server can move
+	Clusters  []clusterView // which the server can join
+	Targets   []slaveRow    // where the server can move
 }
 
 func tabs(v serverRow, admin bool) []option {
@@ -263,6 +264,11 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 			}
 		}
 		if err == nil {
+			if v.Game.Cluster {
+				if d.Clusters, err = w.clusters(v); err != nil {
+					break
+				}
+			}
 			d.Targets, err = w.slaveRows(false)
 			d.Targets = slices.DeleteFunc(d.Targets, func(sl slaveRow) bool { return sl.ID == v.SlaveID })
 		}
@@ -345,7 +351,7 @@ func allowed(action string, p Perm, admin bool) bool {
 		return p.Backups || p.Start || p.Update // checked again per action
 	case "update":
 		return p.Update
-	case "reinstall", "delete", "access", "account", "slots", "rename", "move":
+	case "reinstall", "delete", "access", "account", "slots", "rename", "cluster", "cluster-new", "cluster-delete", "move":
 		return admin
 	}
 	return false
@@ -526,6 +532,9 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 	case "reinstall":
 		err = w.install(v, false, false, guard)
 		msg = "Die Installation läuft."
+	case "cluster", "cluster-new", "cluster-delete":
+		back += "?tab=admin"
+		msg, err = w.changeCluster(r, v, action)
 	case "rename":
 		back += "?tab=admin"
 		var n string

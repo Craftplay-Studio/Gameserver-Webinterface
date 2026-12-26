@@ -120,6 +120,9 @@ func (w *Web) startRequest(v serverRow) proto.StartRequest {
 		set(v.Game.Files[0], settings.Tuple, "", "RCONPort", strconv.Itoa(rconPort(v)), false)
 		set(v.Game.Files[0], settings.Tuple, "", "AdminPassword", w.rcon(v).Password, false)
 	}
+	if v.Game.Cluster {
+		req.Cluster = v.ClusterKey
+	}
 	if q := v.Game.Query; q != "" {
 		req.QueryPort = v.Ports[q] + v.Game.QueryOffset
 	}

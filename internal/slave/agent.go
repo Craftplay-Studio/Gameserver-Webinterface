@@ -409,6 +409,9 @@ func (a *Agent) prepare(id int64, req proto.StartRequest) (Launch, error) {
 	if err := applySettings(a.serverDir(id), req.Set); err != nil {
 		return Launch{}, err
 	}
+	if err := a.joinCluster(id, req.Cluster); err != nil {
+		return Launch{}, err
+	}
 	if err := a.listMods(id, nil); err != nil {
 		log.Printf("Server %d: Mods: %v", id, err)
 	}
@@ -492,7 +495,7 @@ func (a *Agent) launch(id int64, req proto.StartRequest) (Launch, error) {
 		}
 		l.Argv = append(l.Argv, v)
 	}
-	l.Argv = a.modArgs(id, minecraftArgs(dir, l.Argv))
+	l.Argv = a.clusterArgs(id, req.Cluster, a.modArgs(id, minecraftArgs(dir, l.Argv)))
 	if req.Dir != "" {
 		if !filepath.IsLocal(req.Dir) {
 			return l, errors.New("ungültiges Arbeitsverzeichnis")
@@ -597,6 +600,7 @@ func (a *Agent) delete(w http.ResponseWriter, _ *http.Request, id int64) {
 	_ = os.Remove(a.desired(id))
 	_ = os.Remove(a.marker(id))
 	_ = os.Remove(a.modsFile(id))
+	_ = a.joinCluster(id, "")
 	_ = os.Remove(a.requestFile(id))
 	_ = os.Remove(a.pendingFile(id))
 	_ = os.Remove(a.usageFile(id))

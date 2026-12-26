@@ -315,6 +315,23 @@
     <button>Installation erneut ausführen</button><div class="hint">Lädt und prüft die Spieldateien neu. Der Server muss gestoppt sein. Angepasste Spieldateien können überschrieben werden.</div></form>
   <form method="post" action="{{$base}}/delete" class="row"><input name="confirm" placeholder="Server-ID {{.D.ID}} eintippen" aria-label="Server-ID zur Bestätigung" style="width:220px"><button class="r">Server löschen</button></form>
 </div>
+{{if .D.Game.Cluster}}
+<h2>Cluster</h2>
+<div class="box">
+  <p class="hint">Zwischen den Servern eines Clusters nehmen Spieler ihren Charakter, ihre Dinos und Gegenstände mit, über Obelisken, Abwürfe und Transmitter. Alle Server eines Clusters liegen auf demselben Slave.</p>
+  {{if .D.Clusters}}
+  <form method="post" action="{{$base}}/cluster" class="row f"><label for="cl">Cluster dieses Servers</label>
+    <select id="cl" name="cluster" style="width:auto"><option value="0">keiner</option>{{range .D.Clusters}}<option value="{{.ID}}" {{if eq .ID $.D.ClusterID}}selected{{end}}>{{.Name}}</option>{{end}}</select><button>Speichern</button></form>
+  {{range .D.Clusters}}{{$c := .}}
+  <div class="row f"><b>{{.Name}}</b> {{range .Members}}<a href="/admin/server/{{.ID}}?tab=admin">{{.Name}} ({{.ID}})</a>{{else}}<span class="hint">Noch kein Server.</span>
+    <form class="inline" method="post" action="{{$base}}/cluster-delete"><input type="hidden" name="cluster" value="{{$c.ID}}"><button class="r">Cluster löschen</button></form>{{end}}
+    <span class="hint mono">{{.Key}}</span></div>
+  {{end}}{{end}}
+  <form method="post" action="{{$base}}/cluster-new" class="row f"><label for="cn">Neuer Cluster</label>
+    <input id="cn" name="name" maxlength="60" placeholder="zum Beispiel Meine Archen" style="width:260px" required><button>Anlegen und beitreten</button></form>
+  <p class="hint">Damit der Wechsel klappt: Jeder Server ist einzeln erreichbar (Spielport und Query-Port), alle nutzen dieselben Mods, und unter „Einstellungen“ → „Transfer zwischen Servern“ ist nichts verboten. Mit einem Server-Passwort kann der Wechsel scheitern.</p>
+</div>
+{{end}}
 {{if .D.Targets}}
 <h2>Auf einen anderen Slave umziehen</h2>
 <form method="post" action="{{$base}}/move" class="box">

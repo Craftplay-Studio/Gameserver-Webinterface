@@ -149,7 +149,7 @@ var more = []Template{
 		Files:        []string{arkCfg, arkGame},
 		LogFile:      "ShooterGame/Saved/Logs/ShooterGame.log",
 		Note:         "Der erste Start dauert einige Minuten. Ein leeres Feld bedeutet: Standard des Spiels.",
-		DefaultSlots: 70, SlotFlag: "?MaxPlayers=", Query: "QUERYPORT", RCON: "ark", Console: true,
+		DefaultSlots: 70, SlotFlag: "?MaxPlayers=", Query: "QUERYPORT", RCON: "ark", Console: true, Cluster: true,
 		Fields: []Field{
 			arkName(arkCfg),
 			{Key: "?", Label: "Karte", Format: Map, Options: []string{"TheIsland|The Island", "TheCenter|The Center", "ScorchedEarth_P|Scorched Earth", "Ragnarok|Ragnarok", "Aberration_P|Aberration", "Extinction|Extinction", "Valguero_P|Valguero", "Genesis|Genesis: Part 1", "Gen2|Genesis: Part 2", "CrystalIsles|Crystal Isles", "LostIsland|Lost Island", "Fjordur|Fjordur"}},
@@ -157,7 +157,7 @@ var more = []Template{
 			{Key: "-NoBattlEye", Label: "BattlEye abschalten", Format: Flag, Options: onOff},
 			{Key: "-crossplay", Label: "Spieler aus dem Epic Games Store", Format: Flag, Options: onOff},
 			{Key: "-ForceAllowCaveFlyers", Label: "Flieger in Höhlen", Format: Flag, Options: onOff},
-			{Key: "-NoTransferFromFiltering", Label: "Transfer aus anderen Clustern verhindern", Format: Flag, Options: onOff},
+			{Key: "-NoTransferFromFiltering", Label: "Transfer von Servern ohne Cluster verhindern", Format: Flag, Options: onOff},
 			{Key: "-ActiveEvent=", Label: "Event", Format: Prefix, Options: []string{"|keins", "Easter|Ostern", "Summer|Sommer", "FearEvolved|Halloween", "TurkeyTrial|Thanksgiving", "WinterWonderland|Winter", "vday|Valentinstag", "Arkaeology|Arkaeology", "birthday|Geburtstag"}},
 		},
 	},

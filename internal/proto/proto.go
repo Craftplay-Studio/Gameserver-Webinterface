@@ -205,6 +205,8 @@ type StartRequest struct {
 	Wine bool `json:"wine,omitempty"`
 	// Stop is the console command that ends the server, "" for a signal.
 	Stop string `json:"stop,omitempty"`
+	// Cluster is the ID that connects servers of ARK, "" for none.
+	Cluster string `json:"cluster,omitempty"`
 }
 
 // Setting is one value in a configuration file, see package settings.

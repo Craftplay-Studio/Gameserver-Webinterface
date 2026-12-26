@@ -44,6 +44,10 @@ CREATE TABLE IF NOT EXISTS servers(
   id INTEGER PRIMARY KEY AUTOINCREMENT, slave_id INTEGER NOT NULL REFERENCES slaves(id),
   owner_id INTEGER NOT NULL REFERENCES users(id), name TEXT NOT NULL, game TEXT NOT NULL,
   ram INTEGER NOT NULL, command TEXT NOT NULL, ports TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS clusters(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+  slave_id INTEGER NOT NULL REFERENCES slaves(id) ON DELETE CASCADE,
+  game TEXT NOT NULL, key TEXT NOT NULL UNIQUE);
 CREATE TABLE IF NOT EXISTS perms(
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   server_id INTEGER NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
@@ -106,7 +110,9 @@ type Server struct {
 	Version string         // Minecraft version, "" = newest
 	// GameName is {NAME} in start commands and first configuration files. Name
 	// is only shown in this interface.
-	GameName string
+	GameName   string
+	ClusterID  int64  // 0 = none
+	ClusterKey string // read only
 }
 
 // Perm is what a user may do with one assigned server.
@@ -163,6 +169,9 @@ func OpenStore(dir string) (*Store, error) {
 		return nil, err
 	}
 	if err := addColumn(db, "servers", "version", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return nil, err
+	}
+	if err := addColumn(db, "servers", "cluster_id", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return nil, err
 	}
 	if err := addColumn(db, "perms", "manager", "INTEGER NOT NULL DEFAULT 0"); err != nil {
@@ -455,7 +464,8 @@ func (s *Store) DeleteSlave(id int64) error {
 }
 
 func (s *Store) Servers() ([]Server, error) {
-	rows, err := s.db.Query("SELECT id,slave_id,owner_id,name,game,ram,command,ports,app_id,account_id,slots,version,game_name FROM servers ORDER BY id")
+	rows, err := s.db.Query(`SELECT id,slave_id,owner_id,name,game,ram,command,ports,app_id,account_id,slots,version,game_name,cluster_id,
+		COALESCE((SELECT key FROM clusters WHERE id=cluster_id),'') FROM servers ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -464,7 +474,7 @@ func (s *Store) Servers() ([]Server, error) {
 	for rows.Next() {
 		var v Server
 		var ports string
-		if err := rows.Scan(&v.ID, &v.SlaveID, &v.OwnerID, &v.Name, &v.Game, &v.RAMMB, &v.Command, &ports, &v.AppID, &v.Account, &v.Slots, &v.Version, &v.GameName); err != nil {
+		if err := rows.Scan(&v.ID, &v.SlaveID, &v.OwnerID, &v.Name, &v.Game, &v.RAMMB, &v.Command, &ports, &v.AppID, &v.Account, &v.Slots, &v.Version, &v.GameName, &v.ClusterID, &v.ClusterKey); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(ports), &v.Ports); err != nil {

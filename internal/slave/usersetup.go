@@ -45,7 +45,7 @@ func sandboxProps(home, state, instance string) []string {
 		"PrivateTmp=yes",
 		"TemporaryFileSystem=" + home + ":ro",
 		"BindReadOnlyPaths=" + filepath.Join(home, ".local/bin/gsw-slave") + " " + state + "/run/" + instance + ".json -" + state + "/wine",
-		"BindPaths=" + home + "/server/" + instance + " " + state + "/logs/" + instance,
+		"BindPaths=" + home + "/server/" + instance + " " + state + "/logs/" + instance + " -" + home + "/clusters/links/" + instance,
 		"InaccessiblePaths=-%t/bus -%t/systemd",
 	}
 }

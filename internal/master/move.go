@@ -85,6 +85,8 @@ func (w *Web) startMove(r *http.Request, v serverRow, who string) error {
 		return fmt.Errorf("Slave %s ist nicht erreichbar.", v.Slave.Name)
 	case v.Working():
 		return errors.New("Für diesen Server läuft gerade eine Aufgabe, bitte warten.")
+	case v.ClusterID != 0:
+		return errors.New("Der Server gehört zu einem Cluster, und der liegt auf diesem Slave. Nimm ihn zuerst aus dem Cluster.")
 	case v.Status.State == proto.StateMissing:
 		return errors.New("Der Server ist noch nicht installiert.")
 	}

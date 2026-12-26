@@ -765,6 +765,10 @@ PreventDownloadDinos | Download von Dinos verbieten | b | False
 PreventUploadSurvivors | Upload von Spielern verbieten | b | False
 PreventUploadItems | Upload von Gegenständen verbieten | b | False
 PreventUploadDinos | Upload von Dinos verbieten | b | False
+TributeCharacterExpirationSeconds | Hochgeladene Spieler verfallen nach Sekunden | n |
+TributeDinoExpirationSeconds | Hochgeladene Dinos verfallen nach Sekunden | n |
+TributeItemExpirationSeconds | Hochgeladene Gegenstände verfallen nach Sekunden | n |
+MinimumDinoReuploadInterval | Dino erneut hochladen erst nach Sekunden | n |
 CrossARKAllowForeignDinoDownloads | Dinos aus anderen Karten auf Aberration | b | False
 # Wetter und Krankheit
 DisableWeatherFog | Nebel abschalten | b | False

@@ -41,6 +41,7 @@ type Template struct {
 	Query        string       // port variable that answers Steam server queries
 	QueryOffset  int
 	QueryKind    string // "" for Steam, "minecraft", "bedrock" or "fivem"
+	Cluster      bool   // servers can be connected, with the options of ARK
 	RCON         string // how the remote console is switched on: "source", "ark", "rust", "palworld", "zomboid"
 
 	Fields       []Field          // settings form
