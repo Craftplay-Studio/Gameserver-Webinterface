@@ -102,7 +102,7 @@
   <tr><th>Platz</th><th>Mod</th><th>Installiert</th><th></th></tr>
   {{range $i, $m := .D.Mods}}<tr><td><input form="order" type="number" name="place{{.ID}}" value="{{add $i 1}}" min="1" max="{{len $.D.Mods}}" aria-label="Platz" style="width:70px"></td>
     <td><a href="https://steamcommunity.com/sharedfiles/filedetails/?id={{.ID}}" target="_blank" rel="noopener">{{if .Title}}{{.Title}}{{else}}Mod {{.ID}}{{end}}</a> {{if .Outdated}}<span class="st w">Update verfügbar</span>{{end}}
-      <div class="hint mono">{{.ID}}{{range .Maps}} · Karte {{.}}{{end}}</div></td><td>{{unix .Installed}}</td>
+      <div class="hint mono">{{.ID}}{{range .Maps}} · interner Name {{.}}{{end}}</div></td><td>{{unix .Installed}}</td>
     <td><form class="inline" method="post" action="{{$base}}/mods-remove"><input type="hidden" name="mod" value="{{.ID}}"><button class="r" {{if $.D.Working}}disabled{{end}}>Entfernen</button></form></td></tr>{{end}}
 </table>
 </div>
@@ -118,7 +118,7 @@
 <form method="get" class="box row">
   <input type="hidden" name="tab" value="mods">
   <input type="search" name="q" value="{{.Query}}" placeholder="Steam Workshop durchsuchen, leer für beliebte" aria-label="Mod suchen" maxlength="80" style="flex:1;width:auto;min-width:200px">
-  <select name="sort" aria-label="Sortierung" style="width:auto">{{if .Query}}<option value="">Beste Treffer</option>{{end}}{{range .Sorts}}<option value="{{.Value}}" {{if eq .Value $.D.Search.Sort}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+  <select name="sort" aria-label="Sortierung" style="width:auto"><option value="">{{if .Query}}Beste Treffer{{else}}Automatisch{{end}}</option>{{range .Sorts}}<option value="{{.Value}}" {{if eq .Value $.D.Search.Sort}}selected{{end}}>{{.Label}}</option>{{end}}</select>
   <button class="p">Suchen</button>
 </form>
 {{if .Failed}}<div class="box">{{.Failed}} Mit Link oder ID kannst du unten trotzdem installieren.</div>

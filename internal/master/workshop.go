@@ -176,7 +176,12 @@ type modSearch struct {
 var workshopSorts = []option{{Value: "trend", Label: "Beliebt diese Woche"}, {Value: "totaluniquesubscribers", Label: "Meiste Abonnenten"},
 	{Value: "mostrecent", Label: "Neueste"}, {Value: "lastupdated", Label: "Zuletzt aktualisiert"}}
 
-var workshopEntry = regexp.MustCompile(`filedetails/\?id=(\d+)`)
+// The search page contains its result as JSON inside of a JavaScript string. The
+// links are the second choice, because descriptions contain some as well.
+var (
+	workshopResult = regexp.MustCompile(`publishedfileid\\*":\\*"(\d+)\\*",\\*"creator\\*"`)
+	workshopEntry  = regexp.MustCompile(`filedetails/\?id=(\d+)`)
+)
 
 const workshopPage = 30
 
@@ -208,7 +213,11 @@ func workshopBrowse(app int, query, sort string, page int) ([]uint64, error) {
 }
 
 func entryIDs(page string) (out []uint64) {
-	for _, m := range workshopEntry.FindAllStringSubmatch(page, -1) {
+	found := workshopResult.FindAllStringSubmatch(page, -1)
+	if len(found) == 0 && !strings.Contains(page, "workshop_browse") {
+		found = workshopEntry.FindAllStringSubmatch(page, -1)
+	}
+	for _, m := range found {
 		if id, err := strconv.ParseUint(m[1], 10, 64); err == nil && !slices.Contains(out, id) {
 			out = append(out, id)
 		}
@@ -233,7 +242,7 @@ func (w *Web) searchMods(v serverRow, q url.Values, installed []uint64) modSearc
 	switch {
 	case sort != "":
 	case s.Query == "":
-		sort, s.Sort = "trend", "trend"
+		sort = "trend"
 	default:
 		sort = "textsearch"
 	}

@@ -16,7 +16,7 @@ var workshops = map[string]workshop{
 	"dayz":    {proto.ModsFolder, 221100, "", "Der Startbefehl muss den Platzhalter {MODS} enthalten, wie in der Vorlage."},
 	"arma3":   {proto.ModsFolder, 107410, "", "Der Startbefehl muss den Platzhalter {MODS} enthalten, wie in der Vorlage."},
 	"ark": {proto.ModsArk, 346110, "",
-		"Große Mods und Karten brauchen einige Minuten. Für eine Karte aus dem Workshop trägst du ihren Kartennamen vorn im Startbefehl ein. Mods, die in den Einstellungen unter ActiveMods stehen, werden weiter geladen."},
+		"Große Mods und Karten brauchen einige Minuten. Für eine Karte aus dem Workshop trägst du ihren internen Namen vorn im Startbefehl ein, er steht nach der Installation in der Liste. Mods, die in den Einstellungen unter ActiveMods stehen, werden weiter geladen."},
 	"ce":      {proto.ModsConan, 440900, "ConanSandbox/Mods", "Spieler brauchen dieselben Mods in derselben Version und Reihenfolge."},
 	"squad":   {proto.ModsDir, 393380, "SquadGame/Plugins/Mods", "Karten und Modi einer Mod trägst du im Config-Editor in die Kartenrotation ein."},
 	"squad44": {proto.ModsDir, 736220, "PostScriptum/Plugins/Mods", "Karten einer Mod trägst du im Config-Editor in die Kartenrotation ein."},

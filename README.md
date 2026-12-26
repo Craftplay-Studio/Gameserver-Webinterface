@@ -36,7 +36,7 @@ Minecraft Bedrock, TeamSpeak 3 und TeamSpeak 6 geprüft, FiveM nur bis zur Prüf
 Die Windows-Vorlagen folgen den Startparametern der [Pelican-Eggs](https://github.com/pelican-eggs/games-steamcmd)
 (MIT-Lizenz). Wine selbst ist mit einem kleinen Windows-Testserver geprüft, noch mit keinem dieser Spiele.
 
-Das Laden der Mods ist mit nachgebauten Dateien getestet, noch nicht mit echten Servern. Die Ordner folgen LinuxGSM,
+Die Workshop-Suche ist gegen die echte Steam-Seite geprüft. Das Laden der Mods ist mit nachgebauten Dateien getestet, noch nicht mit echten Servern. Die Ordner folgen LinuxGSM,
 das Entpacken der ARK-Mods folgt [ARK Server Tools](https://github.com/arkmanager/ark-server-tools) (beide MIT-Lizenz).
 
 Der Spielekatalog und die Startparameter stammen aus den Konfigurationen von

@@ -204,6 +204,9 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 			current, _ = w.workshop(ids)
 		}
 		for _, m := range mods {
+			if m.Title == "" { // Steam did not answer when it was installed
+				m.Title = current[m.ID].Title
+			}
 			old := v.Game.ModsBySlave() && current[m.ID].Updated > m.Updated && m.Updated > 0
 			d.Mods = append(d.Mods, modView{m, old})
 			d.ModsOld = d.ModsOld || old
