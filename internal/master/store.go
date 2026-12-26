@@ -49,6 +49,10 @@ CREATE TABLE IF NOT EXISTS perms(
 CREATE TABLE IF NOT EXISTS steam_accounts(
   id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL UNIQUE COLLATE NOCASE,
   username TEXT NOT NULL, password BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS schedules(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, server_id INTEGER NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+  action TEXT NOT NULL, minute INTEGER NOT NULL, days INTEGER NOT NULL, keep INTEGER NOT NULL,
+  last_day TEXT NOT NULL DEFAULT '', last_result TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS audit(ts INTEGER NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL);
 -- server IDs start at 1001 and are never reused
@@ -99,7 +103,7 @@ type Server struct {
 }
 
 // Perm is what a user may do with one assigned server.
-type Perm struct{ Start, Console, StartCmd, Settings, Files, Mods, Backups, Update bool }
+type Perm struct{ Start, Console, StartCmd, Settings, Files, Mods, Backups, Update, Manager bool }
 
 // ownerPerm is what the owner of a new server gets.
 var ownerPerm = Perm{Start: true, Console: true, Settings: true, Mods: true}
@@ -149,6 +153,9 @@ func OpenStore(dir string) (*Store, error) {
 		return nil, err
 	}
 	if err := addColumn(db, "servers", "slots", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return nil, err
+	}
+	if err := addColumn(db, "perms", "manager", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return nil, err
 	}
 	return &Store{db, aead, k}, os.Chmod(path, 0o600)
@@ -441,8 +448,8 @@ func (s *Store) DeleteServer(id int64) error {
 
 func (s *Store) Perm(userID, serverID int64) (Perm, bool) {
 	var p Perm
-	err := s.db.QueryRow("SELECT start,console,startcmd,settings,files,mods,backups,upd FROM perms WHERE user_id=? AND server_id=?", userID, serverID).
-		Scan(&p.Start, &p.Console, &p.StartCmd, &p.Settings, &p.Files, &p.Mods, &p.Backups, &p.Update)
+	err := s.db.QueryRow("SELECT start,console,startcmd,settings,files,mods,backups,upd,manager FROM perms WHERE user_id=? AND server_id=?", userID, serverID).
+		Scan(&p.Start, &p.Console, &p.StartCmd, &p.Settings, &p.Files, &p.Mods, &p.Backups, &p.Update, &p.Manager)
 	return p, err == nil
 }
 
@@ -452,8 +459,8 @@ func (s *Store) SetPerm(userID, serverID int64, p *Perm) error {
 		_, err := s.db.Exec("DELETE FROM perms WHERE user_id=? AND server_id=?", userID, serverID)
 		return err
 	}
-	_, err := s.db.Exec("INSERT OR REPLACE INTO perms(user_id,server_id,start,console,startcmd,settings,files,mods,backups,upd) VALUES(?,?,?,?,?,?,?,?,?,?)",
-		userID, serverID, p.Start, p.Console, p.StartCmd, p.Settings, p.Files, p.Mods, p.Backups, p.Update)
+	_, err := s.db.Exec("INSERT OR REPLACE INTO perms(user_id,server_id,start,console,startcmd,settings,files,mods,backups,upd,manager) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+		userID, serverID, p.Start, p.Console, p.StartCmd, p.Settings, p.Files, p.Mods, p.Backups, p.Update, p.Manager)
 	return err
 }
 

@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/proto"
 	"rsc.io/qr"
 )
 
@@ -39,7 +40,10 @@ type Web struct {
 	mu    sync.Mutex
 	flash map[string][2]string // session token hash -> {ok, error}
 
-	// send and workshop are replaced in tests.
+	monitor monitorState
+
+	// send, workshop and post are replaced in tests.
+	post     func(url string, body []byte) error
 	send     func(c MailConfig, to, subject, text string) error
 	workshop func(ids []uint64) (map[uint64]workshopItem, error)
 }
@@ -73,7 +77,7 @@ func (s *session) who() string {
 
 func NewWeb(s *Store, publicURL string) (*Web, error) {
 	w := &Web{store: s, publicURL: strings.TrimRight(publicURL, "/"), pages: map[string]*template.Template{},
-		flash: map[string][2]string{}, send: sendMail, workshop: workshopDetails}
+		flash: map[string][2]string{}, send: sendMail, workshop: workshopDetails, post: postJSON}
 	funcs := template.FuncMap{
 		"gb": func(mb int) string { return strconv.FormatFloat(float64(mb)/1024, 'f', -1, 64) },
 		"gb1": func(mb int) string {
@@ -87,7 +91,12 @@ func NewWeb(s *Store, publicURL string) (*Web, error) {
 		},
 		"size": func(n int64) string {
 			v, unit := float64(n)/(1<<30), " GB"
-			if n < 1<<30 {
+			switch {
+			case n < 1<<10:
+				return strconv.FormatInt(n, 10) + " Byte"
+			case n < 1<<20:
+				v, unit = float64(n)/(1<<10), " KB"
+			case n < 1<<30:
 				v, unit = float64(n)/(1<<20), " MB"
 			}
 			return strings.Replace(strconv.FormatFloat(v, 'f', 1, 64), ".", ",", 1) + unit
@@ -144,6 +153,8 @@ func (w *Web) Handler() http.Handler {
 		m.HandleFunc("GET "+p+"/server/{id}", w.auth(area, w.serverPage))
 		m.HandleFunc("POST "+p+"/server/{id}/{action}", w.auth(area, w.serverAction))
 		m.HandleFunc("GET "+p+"/server/{id}/log", w.auth(area, w.serverLog))
+		m.HandleFunc("GET "+p+"/server/{id}/download", w.auth(area, w.downloadFile))
+		m.HandleFunc("POST "+p+"/server/{id}/upload", w.auth(area, w.uploadFile))
 		m.HandleFunc("GET "+p+"/server/{id}/backup/{name}", w.auth(area, w.downloadBackup))
 	}
 	m.HandleFunc("GET /reset", w.resetForm)
@@ -174,6 +185,9 @@ func (w *Web) Handler() http.Handler {
 	admin("GET /admin/email", w.emailForm)
 	admin("POST /admin/email", w.saveEmail)
 	admin("GET /admin/log", w.auditLog)
+	admin("GET /admin/extras", w.extrasPage)
+	admin("POST /admin/extras/discord", w.saveDiscord)
+	admin("POST /admin/extras/offsite", w.saveOffsite)
 	admin("GET /admin/steam", w.steamPage)
 	admin("POST /admin/steam", w.saveSteam)
 	admin("POST /admin/steam/{id}/delete", w.deleteSteam)
@@ -189,7 +203,11 @@ func (w *Web) Handler() http.Handler {
 		if !strings.HasPrefix(r.URL.Path, "/static/") {
 			hd.Set("Cache-Control", "no-store")
 		}
-		r.Body = http.MaxBytesReader(rw, r.Body, 2<<20)
+		limit := int64(2 << 20)
+		if strings.HasSuffix(r.URL.Path, "/upload") && strings.Contains(r.URL.Path, "/server/") {
+			limit = proto.MaxUpload // the handler checks the session before reading
+		}
+		r.Body = http.MaxBytesReader(rw, r.Body, limit)
 		h.ServeHTTP(rw, r)
 	})
 }

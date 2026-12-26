@@ -249,6 +249,7 @@ func TestWholeFlow(t *testing.T) {
 	want(t, body, "saved")
 
 	stage2(t, admin, user, web, home, sid, lid)
+	stage3(t, admin, user, web, home)
 
 	// An administrator can look through a user's eyes and stays admin.
 	_, p, body = admin.post("/admin/accounts/" + lid + "/view")

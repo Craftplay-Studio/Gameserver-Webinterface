@@ -149,7 +149,7 @@ var more = []Template{
 		Files:        []string{arkCfg},
 		LogFile:      "ShooterGame/Saved/Logs/ShooterGame.log",
 		Note:         "Die Karte steht im Startbefehl. Der erste Start dauert einige Minuten.",
-		DefaultSlots: 70, Query: "QUERYPORT", RCON: "ark", Console: true,
+		DefaultSlots: 70, SlotFlag: "?MaxPlayers=", Query: "QUERYPORT", RCON: "ark", Console: true,
 		Fields: []Field{
 			ark("ServerPassword", "Server-Passwort"),
 			ark("DifficultyOffset", "Schwierigkeit (0 bis 1)"),

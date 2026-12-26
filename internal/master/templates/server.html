@@ -123,11 +123,53 @@
 </form>
 {{end}}
 
+{{if eq .D.Tab "manager"}}
+<div class="row"><span class="mono">{{.D.Game.Name}} /{{.D.Dir}}</span><span class="right"></span>
+  {{if .D.Dir}}<a class="btn" href="{{$base}}?tab=manager&dir={{.D.Parent}}">Eine Ebene höher</a>{{end}}</div>
+<div class="box flush" style="margin-top:12px">
+<table>
+  <tr><th>Name</th><th>Größe</th><th>Geändert</th><th></th></tr>
+  {{range .D.Entries}}<tr><td>{{if .Dir}}<a href="{{$base}}?tab=manager&dir={{.Path}}">📁 {{.Name}}</a>{{else}}{{.Name}}{{if .Link}} <span class="hint">(Verweis)</span>{{end}}{{end}}</td>
+    <td>{{if not .Dir}}{{size .Size}}{{end}}</td><td>{{unix .Time}}</td>
+    <td class="acts">{{if not (or .Dir .Link)}}<a class="btn" href="{{$base}}/download?path={{.Path}}">Laden</a>{{end}}
+      <form method="post" action="{{$base}}/fm"><input type="hidden" name="do" value="rename"><input type="hidden" name="path" value="{{.Path}}"><input type="hidden" name="dir" value="{{$.D.Dir}}"><input name="name" value="{{.Name}}" aria-label="Neuer Name" style="width:150px"> <button>Umbenennen</button></form>
+      <form method="post" action="{{$base}}/fm"><input type="hidden" name="do" value="delete"><input type="hidden" name="path" value="{{.Path}}"><input type="hidden" name="dir" value="{{$.D.Dir}}"><label class="inline"><input type="checkbox" name="sure" value="1">sicher</label><button class="r">Löschen</button></form></td></tr>
+  {{else}}<tr><td colspan="4">Der Ordner ist leer.</td></tr>{{end}}
+</table>
+</div>
+<form method="post" action="{{$base}}/upload?dir={{.D.Dir}}" enctype="multipart/form-data" class="box row">
+  <input type="file" name="files" multiple required style="flex:1;width:auto"><button class="p">Hierher hochladen</button>
+  <span class="hint">Gleichnamige Dateien werden ersetzt, höchstens 4 GB auf einmal.</span>
+</form>
+<form method="post" action="{{$base}}/fm" class="box row"><input type="hidden" name="do" value="mkdir"><input type="hidden" name="dir" value="{{.D.Dir}}">
+  <input name="name" placeholder="Name des neuen Ordners" aria-label="Neuer Ordner" style="width:260px" required><button>Ordner anlegen</button></form>
+{{end}}
+
+{{if eq .D.Tab "schedule"}}
+<div class="box flush">
+<table>
+  <tr><th>Aktion</th><th>Uhrzeit</th><th>Tage</th><th>Behalten</th><th>Zuletzt</th><th></th></tr>
+  {{range .D.Schedules}}<tr><td>{{.Name}}</td><td class="mono">{{.Time}}</td><td>{{.DaysText}}</td><td>{{if .Keep}}{{.Keep}}{{else}}–{{end}}</td><td class="hint">{{if .Result}}{{.Result}}{{else}}noch nie{{end}}</td>
+    <td class="acts"><form method="post" action="{{$base}}/schedule-delete"><input type="hidden" name="entry" value="{{.ID}}"><button class="r">Entfernen</button></form></td></tr>
+  {{else}}<tr><td colspan="6">Noch nichts geplant.</td></tr>{{end}}
+</table>
+</div>
+<form method="post" action="{{$base}}/schedule" class="box">
+  <div class="cols">
+    <div class="f"><label for="a">Aktion</label><select id="a" name="action">{{range .D.Actions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></div>
+    <div class="f"><label for="ti">Uhrzeit ({{.D.Zone}}, Uhr des Masters)</label><input id="ti" type="time" name="time" value="04:00" required></div>
+    <div class="f"><label for="ke">Backups behalten</label><input id="ke" type="number" name="keep" min="1" max="100" value="7"><div class="hint">Zählt nur automatische Backups.</div></div>
+  </div>
+  <p><label class="inline"><input type="checkbox" name="day0" value="1" checked>Mo</label><label class="inline"><input type="checkbox" name="day1" value="1" checked>Di</label><label class="inline"><input type="checkbox" name="day2" value="1" checked>Mi</label><label class="inline"><input type="checkbox" name="day3" value="1" checked>Do</label><label class="inline"><input type="checkbox" name="day4" value="1" checked>Fr</label><label class="inline"><input type="checkbox" name="day5" value="1" checked>Sa</label><label class="inline"><input type="checkbox" name="day6" value="1" checked>So</label></p>
+  <button class="p">Hinzufügen</button>
+</form>
+{{end}}
+
 {{if eq .D.Tab "admin"}}
 <h2>Zugriff für User</h2>
 <form method="post" action="{{$base}}/access" class="box flush">
   <table>
-    <tr><th>User</th><th>Zugewiesen</th><th>Start/Stopp</th><th>Konsole</th><th>Einstellungen</th><th>Config-Editor</th><th>Mods</th><th>Backups</th><th>Update</th><th>Startbefehl</th></tr>
+    <tr><th>User</th><th>Zugewiesen</th><th>Start/Stopp</th><th>Konsole</th><th>Einstellungen</th><th>Config-Editor</th><th>Mods</th><th>Backups</th><th>Update</th><th>Startbefehl</th><th>Dateien</th></tr>
     {{range .D.Users}}{{$id := .User.ID}}
     <tr><td>{{.User.Name}}{{if eq .User.ID $.D.OwnerID}} <span class="st">Besitzer</span>{{end}}</td>
       <td><input type="checkbox" name="see-{{$id}}" value="1" aria-label="zugewiesen" {{if .Assigned}}checked{{end}}></td>
@@ -138,9 +180,11 @@
       <td><input type="checkbox" name="mods-{{$id}}" value="1" aria-label="Mods" {{if .Perm.Mods}}checked{{end}}></td>
       <td><input type="checkbox" name="backups-{{$id}}" value="1" aria-label="Backups" {{if .Perm.Backups}}checked{{end}}></td>
       <td><input type="checkbox" name="update-{{$id}}" value="1" aria-label="Update" {{if .Perm.Update}}checked{{end}}></td>
-      <td><input type="checkbox" name="startcmd-{{$id}}" value="1" aria-label="Startbefehl" {{if .Perm.StartCmd}}checked{{end}}></td></tr>
-    {{else}}<tr><td colspan="10">Noch kein User-Account vorhanden.</td></tr>{{end}}
+      <td><input type="checkbox" name="startcmd-{{$id}}" value="1" aria-label="Startbefehl" {{if .Perm.StartCmd}}checked{{end}}></td>
+      <td><input type="checkbox" name="manager-{{$id}}" value="1" aria-label="Dateimanager" {{if .Perm.Manager}}checked{{end}}></td></tr>
+    {{else}}<tr><td colspan="11">Noch kein User-Account vorhanden.</td></tr>{{end}}
   </table>
+  <p class="hint" style="padding:0 12px">„Dateien“ erlaubt, beliebige Programme hochzuladen. Vergib das Recht nur an Leute, denen du vertraust.</p>
   <p style="padding:0 12px"><button class="p">Zugriff speichern</button></p>
 </form>
 <h2>Verwaltung</h2>

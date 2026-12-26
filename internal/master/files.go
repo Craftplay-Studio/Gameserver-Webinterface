@@ -1,0 +1,164 @@
+package master
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"path"
+	"strings"
+	"time"
+
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/proto"
+)
+
+type entryView struct {
+	proto.Entry
+	Path string
+}
+
+func joinDir(dir, name string) string {
+	return strings.TrimPrefix(path.Join("/", dir, name), "/")
+}
+
+func (w *Web) listFiles(v serverRow, dir string, d *serverData) error {
+	d.Dir = joinDir(dir, "")
+	if d.Dir != "" {
+		d.Parent = joinDir(path.Dir(d.Dir), "")
+	}
+	if v.Status.State == stateUnknown {
+		return nil
+	}
+	var entries []proto.Entry
+	if err := slaveCall(v.Slave, 10*time.Second, "GET", apiPath(v)+"/dir?path="+url.QueryEscape(d.Dir), nil, &entries); err != nil {
+		return err
+	}
+	for _, e := range entries {
+		d.Entries = append(d.Entries, entryView{e, joinDir(d.Dir, e.Name)})
+	}
+	return nil
+}
+
+// plainName refuses a name that would lead somewhere else.
+func plainName(n string) (string, error) {
+	n = strings.TrimSpace(n)
+	if n == "" || n == "." || n == ".." || len(n) > 200 || strings.ContainsAny(n, "/\\\x00") {
+		return "", errors.New("Bitte einen Namen ohne Schrägstriche angeben.")
+	}
+	return n, nil
+}
+
+func (w *Web) fileAction(r *http.Request, v serverRow, dir string) error {
+	req := proto.FileAction{Action: r.PostFormValue("do"), Path: r.PostFormValue("path")}
+	switch req.Action {
+	case "mkdir":
+		name, err := plainName(r.PostFormValue("name"))
+		if err != nil {
+			return err
+		}
+		req.Path = joinDir(dir, name)
+	case "rename":
+		name, err := plainName(r.PostFormValue("name"))
+		if err != nil {
+			return err
+		}
+		req.To = joinDir(path.Dir(req.Path), name)
+	case "delete":
+		if r.PostFormValue("sure") == "" {
+			return errors.New("Bitte zum Löschen das Häkchen setzen.")
+		}
+	}
+	return slaveCall(v.Slave, 2*time.Minute, "POST", apiPath(v)+"/dir", req, nil)
+}
+
+func (w *Web) downloadFile(rw http.ResponseWriter, r *http.Request, s *session) {
+	v, ok := w.access(rw, r, s)
+	if !ok {
+		return
+	}
+	if !v.Perm.Manager {
+		http.Error(rw, "Dafür fehlt das Recht.", http.StatusForbidden)
+		return
+	}
+	p := r.URL.Query().Get("path")
+	resp, err := open(r.Context(), v.Slave, "GET", apiPath(v)+"/content?path="+url.QueryEscape(p), nil, nil)
+	if err != nil {
+		http.Error(rw, err.Error(), http.StatusNotFound)
+		return
+	}
+	defer resp.Body.Close()
+	name := strings.Map(func(r rune) rune {
+		if r < 32 || r == '"' || r == '\\' {
+			return '_'
+		}
+		return r
+	}, path.Base(p))
+	// Always a download: a game server must not put a page into this site.
+	rw.Header().Set("Content-Type", "application/octet-stream")
+	rw.Header().Set("Content-Disposition", "attachment; filename=\""+name+"\"")
+	if x := resp.Header.Get("Content-Length"); x != "" {
+		rw.Header().Set("Content-Length", x)
+	}
+	w.store.Audit(s.who(), fmt.Sprintf("Server %d: Datei %s heruntergeladen", v.ID, p))
+	_, _ = io.Copy(rw, resp.Body)
+}
+
+// uploadFile passes files through to the slave without storing them here.
+func (w *Web) uploadFile(rw http.ResponseWriter, r *http.Request, s *session) {
+	v, ok := w.access(rw, r, s)
+	if !ok {
+		return
+	}
+	if !v.Perm.Manager {
+		http.Error(rw, "Dafür fehlt das Recht.", http.StatusForbidden)
+		return
+	}
+	_ = http.NewResponseController(rw).SetReadDeadline(time.Time{}) // large files take longer
+	dir := r.URL.Query().Get("dir")
+	base := fmt.Sprintf("/server/%d", v.ID)
+	if s.area == areaAdmin {
+		base = "/admin" + base
+	}
+	count := 0
+	err := func() error {
+		parts, err := r.MultipartReader()
+		if err != nil {
+			return errors.New("Bitte eine Datei wählen.")
+		}
+		for {
+			part, err := parts.NextPart()
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
+			if err != nil {
+				return errors.New("Das Hochladen wurde abgebrochen oder war zu groß.")
+			}
+			if part.FileName() == "" {
+				continue
+			}
+			name, err := plainName(part.FileName())
+			if err != nil {
+				return err
+			}
+			if err := w.sendFile(r.Context(), v, joinDir(dir, name), part); err != nil {
+				return fmt.Errorf("%s: %w", name, err)
+			}
+			count++
+			w.store.Audit(s.who(), fmt.Sprintf("Server %d: Datei %s hochgeladen", v.ID, joinDir(dir, name)))
+		}
+	}()
+	if err == nil && count == 0 {
+		err = errors.New("Bitte eine Datei wählen.")
+	}
+	w.redirect(rw, r, s, base+"?tab=manager&dir="+url.QueryEscape(dir), fmt.Sprintf("%d Datei(en) hochgeladen.", count), err)
+}
+
+func (w *Web) sendFile(ctx context.Context, v serverRow, p string, data io.Reader) error {
+	resp, err := open(ctx, v.Slave, "PUT", apiPath(v)+"/content?path="+url.QueryEscape(p), rawBody{data}, nil)
+	if err != nil {
+		return err
+	}
+	return resp.Body.Close()
+}

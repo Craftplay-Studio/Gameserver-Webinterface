@@ -98,7 +98,7 @@ func (w *Web) rows(s *session, only int64) ([]serverRow, []Slave, map[int64]bool
 		if only != 0 && v.ID != only {
 			continue
 		}
-		perm := Perm{true, true, true, true, true, true, true, true}
+		perm := Perm{true, true, true, true, true, true, true, true, true}
 		if s.area != areaAdmin {
 			p, ok := w.store.Perm(s.user.ID, v.ID)
 			if !ok {
@@ -268,7 +268,7 @@ func (w *Web) saveAccess(r *http.Request, serverID int64) error {
 		var p *Perm
 		if r.PostFormValue("see-"+id) != "" {
 			has := func(k string) bool { return r.PostFormValue(k+"-"+id) != "" }
-			p = &Perm{has("start"), has("console"), has("startcmd"), has("settings"), has("files"), has("mods"), has("backups"), has("update")}
+			p = &Perm{has("start"), has("console"), has("startcmd"), has("settings"), has("files"), has("mods"), has("backups"), has("update"), has("manager")}
 		}
 		if err := w.store.SetPerm(u.ID, serverID, p); err != nil {
 			return err

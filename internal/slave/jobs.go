@@ -10,9 +10,11 @@ import (
 // job is a long task of one server: installing, backing up, restoring, mods.
 type job struct {
 	state    string // proto.StateInstalling or proto.StateBusy
-	active   bool
+	active   bool   // blocks other tasks
+	failed   bool
 	progress int
 	message  string
+	after    func() error // runs when the server is up again
 }
 
 var errBusy = errors.New("Für diesen Server läuft gerade eine Aufgabe, bitte warten")
@@ -61,14 +63,23 @@ func (a *Agent) startJob(id int64, state, message string, stop bool, task func(*
 			}
 			return err
 		}()
+		if err == nil && j.after != nil {
+			// The server runs again, so this must not block anything.
+			a.mu.Lock()
+			j.active, j.message = false, "Backup wird kopiert"
+			a.mu.Unlock()
+			err = j.after()
+		}
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		if err != nil {
 			log.Printf("Server %d: %v", id, err)
-			j.active, j.message = false, err.Error()
+			j.active, j.failed, j.message = false, true, err.Error()
 			return
 		}
-		delete(a.jobs, id)
+		if a.jobs[id] == j { // a newer task may have taken its place
+			delete(a.jobs, id)
+		}
 	}()
 	return nil
 }

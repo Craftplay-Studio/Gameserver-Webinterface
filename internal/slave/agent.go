@@ -117,6 +117,11 @@ func (a *Agent) Handler() http.Handler {
 	m.HandleFunc("GET /v1/servers/{id}/files", a.withID(a.files))
 	m.HandleFunc("GET /v1/servers/{id}/file", a.withID(a.readFile))
 	m.HandleFunc("PUT /v1/servers/{id}/file", a.withID(a.writeFile))
+	m.HandleFunc("GET /v1/servers/{id}/dir", a.withID(a.listDir))
+	m.HandleFunc("POST /v1/servers/{id}/dir", a.withID(a.fileAction))
+	m.HandleFunc("GET /v1/servers/{id}/content", a.withID(a.getContent))
+	m.HandleFunc("PUT /v1/servers/{id}/content", a.withID(a.putContent))
+	m.HandleFunc("POST /v1/offsite/test", a.testOffsite)
 	m.HandleFunc("GET /v1/servers/{id}/mods", a.withID(a.mods))
 	m.HandleFunc("POST /v1/servers/{id}/mods", a.withID(a.installMods))
 	m.HandleFunc("DELETE /v1/servers/{id}/mods", a.withID(a.removeMods))
@@ -127,7 +132,12 @@ func (a *Agent) Handler() http.Handler {
 			fail(w, http.StatusUnauthorized, "Key ungültig")
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
+		limit := int64(4 << 20)
+		if r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/content") { // uploads take longer
+			limit = proto.MaxUpload
+			_ = http.NewResponseController(w).SetReadDeadline(time.Time{})
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		m.ServeHTTP(w, r)
 	})
 }
@@ -205,6 +215,9 @@ func (a *Agent) status(id int64) proto.ServerStatus {
 	if last != nil && last.active {
 		s.State, s.Progress, s.Message = last.state, last.progress, last.message
 		return s
+	}
+	if last != nil {
+		s.Failed = last.failed
 	}
 	if _, err := os.Stat(a.marker(id)); err == nil {
 		s.State = a.runner.State(id)
@@ -300,9 +313,11 @@ func (a *Agent) doInstall(id int64, req proto.InstallRequest, j *job) error {
 		return err
 	}
 	if req.Update && req.Backup {
-		if err := a.createBackup(id, beforeUpdate, func(p int) { a.report(j, "Backup vor dem Update", p) }); err != nil {
+		file, err := a.createBackup(id, beforeUpdate, keptUpdates, func(p int) { a.report(j, "Backup vor dem Update", p) })
+		if err != nil {
 			return err
 		}
+		a.copyLater(j, id, file, proto.BackupRequest{Offsite: req.Offsite})
 	}
 	command := "app_update " + strconv.Itoa(req.AppID)
 	if !req.Update {

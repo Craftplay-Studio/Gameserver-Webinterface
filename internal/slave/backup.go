@@ -21,10 +21,11 @@ import (
 
 const (
 	beforeUpdate = "_update"
+	scheduled    = "_auto"
 	keptUpdates  = 3 // automatic backups before updates that are kept
 )
 
-var backupName = regexp.MustCompile(`^(\d+)_\d{4}-\d{2}-\d{2}_\d{6}(_update)?\.tar\.gz$`)
+var backupName = regexp.MustCompile(`^(\d+)_\d{4}-\d{2}-\d{2}_\d{6}(_update|_auto)?\.tar\.gz$`)
 
 func (a *Agent) backupDir(id int64) string {
 	return filepath.Join(a.cfg.Home, "backups", strconv.FormatInt(id, 10))
@@ -80,20 +81,20 @@ func checkSpace(dir string, need int64) error {
 
 // createBackup packs the whole server folder and reads the archive once before
 // it counts.
-func (a *Agent) createBackup(id int64, suffix string, progress func(int)) error {
+func (a *Agent) createBackup(id int64, suffix string, keep int, progress func(int)) (string, error) {
 	dir := a.backupDir(id)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return err
+		return "", err
 	}
 	total := dirSize(a.serverDir(id))
 	if err := checkSpace(dir, total); err != nil {
-		return err
+		return "", err
 	}
 	name := fmt.Sprintf("%d_%s%s.tar.gz", id, time.Now().Format("2006-01-02_150405"), suffix)
 	part := filepath.Join(dir, name+".part")
 	f, err := os.OpenFile(part, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer os.Remove(part) // gone after the rename
 	err = pack(f, a.serverDir(id), total, progress)
@@ -104,22 +105,22 @@ func (a *Agent) createBackup(id int64, suffix string, progress func(int)) error 
 		err = verify(part)
 	}
 	if err != nil {
-		return fmt.Errorf("Backup fehlgeschlagen: %w", err)
+		return "", fmt.Errorf("Backup fehlgeschlagen: %w", err)
 	}
 	if err := os.Rename(part, filepath.Join(dir, name)); err != nil {
-		return err
+		return "", err
 	}
-	if suffix == beforeUpdate {
+	if suffix != "" && keep > 0 { // manual backups are never removed
 		n := 0
 		for _, b := range a.listBackups(id) {
-			if strings.HasSuffix(b.Name, beforeUpdate+".tar.gz") {
-				if n++; n > keptUpdates {
+			if strings.HasSuffix(b.Name, suffix+".tar.gz") {
+				if n++; n > keep {
 					_ = os.Remove(filepath.Join(dir, b.Name))
 				}
 			}
 		}
 	}
-	return nil
+	return filepath.Join(dir, name), nil
 }
 
 type counter struct {

@@ -37,6 +37,7 @@ func Serve(c Config) error {
 	if err != nil {
 		return err
 	}
+	go web.background()
 	srv := &http.Server{
 		Addr:              c.Listen,
 		Handler:           web.Handler(),

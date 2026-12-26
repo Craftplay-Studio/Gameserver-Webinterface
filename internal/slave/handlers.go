@@ -77,14 +77,26 @@ func (a *Agent) backups(w http.ResponseWriter, _ *http.Request, id int64) {
 	reply(w, a.listBackups(id))
 }
 
-func (a *Agent) backup(w http.ResponseWriter, _ *http.Request, id int64) {
+func (a *Agent) backup(w http.ResponseWriter, r *http.Request, id int64) {
+	var req proto.BackupRequest
+	if r.ContentLength != 0 && !decode(w, r, &req) {
+		return
+	}
 	if _, err := os.Stat(a.serverDir(id)); err != nil {
 		fail(w, http.StatusConflict, "Es gibt noch nichts zu sichern")
 		return
 	}
 	// The server is stopped so that the saved game is complete.
 	accepted(w, a.startJob(id, proto.StateBusy, "Backup wird erstellt", true, func(j *job) error {
-		return a.createBackup(id, "", func(p int) { a.report(j, "Backup wird erstellt", p) })
+		suffix := ""
+		if req.Auto {
+			suffix = scheduled
+		}
+		file, err := a.createBackup(id, suffix, req.Keep, func(p int) { a.report(j, "Backup wird erstellt", p) })
+		if err == nil {
+			a.copyLater(j, id, file, req)
+		}
+		return err
 	}))
 }
 

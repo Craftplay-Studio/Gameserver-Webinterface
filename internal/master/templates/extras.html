@@ -1,0 +1,23 @@
+{{define "content"}}
+<h1>Extras</h1>
+<h2>Discord-Meldungen</h2>
+<form method="post" action="/admin/extras/discord" class="box">
+  <p class="sub">Meldet abgestürzte Server, fehlgeschlagene Aufgaben und nicht erreichbare Slaves. In Discord: Kanal bearbeiten, Integrationen, Webhooks, URL kopieren.</p>
+  <div class="f"><label for="u">Webhook-Adresse</label><input id="u" name="url" autocomplete="off" placeholder="{{if .D.Discord}}gespeichert, leer lassen zum Testen{{else}}https://discord.com/api/webhooks/…{{end}}"></div>
+  <p class="row"><button class="p">Speichern und testen</button>{{if .D.Discord}}<button name="off" value="1" class="r">Abschalten</button>{{end}}</p>
+</form>
+<h2>Backups zusätzlich auf einen zweiten Ort</h2>
+<form method="post" action="/admin/extras/offsite" class="box">
+  <p class="sub">Jedes neue Backup wird per SFTP kopiert, zum Beispiel auf eine Hetzner Storage Box. {{if .D.On}}<span class="st ok">Eingeschaltet</span>{{else}}<span class="st">Aus</span>{{end}}</p>
+  <div class="cols">
+    <div class="f"><label for="h">Adresse</label><input id="h" name="host" value="{{.D.Offsite.Host}}"></div>
+    <div class="f"><label for="po">Port</label><input id="po" type="number" name="port" value="{{.D.Offsite.Port}}"></div>
+    <div class="f"><label for="us">Benutzername</label><input id="us" name="user" value="{{.D.Offsite.User}}" autocomplete="off"></div>
+    <div class="f"><label for="pw">Passwort</label><input id="pw" type="password" name="password" autocomplete="new-password" placeholder="{{if .D.On}}unverändert{{end}}"></div>
+    <div class="f"><label for="d">Zielordner</label><input id="d" name="dir" value="{{.D.Offsite.Dir}}"></div>
+    <div class="f"><label for="sl">Test über Slave</label><select id="sl" name="slave">{{range .D.Slaves}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></div>
+  </div>
+  <div class="f"><label for="k">Schlüssel des Speicherorts</label><input id="k" class="mono" name="hostkey" value="{{.D.Offsite.HostKey}}" autocomplete="off" placeholder="beim ersten Speichern leer lassen"></div>
+  <p class="row"><button class="p">Prüfen und speichern</button>{{if .D.On}}<button name="off" value="1" class="r">Abschalten</button>{{end}}</p>
+</form>
+{{end}}

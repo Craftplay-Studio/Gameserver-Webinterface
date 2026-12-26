@@ -25,7 +25,8 @@ type Info struct {
 type ServerStatus struct {
 	ID       int64  `json:"id"`
 	State    string `json:"state"`
-	Progress int    `json:"progress"` // 0-100 while a job runs
+	Failed   bool   `json:"failed,omitempty"` // Message reports a failed task
+	Progress int    `json:"progress"`         // 0-100 while a job runs
 	Message  string `json:"message"`
 	MemMB    int    `json:"memMB"`
 	// Players and Slots come from the Steam server query; Slots 0 = unknown.
@@ -48,6 +49,42 @@ type InitFile struct {
 	CopyFrom string `json:"copyFrom,omitempty"`
 }
 
+// Offsite is a second place for backups, reached by SFTP.
+type Offsite struct {
+	Host     string `json:"host"`
+	Port     int    `json:"port"`
+	User     string `json:"user"`
+	Password string `json:"password"`
+	Dir      string `json:"dir"`
+	HostKey  string `json:"hostKey"` // fingerprint, pinned by the administrator
+}
+
+// BackupRequest describes one backup.
+type BackupRequest struct {
+	Auto    bool     `json:"auto,omitempty"` // made by a schedule
+	Keep    int      `json:"keep,omitempty"` // automatic backups that are kept
+	Offsite *Offsite `json:"offsite,omitempty"`
+}
+
+// Entry is one file or folder of the file manager.
+type Entry struct {
+	Name string `json:"name"`
+	Dir  bool   `json:"dir"`
+	Link bool   `json:"link"`
+	Size int64  `json:"size"`
+	Time int64  `json:"time"`
+}
+
+// FileAction changes the folder of a server.
+type FileAction struct {
+	Action string `json:"action"` // "mkdir", "delete" or "rename"
+	Path   string `json:"path"`
+	To     string `json:"to,omitempty"`
+}
+
+// Limit for uploads through the file manager.
+const MaxUpload = 4 << 30
+
 type InstallRequest struct {
 	AppID    int         `json:"appId"`
 	Update   bool        `json:"update"` // keep changed files, restart if it was running
@@ -55,6 +92,7 @@ type InstallRequest struct {
 	Steam    *SteamLogin `json:"steam,omitempty"`
 	Init     []InitFile  `json:"init,omitempty"`
 	MemoryMB int         `json:"memoryMB"`
+	Offsite  *Offsite    `json:"offsite,omitempty"`
 }
 
 type StartRequest struct {

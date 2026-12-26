@@ -41,7 +41,9 @@ func open(ctx context.Context, sl Slave, method, path string, in any, header htt
 		},
 	}
 	var body io.Reader
-	if in != nil {
+	if raw, ok := in.(rawBody); ok {
+		body = raw.Reader
+	} else if in != nil {
 		b, err := json.Marshal(in)
 		if err != nil {
 			return nil, err
@@ -77,6 +79,9 @@ func open(ctx context.Context, sl Slave, method, path string, in any, header htt
 	}
 	return resp, nil
 }
+
+// rawBody is sent as it is instead of as JSON.
+type rawBody struct{ io.Reader }
 
 // call is open with a JSON answer.
 func call(ctx context.Context, sl Slave, method, path string, in, out any) error {

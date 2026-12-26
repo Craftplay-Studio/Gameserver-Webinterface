@@ -43,6 +43,9 @@ func (w *Web) install(v serverRow, update, backup bool, guard string) error {
 		return err
 	}
 	req := proto.InstallRequest{AppID: v.Game.AppID, Update: update, Backup: backup, Steam: login, MemoryMB: v.RAMMB}
+	if backup {
+		req.Offsite = w.offsite()
+	}
 	clean := strings.NewReplacer(`"`, "", `\`, "", "\n", "")
 	for _, f := range v.Game.Init {
 		f.Content = strings.NewReplacer("{NAME}", clean.Replace(v.Name), "{SECRET}", newSecret()).Replace(f.Content)
@@ -97,6 +100,13 @@ type serverData struct {
 	Backups  []proto.Backup
 	Mods     []modView
 	Accounts []SteamAccount
+
+	Dir       string
+	Parent    string
+	Entries   []entryView
+	Schedules []scheduleView
+	Actions   []option // schedule actions this person may plan
+	Zone      string
 }
 
 func tabs(v serverRow, admin bool) []option {
@@ -109,7 +119,9 @@ func tabs(v serverRow, admin bool) []option {
 		{"start", "Startbefehl", v.Perm.StartCmd},
 		{"files", "Config-Editor", v.Perm.Files},
 		{"mods", "Mods", v.Perm.Mods && v.Game.Mods != ""},
+		{"manager", "Dateien", v.Perm.Manager},
 		{"backups", "Backups", v.Perm.Backups},
+		{"schedule", "Zeitplan", v.Perm.Backups || v.Perm.Start || v.Perm.Update},
 		{"update", "Update", v.Perm.Update},
 		{"admin", "Verwaltung", admin},
 	}
@@ -188,6 +200,12 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 		if online {
 			err = slaveCall(v.Slave, 10*time.Second, "GET", apiPath(v)+"/backups", nil, &d.Backups)
 		}
+	case "manager":
+		err = w.listFiles(v, q.Get("dir"), &d)
+	case "schedule":
+		d.Schedules, err = w.schedules(v)
+		d.Actions = scheduleActions(v.Perm)
+		d.Zone, _ = time.Now().Zone()
 	case "admin":
 		var users []User
 		users, err = w.store.users("WHERE role=?", RoleUser)
@@ -380,6 +398,10 @@ func allowed(action string, p Perm, admin bool) bool {
 		return p.Mods
 	case "backup", "restore", "backup-delete":
 		return p.Backups
+	case "fm":
+		return p.Manager
+	case "schedule", "schedule-delete":
+		return p.Backups || p.Start || p.Update // checked again per action
 	case "update":
 		return p.Update
 	case "reinstall", "delete", "access", "account", "slots":
@@ -503,7 +525,7 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 		msg = "Die Mod wurde entfernt. Das wirkt ab dem nächsten Start."
 	case "backup":
 		back += "?tab=backups"
-		err = slaveCall(v.Slave, 30*time.Second, "POST", path+"/backups", nil, nil)
+		err = w.backup(v, false, 0)
 		msg = "Das Backup wird erstellt."
 	case "restore":
 		back += "?tab=backups"
@@ -557,6 +579,19 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 			w.redirect(rw, r, s, "/admin/servers", "Der Server wurde gelöscht. Backups bleiben erhalten.", nil)
 			return
 		}
+	case "fm":
+		dir := r.PostFormValue("dir")
+		back += "?tab=manager&dir=" + url.QueryEscape(dir)
+		err = w.fileAction(r, v, dir)
+		msg = "Erledigt."
+	case "schedule":
+		back += "?tab=schedule"
+		err = w.addSchedule(r, v)
+		msg = "Der Zeitplan ist gespeichert."
+	case "schedule-delete":
+		back += "?tab=schedule"
+		err = w.deleteSchedule(r, v)
+		msg = "Der Eintrag wurde entfernt."
 	case "access":
 		back += "?tab=admin"
 		err = w.saveAccess(r, v.ID)
