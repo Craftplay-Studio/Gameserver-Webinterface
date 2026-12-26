@@ -6,6 +6,12 @@
   <div class="f"><label for="u">Webhook-Adresse</label><input id="u" name="url" autocomplete="off" placeholder="{{if .D.Discord}}gespeichert, leer lassen zum Testen{{else}}https://discord.com/api/webhooks/…{{end}}"></div>
   <p class="row"><button class="p">Speichern und testen</button>{{if .D.Discord}}<button name="off" value="1" class="r">Abschalten</button>{{end}}</p>
 </form>
+<h2>Modpacks von CurseForge</h2>
+<form method="post" action="/admin/extras/curseforge" class="box">
+  <p class="sub">Modrinth, Feed the Beast und Technic gehen ohne Zugang. CurseForge verlangt einen eigenen API-Key, den es kostenlos <a href="https://support.curseforge.com/support/solutions/articles/9000208346" target="_blank" rel="noopener">auf Antrag</a> gibt. User sehen ihn nicht. {{if .D.Curse}}<span class="st ok">Eingeschaltet</span>{{else}}<span class="st">Aus</span>{{end}}</p>
+  <div class="f"><label for="ck">API-Key</label><input id="ck" type="password" name="key" autocomplete="new-password" placeholder="{{if .D.Curse}}gespeichert{{end}}"></div>
+  <p class="row"><button class="p">Prüfen und speichern</button>{{if .D.Curse}}<button name="off" value="1" class="r">Abschalten</button>{{end}}</p>
+</form>
 <h2>Backups zusätzlich auf einen zweiten Ort</h2>
 <form method="post" action="/admin/extras/offsite" class="box">
   <p class="sub">Jedes neue Backup wird per SFTP kopiert, zum Beispiel auf eine Hetzner Storage Box. {{if .D.On}}<span class="st ok">Eingeschaltet</span>{{else}}<span class="st">Aus</span>{{end}}</p>

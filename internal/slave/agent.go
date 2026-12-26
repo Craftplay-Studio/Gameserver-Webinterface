@@ -126,6 +126,8 @@ func (a *Agent) Handler() http.Handler {
 	m.HandleFunc("GET /v1/servers/{id}/mods", a.withID(a.mods))
 	m.HandleFunc("POST /v1/servers/{id}/mods", a.withID(a.installMods))
 	m.HandleFunc("DELETE /v1/servers/{id}/mods", a.withID(a.removeMods))
+	m.HandleFunc("GET /v1/servers/{id}/modpack", a.withID(a.modpack))
+	m.HandleFunc("POST /v1/servers/{id}/modpack", a.withID(a.installModpack))
 	m.HandleFunc("POST /v1/ports/check", a.ports)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -302,6 +304,10 @@ func (a *Agent) install(w http.ResponseWriter, r *http.Request, id int64) {
 		fail(w, http.StatusConflict, "Der Server läuft, bitte zuerst stoppen")
 		return
 	}
+	if req.Source != "" && req.Update && loadMinecraft(a.serverDir(id)).Pack != nil {
+		fail(w, http.StatusConflict, "Auf diesem Server ist ein Modpack installiert. Es wird unter „Modpacks“ aktualisiert")
+		return
+	}
 	accepted(w, a.startJob(id, proto.StateInstalling, "Wartet auf den Start", req.Update, func(j *job) error {
 		return a.doInstall(id, req, j)
 	}))
@@ -450,6 +456,7 @@ func (a *Agent) launch(id int64, req proto.StartRequest) (Launch, error) {
 		}
 		l.Argv = append(l.Argv, v)
 	}
+	l.Argv = minecraftArgs(dir, l.Argv)
 	if req.Dir != "" {
 		if !filepath.IsLocal(req.Dir) {
 			return l, errors.New("ungültiges Arbeitsverzeichnis")

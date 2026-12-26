@@ -106,6 +106,50 @@ const (
 	SourcePaper     = "paper"
 )
 
+// ModpackRequest installs a Minecraft modpack, or removes it again.
+type ModpackRequest struct {
+	Source  string `json:"source"`  // one of the Pack constants
+	Project string `json:"project"` // IDs of the source
+	Version string `json:"version"`
+	Name    string `json:"name"`
+	Title   string `json:"title"` // name of the version
+	// URL is the pack for Modrinth and the server pack for CurseForge and Technic.
+	URL  string `json:"url,omitempty"`
+	SHA1 string `json:"sha1,omitempty"`
+	// Manifest is the pack for players at CurseForge, it names the mod loader.
+	Manifest     string `json:"manifest,omitempty"`
+	ManifestSHA1 string `json:"manifestSha1,omitempty"`
+	Key          string `json:"key,omitempty"` // API key for CurseForge downloads
+	// Minecraft and Loader are only needed where the pack does not name them.
+	Minecraft     string `json:"minecraft,omitempty"`
+	Loader        string `json:"loader,omitempty"`
+	LoaderVersion string `json:"loaderVersion,omitempty"`
+
+	Backup   bool            `json:"backup"`
+	NewWorld bool            `json:"newWorld"`
+	AllMods  bool            `json:"allMods,omitempty"` // also mods that are only for players
+	Offsite  *Offsite        `json:"offsite,omitempty"`
+	Remove   *InstallRequest `json:"remove,omitempty"` // remove the pack and install this
+}
+
+const (
+	PackModrinth   = "modrinth"
+	PackCurseForge = "curseforge"
+	PackFTB        = "ftb"
+	PackTechnic    = "technic"
+)
+
+// Modpack is the pack installed on a server.
+type Modpack struct {
+	Source    string `json:"source"`
+	Project   string `json:"project"`
+	Version   string `json:"version"`
+	Name      string `json:"name"`
+	Title     string `json:"title"`
+	Minecraft string `json:"minecraft"`
+	Loader    string `json:"loader"`
+}
+
 type StartRequest struct {
 	// Command is the raw start command. The slave splits it into arguments
 	// itself; no shell is involved.

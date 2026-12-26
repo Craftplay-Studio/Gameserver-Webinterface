@@ -104,6 +104,8 @@ type serverData struct {
 	Mods     []modView
 	Accounts []SteamAccount
 
+	Pack packView
+
 	Dir       string
 	Parent    string
 	Entries   []entryView
@@ -122,6 +124,7 @@ func tabs(v serverRow, admin bool) []option {
 		{"start", "Startbefehl", v.Perm.StartCmd},
 		{"files", "Config-Editor", v.Perm.Files},
 		{"mods", "Mods", v.Perm.Mods && v.Game.Mods != ""},
+		{"modpacks", "Modpacks", v.Perm.Mods && v.Game.Source != ""},
 		{"manager", "Dateien", v.Perm.Manager},
 		{"backups", "Backups", v.Perm.Backups},
 		{"schedule", "Zeitplan", v.Perm.Backups || v.Perm.Start || v.Perm.Update},
@@ -199,6 +202,8 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 		for _, m := range mods {
 			d.Mods = append(d.Mods, modView{m, current[m.ID].Updated > m.Updated && m.Updated > 0})
 		}
+	case "modpacks":
+		d.Pack, err = w.modpackPage(v, q)
 	case "backups":
 		if online {
 			err = slaveCall(v.Slave, 10*time.Second, "GET", apiPath(v)+"/backups", nil, &d.Backups)
@@ -286,7 +291,7 @@ func allowed(action string, p Perm, admin bool) bool {
 		return p.Settings
 	case "file":
 		return p.Files
-	case "mods", "mods-update", "mods-remove":
+	case "mods", "mods-update", "mods-remove", "modpack", "modpack-remove":
 		return p.Mods
 	case "backup", "restore", "backup-delete":
 		return p.Backups
@@ -329,7 +334,7 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 	}
 	name := r.PostFormValue("name")
 	switch action {
-	case "mods", "mods-update", "backup", "restore", "update":
+	case "mods", "mods-update", "modpack", "modpack-remove", "backup", "restore", "update":
 		// These stop and restart the server; the slave should start it with
 		// the current settings. An older slave just keeps the previous ones.
 		_ = slaveCall(v.Slave, 10*time.Second, "PUT", path+"/launch", w.startRequest(v), nil)
@@ -415,6 +420,21 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 				proto.ModsRequest{Kind: v.Game.Mods, GameApp: v.Game.WorkshopApp, Ini: v.Game.ModsIni, Mods: []proto.Mod{{ID: id}}}, nil)
 		}
 		msg = "Die Mod wurde entfernt. Das wirkt ab dem nächsten Start."
+	case "modpack", "modpack-remove":
+		if v.Game.Source == "" {
+			err = errors.New("Modpacks gibt es nur für Minecraft.")
+			break
+		}
+		if action == "modpack" {
+			err = w.installModpack(r, v)
+			msg = "Das Modpack wird installiert. Der Server ist solange gestoppt."
+		} else {
+			err = w.removeModpack(r, v)
+			msg = "Das Modpack wird entfernt."
+		}
+		if err != nil {
+			back += "?tab=modpacks"
+		}
 	case "backup":
 		back += "?tab=backups"
 		err = w.backup(v, false, 0)

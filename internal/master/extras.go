@@ -156,7 +156,7 @@ func (w *Web) extrasPage(rw http.ResponseWriter, _ *http.Request, s *session) {
 	}
 	o.Password = "" // never sent back
 	w.render(rw, s, "extras", page{Title: "Extras", Active: "extras",
-		D: map[string]any{"Discord": w.store.secret("discord") != "", "Offsite": o, "On": w.offsite() != nil, "Slaves": slaves}})
+		D: map[string]any{"Curse": w.packs.key() != "", "Discord": w.store.secret("discord") != "", "Offsite": o, "On": w.offsite() != nil, "Slaves": slaves}})
 }
 
 func (w *Web) saveDiscord(rw http.ResponseWriter, r *http.Request, s *session) {

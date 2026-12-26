@@ -251,6 +251,7 @@ func TestWholeFlow(t *testing.T) {
 	stage2(t, admin, user, web, home, sid, lid)
 	stage3(t, admin, user, web, home)
 	stage4(t, admin, home, sid)
+	stage5(t, admin, user, web, sid, lid)
 
 	// An administrator can look through a user's eyes and stays admin.
 	_, p, body = admin.post("/admin/accounts/" + lid + "/view")
@@ -322,8 +323,8 @@ func TestWholeFlow(t *testing.T) {
 	}
 	// IDs are never reused.
 	_, p, _ = admin.post("/admin/servers", create...)
-	if p != "/admin/server/1004" {
-		t.Fatal("expected ID 1004, got", p)
+	if p != "/admin/server/1005" {
+		t.Fatal("expected ID 1005, got", p)
 	}
 	waitFor(t, admin, p, "Gestoppt")
 
@@ -335,7 +336,7 @@ func TestWholeFlow(t *testing.T) {
 	for _, path := range []string{"/admin", "/admin/servers", "/admin/games", "/admin/games?q=rust", "/admin/slaves", "/admin/slaves/new",
 		"/admin/slaves/" + sid, "/admin/accounts", "/admin/accounts/" + lid, "/admin/email", "/admin/log", "/admin/password",
 		"/admin/servers/new", "/admin/servers/new?game=rust", "/admin/steam",
-		"/admin/servers/new?game=custom&appid=222860", "/admin/server/1003", "/admin/server/1003?tab=admin"} {
+		"/admin/servers/new?game=custom&appid=222860", "/admin/server/1003", "/admin/server/1003?tab=admin", "/admin/extras"} {
 		code, _, body := admin.get(path)
 		if code != 200 || !strings.Contains(body, "</html>") {
 			t.Fatal(path, code)

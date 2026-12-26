@@ -46,6 +46,7 @@ type Web struct {
 	post     func(url string, body []byte) error
 	send     func(c MailConfig, to, subject, text string) error
 	workshop func(ids []uint64) (map[uint64]workshopItem, error)
+	packs    packAPI
 }
 
 type page struct {
@@ -77,7 +78,9 @@ func (s *session) who() string {
 
 func NewWeb(s *Store, publicURL string) (*Web, error) {
 	w := &Web{store: s, publicURL: strings.TrimRight(publicURL, "/"), pages: map[string]*template.Template{},
-		flash: map[string][2]string{}, send: sendMail, workshop: workshopDetails, post: postJSON}
+		flash: map[string][2]string{}, send: sendMail, workshop: workshopDetails, post: postJSON,
+		packs: packAPI{"https://api.modrinth.com", "https://api.curseforge.com", "https://api.feed-the-beast.com/v1/modpacks/public", "https://api.technicpack.net",
+			func() string { return s.secret("curseforge") }}}
 	funcs := template.FuncMap{
 		"gb": func(mb int) string { return strconv.FormatFloat(float64(mb)/1024, 'f', -1, 64) },
 		"gb1": func(mb int) string {
@@ -188,6 +191,7 @@ func (w *Web) Handler() http.Handler {
 	admin("GET /admin/extras", w.extrasPage)
 	admin("POST /admin/extras/discord", w.saveDiscord)
 	admin("POST /admin/extras/offsite", w.saveOffsite)
+	admin("POST /admin/extras/curseforge", w.saveCurseForge)
 	admin("GET /admin/steam", w.steamPage)
 	admin("POST /admin/steam", w.saveSteam)
 	admin("POST /admin/steam/{id}/delete", w.deleteSteam)

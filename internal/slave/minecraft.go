@@ -13,6 +13,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -21,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/proto"
@@ -36,13 +38,15 @@ var (
 	paperAPI       = "https://fill.papermc.io/v3/projects/paper"
 )
 
+type curseKey struct{} // context key of the CurseForge API key
+
 const downloadAgent = "gsw-slave (self-hosted game server panel)"
 
 var (
 	appMod      = regexp.MustCompile(`^[a-z0-9_]{1,32}$`)
 	mcVersion   = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._-]{0,40}$`)
 	mcComponent = regexp.MustCompile(`^[a-z0-9-]{1,64}$`)
-	downloads   = &http.Client{Timeout: 15 * time.Minute}
+	downloads   = &http.Client{Timeout: 15 * time.Minute, Transport: publicTransport()}
 )
 
 type download struct {
@@ -50,7 +54,36 @@ type download struct {
 	Size int64  `json:"size"`
 	SHA1 string `json:"sha1"`
 	sha2 string
+	// unchecked is for official sources that publish no hash.
+	unchecked bool
 }
+
+// publicTransport refuses addresses inside the own network, because modpacks
+// name download addresses themselves.
+func publicTransport() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	if os.Getenv("HTTPS_PROXY") != "" || os.Getenv("https_proxy") != "" {
+		return t // the proxy decides
+	}
+	d := &net.Dialer{Timeout: 20 * time.Second, Control: func(_, address string, _ syscall.RawConn) error {
+		host, _, err := net.SplitHostPort(address)
+		if err != nil {
+			return err
+		}
+		ip, err := netip.ParseAddr(host)
+		if err != nil {
+			return err
+		}
+		if ip = ip.Unmap(); !allowPrivate && (!ip.IsGlobalUnicast() || ip.IsPrivate()) {
+			return errors.New("Adressen im eigenen Netz sind nicht erlaubt")
+		}
+		return nil
+	}}
+	t.DialContext = d.DialContext
+	return t
+}
+
+var allowPrivate bool // for tests
 
 func get(ctx context.Context, address string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", address, nil)
@@ -58,6 +91,9 @@ func get(ctx context.Context, address string) (*http.Response, error) {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", downloadAgent)
+	if key, _ := ctx.Value(curseKey{}).(string); key != "" && (req.URL.Host == "edge.forgecdn.net" || req.URL.Host == "api.curseforge.com") {
+		req.Header.Set("x-api-key", key)
+	}
 	host := address
 	if u, err := url.Parse(address); err == nil {
 		host = u.Host
@@ -95,7 +131,7 @@ func fetch(ctx context.Context, root *os.Root, d download, name string, mode os.
 	if d.sha2 != "" {
 		sum, want = sha256.New(), d.sha2
 	}
-	if want == "" {
+	if want == "" && !d.unchecked {
 		return errors.New("für " + name + " fehlt die Prüfsumme")
 	}
 	tmp := name + ".neu"
@@ -108,7 +144,7 @@ func fetch(ctx context.Context, root *os.Root, d download, name string, mode os.
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
-	if err == nil && !strings.EqualFold(hex.EncodeToString(sum.Sum(nil)), want) {
+	if err == nil && want != "" && !strings.EqualFold(hex.EncodeToString(sum.Sum(nil)), want) {
 		err = errors.New("die Prüfsumme von " + name + " stimmt nicht")
 	}
 	if err != nil {
@@ -286,6 +322,18 @@ func (a *Agent) installMinecraft(id int64, req proto.InstallRequest, j *job) err
 		done += n
 		a.report(j, "Minecraft "+rel.ID+" wird geladen", int(min(100, done*100/max(jar.Size, 1))))
 	})
+	if err != nil {
+		return fail(err)
+	}
+	if old := loadMinecraft(dir); old.Pack != nil {
+		if err := clearPack(root, old); err != nil {
+			return fail(err)
+		}
+	}
+	java, err := log4jFix(ctx, root, rel.ID)
+	if err == nil {
+		err = saveMinecraft(root, minecraftState{Java: java})
+	}
 	if err != nil {
 		return fail(err)
 	}
