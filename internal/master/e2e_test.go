@@ -33,7 +33,7 @@ trap 'echo saved; exit 0' INT TERM
 while true; do sleep 0.1; done
 GAME
 chmod +x "$dir/valheim_server.x86_64"
-echo "Success! App '896660' fully installed."
+printf '\033[0mSuccess! App '"'"'896660'"'"' fully installed.\n'
 `
 
 type browser struct {

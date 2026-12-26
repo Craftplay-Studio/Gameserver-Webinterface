@@ -20,7 +20,11 @@ import (
 
 const steamcmdURL = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz"
 
-var progressRe = regexp.MustCompile(`progress: (\d+)`)
+var (
+	progressRe = regexp.MustCompile(`progress: (\d+)`)
+	// SteamCMD colors its output even into a pipe, so lines start with codes.
+	ansiRe = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]`)
+)
 
 func (a *Agent) steamcmdDir() string  { return filepath.Join(a.cfg.Home, "steamcmd") }
 func (a *Agent) steamcmdPath() string { return filepath.Join(a.steamcmdDir(), "steamcmd.sh") }
@@ -123,7 +127,7 @@ func (a *Agent) runSteamCMD(dir string, appID int, logPath string, progress func
 		sc := bufio.NewScanner(pr)
 		sc.Split(splitLines)
 		for sc.Scan() {
-			line := strings.TrimSpace(sc.Text())
+			line := strings.TrimSpace(ansiRe.ReplaceAllString(sc.Text(), ""))
 			if line == "" {
 				continue
 			}
