@@ -3,6 +3,7 @@ package master
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"time"
@@ -83,4 +84,41 @@ func (w *Web) changeMods(r *http.Request, v serverRow, remove bool) error {
 		slices.SortStableFunc(req.Order, func(a, b uint64) int { return place[a] - place[b] })
 	}
 	return slaveCall(v.Slave, time.Minute, "DELETE", apiPath(v)+"/mods", req, nil)
+}
+
+func foundMods(v serverRow) (mods []proto.FoundMod, err error) {
+	q := url.Values{"kind": {v.Game.Mods}, "path": {v.Game.ModsPath}}
+	err = slaveCall(v.Slave, 10*time.Second, "GET", apiPath(v)+"/mods/found?"+q.Encode(), nil, &mods)
+	return mods, err
+}
+
+// importMods takes over mods that were uploaded with a server. Only those that
+// the slave has found are accepted, in the order of the game.
+func (w *Web) importMods(v serverRow, chosen []string, guard string) error {
+	found, err := foundMods(v)
+	if err != nil {
+		return err
+	}
+	var ids []uint64
+	titles := map[uint64]string{}
+	for _, m := range found {
+		if slices.Contains(chosen, strconv.FormatUint(m.ID, 10)) {
+			ids = append(ids, m.ID)
+			titles[m.ID] = m.Title
+		}
+	}
+	if len(ids) == 0 || len(ids) > maxMods {
+		return errors.New("Bitte 1 bis 200 Mods auswählen.")
+	}
+	req, err := w.modsRequest(v, ids, guard)
+	if err != nil {
+		return err
+	}
+	req.Keep = true
+	for i := range req.Mods {
+		if req.Mods[i].Title == "" {
+			req.Mods[i].Title = titles[req.Mods[i].ID]
+		}
+	}
+	return slaveCall(v.Slave, 30*time.Second, "POST", apiPath(v)+"/mods", req, nil)
 }

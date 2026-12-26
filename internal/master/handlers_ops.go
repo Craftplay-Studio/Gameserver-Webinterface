@@ -82,8 +82,14 @@ func parseSlots(s string) (int, error) {
 
 // --- the page ---
 
+type foundView struct {
+	proto.FoundMod
+	Gone bool // Steam does not have it any more
+}
+
 type modView struct {
 	proto.Mod
+	Unknown  bool // taken over from uploaded files
 	Outdated bool
 }
 
@@ -102,7 +108,8 @@ type serverData struct {
 	NewFile  bool
 	Backups  []proto.Backup
 	Mods     []modView
-	ModsOld  bool // updates are available
+	Found    []foundView // uploaded with the server, not managed yet
+	ModsOld  bool        // updates are available
 	Search   modSearch
 	Accounts []SteamAccount
 
@@ -195,21 +202,38 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 		if online {
 			err = slaveCall(v.Slave, 10*time.Second, "GET", apiPath(v)+"/mods", nil, &mods)
 		}
+		var found []proto.FoundMod
+		if online && err == nil {
+			found, _ = foundMods(v) // a slave before 0.14.0 cannot do this
+		}
 		ids := make([]uint64, len(mods))
 		for i, m := range mods {
 			ids[i] = m.ID
 		}
+		all := slices.Clone(ids)
+		for _, m := range found {
+			all = append(all, m.ID)
+		}
 		var current map[uint64]workshopItem
-		if len(ids) > 0 {
-			current, _ = w.workshop(ids)
+		var steam error
+		if len(all) > 0 {
+			current, steam = w.workshop(all)
+		}
+		for _, m := range found {
+			item, ok := current[m.ID]
+			if ok {
+				m.Title = item.Title
+			}
+			d.Found = append(d.Found, foundView{m, steam == nil && !ok})
 		}
 		for _, m := range mods {
 			if m.Title == "" { // Steam did not answer when it was installed
 				m.Title = current[m.ID].Title
 			}
 			old := v.Game.ModsBySlave() && current[m.ID].Updated > m.Updated && m.Updated > 0
-			d.Mods = append(d.Mods, modView{m, old})
-			d.ModsOld = d.ModsOld || old
+			unknown := v.Game.ModsBySlave() && m.Updated == 0
+			d.Mods = append(d.Mods, modView{m, unknown, old})
+			d.ModsOld = d.ModsOld || old || unknown && current[m.ID].Updated > 0
 		}
 		d.Search = w.searchMods(v, q, ids)
 		rw.Header().Set("Content-Security-Policy", csp(" https://"+workshopImages))
@@ -311,7 +335,7 @@ func allowed(action string, p Perm, admin bool) bool {
 		return p.Settings
 	case "file":
 		return p.Files
-	case "mods", "mods-update", "mods-remove", "mods-order", "modpack", "modpack-remove":
+	case "mods", "mods-import", "mods-update", "mods-remove", "mods-order", "modpack", "modpack-remove":
 		return p.Mods
 	case "backup", "restore", "backup-delete":
 		return p.Backups
@@ -358,7 +382,7 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 	}
 	name := r.PostFormValue("name")
 	switch action {
-	case "mods", "mods-update", "mods-remove", "mods-order", "modpack", "modpack-remove", "backup", "restore", "update":
+	case "mods", "mods-import", "mods-update", "mods-remove", "mods-order", "modpack", "modpack-remove", "backup", "restore", "update":
 		// These stop and restart the server; the slave should start it with
 		// the current settings. An older slave just keeps the previous ones.
 		_ = slaveCall(v.Slave, 10*time.Second, "PUT", path+"/launch", w.startRequest(v), nil)
@@ -437,6 +461,12 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 				msg = "Die Mods sind eingetragen. Der Server startet neu und lädt sie selbst."
 			}
 		}
+	case "mods-import":
+		back += "?tab=mods"
+		if err = w.importMods(v, r.PostForm["mod"], guard); err == nil {
+			back = base // the console shows the progress
+		}
+		msg = "Die Mods werden übernommen. Der Server ist solange gestoppt."
 	case "mods-remove", "mods-order":
 		back += "?tab=mods"
 		err = w.changeMods(r, v, action == "mods-remove")

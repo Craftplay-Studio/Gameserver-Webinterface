@@ -95,13 +95,30 @@
 {{end}}
 
 {{if eq .D.Tab "mods"}}
+{{if .D.Found}}
+<h2>Gefundene Mods</h2>
+<form method="post" action="{{$base}}/mods-import">
+<div class="box flush">
+<table>
+  <tr><th></th><th>Mod</th><th>Mod-Liste des Spiels</th><th>Dateien</th></tr>
+  {{range .D.Found}}<tr><td><input type="checkbox" name="mod" value="{{.ID}}" id="found{{.ID}}" aria-label="Mod {{.ID}} übernehmen" {{if and .Listed (or .Files (not .Gone))}}checked{{end}}></td>
+    <td><label class="inline" for="found{{.ID}}">{{if .Title}}{{.Title}}{{else}}Mod {{.ID}}{{end}}</label> {{if .Gone}}<span class="st w">Nicht mehr im Workshop</span>{{end}}
+      <div class="hint mono"><a href="https://steamcommunity.com/sharedfiles/filedetails/?id={{.ID}}" target="_blank" rel="noopener">{{.ID}}</a></div></td>
+    <td>{{if .Listed}}Eingetragen{{else}}Nicht eingetragen{{end}}</td>
+    <td>{{if not $.D.Game.ModsBySlave}}Lädt der Server{{else if .Files}}Vorhanden{{else}}Fehlen, werden geladen{{end}}</td></tr>{{end}}
+</table>
+</div>
+<div class="row"><button class="p" {{if .D.Working}}disabled{{end}}>Ausgewählte übernehmen</button>{{if and (eq .Area "admin") .D.Account .D.Game.ModsBySlave}}<input name="guard" placeholder="Steam-Guard-Code, nur wenn Steam danach fragt" aria-label="Steam-Guard-Code" autocomplete="off">{{end}}</div>
+<p class="hint" style="margin-bottom:16px">Diese Mods stehen in den Dateien des Servers, werden hier aber noch nicht verwaltet. {{if .D.Game.ModsBySlave}}Vorhandene Dateien bleiben, wie sie sind, fehlende werden aus dem Workshop geladen. {{end}}Mods, die nicht eingetragen sind, werden mit der Übernahme aktiv. Läuft der Server, startet er dafür neu.</p>
+</form>
+{{end}}
 <h2>Installierte Mods</h2>
 {{if .D.Mods}}
 <div class="box flush">
 <table>
   <tr><th>Platz</th><th>Mod</th><th>Installiert</th><th></th></tr>
   {{range $i, $m := .D.Mods}}<tr><td><input form="order" type="number" name="place{{.ID}}" value="{{add $i 1}}" min="1" max="{{len $.D.Mods}}" aria-label="Platz" style="width:70px"></td>
-    <td><a href="https://steamcommunity.com/sharedfiles/filedetails/?id={{.ID}}" target="_blank" rel="noopener">{{if .Title}}{{.Title}}{{else}}Mod {{.ID}}{{end}}</a> {{if .Outdated}}<span class="st w">Update verfügbar</span>{{end}}
+    <td><a href="https://steamcommunity.com/sharedfiles/filedetails/?id={{.ID}}" target="_blank" rel="noopener">{{if .Title}}{{.Title}}{{else}}Mod {{.ID}}{{end}}</a> {{if .Outdated}}<span class="st w">Update verfügbar</span>{{else if .Unknown}}<span class="st">Version unbekannt</span>{{end}}
       <div class="hint mono">{{.ID}}{{range .Maps}} · interner Name {{.}}{{end}}</div></td><td>{{unix .Installed}}</td>
     <td><form class="inline" method="post" action="{{$base}}/mods-remove"><input type="hidden" name="mod" value="{{.ID}}"><button class="r" {{if $.D.Working}}disabled{{end}}>Entfernen</button></form></td></tr>{{end}}
 </table>

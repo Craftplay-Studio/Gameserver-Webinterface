@@ -12,7 +12,7 @@ Installation: [docs/INSTALL.md](docs/INSTALL.md). Konzept: [docs/Konzept.pdf](do
 ## Bauen und testen (Linux, Go 1.27)
 
     go test ./...
-    packaging/build-deb.sh 0.13.0     # erzeugt dist/*.deb und dist/*.tar.gz
+    packaging/build-deb.sh 0.14.0     # erzeugt dist/*.deb und dist/*.tar.gz
 
 ## Stand: Stufe 9
 

@@ -1,6 +1,8 @@
 package slave
 
 import (
+	"bytes"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -12,6 +14,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/proto"
@@ -212,10 +215,37 @@ func readConfig(dir, p string) (string, error) {
 	}
 	b := make([]byte, st.Size())
 	n, _ := f.Read(b)
+	if s, ok := fromUTF16(b[:n]); ok {
+		return s, nil
+	}
 	if !utf8.Valid(b[:n]) {
 		return "", errors.New("die Datei ist keine Textdatei in UTF-8")
 	}
 	return string(b[:n]), nil
+}
+
+const utf16Mark = "\xff\xfe"
+
+// fromUTF16 reads what games with the Unreal Engine write as soon as a value
+// has an umlaut.
+func fromUTF16(b []byte) (string, bool) {
+	b, ok := bytes.CutPrefix(b, []byte(utf16Mark))
+	if !ok || len(b)%2 != 0 {
+		return "", false
+	}
+	u := make([]uint16, len(b)/2)
+	for i := range u {
+		u[i] = binary.LittleEndian.Uint16(b[2*i:])
+	}
+	return string(utf16.Decode(u)), true
+}
+
+func toUTF16(s string) []byte {
+	b := []byte(utf16Mark)
+	for _, u := range utf16.Encode([]rune(s)) {
+		b = binary.LittleEndian.AppendUint16(b, u)
+	}
+	return b
 }
 
 // saveConfig replaces a file and keeps the previous version as .bak.
@@ -235,15 +265,19 @@ func saveConfig(dir, p, content string) error {
 	if err := root.MkdirAll(path.Dir(p), 0o750); err != nil {
 		return err
 	}
+	data := []byte(content)
 	if st, err := root.Lstat(p); err == nil && st.Mode().IsRegular() {
 		if old, err := root.ReadFile(p); err == nil {
 			_ = root.Remove(p + ".bak")
 			_ = root.WriteFile(p+".bak", old, 0o640)
+			if _, ok := fromUTF16(old); ok { // stays as the game wrote it
+				data = toUTF16(content)
+			}
 		}
 	}
 	tmp := p + ".neu"
 	_ = root.Remove(tmp)
-	if err := root.WriteFile(tmp, []byte(content), 0o640); err != nil {
+	if err := root.WriteFile(tmp, data, 0o640); err != nil {
 		return err
 	}
 	return root.Rename(tmp, p)

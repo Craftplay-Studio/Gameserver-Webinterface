@@ -135,17 +135,25 @@ func placeArk(root *os.Root, content, id string) (maps []string, err error) {
 	if err != nil {
 		return nil, err
 	}
-	n, _ := strconv.ParseUint(id, 10, 64)
+	if err := moveMod(root, stage, arkMods+"/"+id); err != nil {
+		return nil, err
+	}
+	return maps, writeArkMod(root, arkMods+"/"+id, id, name, maps)
+}
+
+// writeArkMod makes the .mod file next to the folder of a mod.
+func writeArkMod(root *os.Root, folder, id, name string, maps []string) error {
+	n, err := strconv.ParseUint(id, 10, 64)
+	if err != nil {
+		return err
+	}
 	mod := arkModFile(uint32(n), id, name, maps)
-	if meta, err := root.ReadFile(stage + "/modmeta.info"); err == nil {
+	if meta, err := root.ReadFile(folder + "/modmeta.info"); err == nil {
 		mod = append(mod, meta...)
 	} else {
 		mod = append(mod, "\x01\x00\x00\x00\x08\x00\x00\x00ModType\x00\x02\x00\x00\x001\x00"...)
 	}
-	if err := moveMod(root, stage, arkMods+"/"+id); err != nil {
-		return nil, err
-	}
-	return maps, root.WriteFile(arkMods+"/"+id+".mod", mod, 0o640)
+	return root.WriteFile(folder+".mod", mod, 0o640)
 }
 
 // arkInfo reads mod.info: the name and the maps, as strings with their length.

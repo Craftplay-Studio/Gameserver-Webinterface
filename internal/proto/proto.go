@@ -303,11 +303,19 @@ type Mod struct {
 	Maps []string `json:"maps,omitempty"`
 }
 
+// FoundMod is a mod that came with uploaded files and is not managed yet.
+type FoundMod struct {
+	Mod
+	Listed bool `json:"listed"` // the configuration of the game names it
+	Files  bool `json:"files"`  // its files are complete, no download needed
+}
+
 type ModsRequest struct {
 	Kind    string      `json:"kind"`
 	GameApp int         `json:"gameApp"`         // app ID the Workshop items belong to
 	Path    string      `json:"path,omitempty"`  // list file or folder, depends on the kind
 	Mods    []Mod       `json:"mods"`            // to install or update; to remove for DELETE
+	Keep    bool        `json:"keep,omitempty"`  // take over files that are there, download the rest
 	Order   []uint64    `json:"order,omitempty"` // with DELETE: load order of the others
 	Steam   *SteamLogin `json:"steam,omitempty"`
 }

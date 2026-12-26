@@ -2,6 +2,7 @@ package slave
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net/http"
@@ -99,13 +100,19 @@ func (a *Agent) doInstallMods(id int64, req proto.ModsRequest, j *job) error {
 		return err
 	}
 	a.addPaths(id, req.Path)
+	var failed []error
 	for i, m := range req.Mods {
 		n := installedMod{Mod: m, Kind: req.Kind, App: req.GameApp, Path: req.Path}
 		n.Installed = time.Now().Unix()
-		if proto.ModsBySlave(req.Kind) {
+		if proto.ModsBySlave(req.Kind) && !(req.Keep && a.keepMod(id, &n)) {
 			label := fmt.Sprintf("Mod %d von %d wird geladen", i+1, len(req.Mods))
 			if err := a.loadMod(id, req, &n, func(p int) { a.report(j, label, p) }); err != nil {
-				return fmt.Errorf("Mod %d: %w", m.ID, err)
+				err = modError(m, err)
+				if !req.Keep {
+					return err
+				}
+				failed = append(failed, err) // old servers often have mods that are gone
+				continue
 			}
 		}
 		mods := a.loadMods(id)
@@ -123,7 +130,7 @@ func (a *Agent) doInstallMods(id int64, req proto.ModsRequest, j *job) error {
 			return err
 		}
 	}
-	return a.listMods(id, nil)
+	return errors.Join(append(failed, a.listMods(id, nil))...)
 }
 
 // loadMod downloads one item and puts it where the game looks for it.

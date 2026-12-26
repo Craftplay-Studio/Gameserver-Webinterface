@@ -136,6 +136,7 @@ func (a *Agent) Handler() http.Handler {
 	m.HandleFunc("PUT /v1/servers/{id}/backups/{name}/content", a.withID(a.receiveBackup))
 	m.HandleFunc("POST /v1/offsite/test", a.testOffsite)
 	m.HandleFunc("GET /v1/servers/{id}/mods", a.withID(a.mods))
+	m.HandleFunc("GET /v1/servers/{id}/mods/found", a.withID(a.modsFound))
 	m.HandleFunc("POST /v1/servers/{id}/mods", a.withID(a.installMods))
 	m.HandleFunc("DELETE /v1/servers/{id}/mods", a.withID(a.removeMods))
 	m.HandleFunc("GET /v1/servers/{id}/modpack", a.withID(a.modpack))
