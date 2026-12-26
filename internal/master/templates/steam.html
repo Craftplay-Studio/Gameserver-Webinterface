@@ -9,7 +9,7 @@
     <td><input form="s{{.ID}}" name="user" value="{{.User}}" aria-label="Benutzername" autocomplete="off" required></td>
     <td><input form="s{{.ID}}" type="password" name="password" placeholder="unverändert" aria-label="Passwort" autocomplete="new-password"></td>
     <td>{{.Servers}}</td>
-    <td class="row"><form id="s{{.ID}}" method="post" action="/admin/steam"><input type="hidden" name="id" value="{{.ID}}"><button>Speichern</button></form>
+    <td class="acts"><form id="s{{.ID}}" method="post" action="/admin/steam"><input type="hidden" name="id" value="{{.ID}}"><button>Speichern</button></form>
       <form method="post" action="/admin/steam/{{.ID}}/delete"><button class="r">Löschen</button></form></td></tr>
   {{else}}<tr><td colspan="5">Noch kein Zugang hinterlegt.</td></tr>{{end}}
 </table>

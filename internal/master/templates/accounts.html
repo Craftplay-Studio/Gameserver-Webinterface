@@ -4,7 +4,7 @@
 <table>
   <tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Server</th><th>Letzte Anmeldung</th><th></th></tr>
   {{range .D}}
-  <tr><td><strong>{{.Name}}</strong></td><td>{{.Email}}</td><td>{{if eq .Role "admin"}}Administrator{{else}}User{{end}}</td><td>{{if eq .Role "admin"}}Alle{{else}}{{.Servers}}{{end}}</td><td>{{unix .LastLogin}}</td><td><a class="btn" href="/admin/accounts/{{.ID}}">Bearbeiten</a></td></tr>
+  <tr><td><strong>{{.Name}}</strong></td><td>{{.Email}}</td><td>{{if eq .Role "admin"}}Administrator{{else}}User{{end}}</td><td>{{if eq .Role "admin"}}Alle{{else}}{{.Servers}}{{end}}</td><td>{{unix .LastLogin}}</td><td class="acts"><a class="btn" href="/admin/accounts/{{.ID}}">Bearbeiten</a>{{if eq .Role "user"}}<form method="post" action="/admin/accounts/{{.ID}}/view"><button>Als User ansehen</button></form>{{end}}</td></tr>
   {{end}}
 </table>
 </div>

@@ -504,7 +504,7 @@ func (w *Web) createServer(rw http.ResponseWriter, r *http.Request, s *session) 
 		w.redirect(rw, r, s, back, "", err)
 		return
 	}
-	w.store.Audit(s.user.Name, fmt.Sprintf("Server %d „%s“ (%s) erstellt", id, d.Name, d.Game.Name))
+	w.store.Audit(s.who(), fmt.Sprintf("Server %d „%s“ (%s) erstellt", id, d.Name, d.Game.Name))
 	w.redirect(rw, r, s, fmt.Sprintf("/admin/server/%d", id), "Der Server wird installiert.", nil)
 }
 

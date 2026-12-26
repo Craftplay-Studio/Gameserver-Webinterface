@@ -140,7 +140,20 @@ func OpenStore(dir string) (*Store, error) {
 	if err := migrate(db); err != nil {
 		return nil, err
 	}
+	// actor is the administrator who views the user area of another account.
+	if err := addColumn(db, "sessions", "actor", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return nil, err
+	}
 	return &Store{db, aead}, os.Chmod(path, 0o600)
+}
+
+func addColumn(db *sql.DB, table, column, def string) error {
+	var n int
+	if err := db.QueryRow("SELECT COUNT(*) FROM pragma_table_info(?) WHERE name=?", table, column).Scan(&n); err != nil || n > 0 {
+		return err
+	}
+	_, err := db.Exec("ALTER TABLE " + table + " ADD COLUMN " + column + " " + def)
+	return err
 }
 
 // migrate adds the columns of the second stage to an existing database.
@@ -263,7 +276,7 @@ func (s *Store) SetPassword(id int64, password string, mustChange bool) error {
 		args []any
 	}{
 		{"UPDATE users SET pwhash=?,must_change=? WHERE id=?", []any{HashPassword(password), mustChange, id}},
-		{"DELETE FROM sessions WHERE user_id=?", []any{id}},
+		{"DELETE FROM sessions WHERE user_id=? OR actor=?", []any{id, id}},
 		{"DELETE FROM resets WHERE user_id=?", []any{id}},
 	} {
 		if _, err := tx.Exec(q.sql, q.args...); err != nil {

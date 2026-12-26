@@ -250,6 +250,34 @@ func TestWholeFlow(t *testing.T) {
 
 	stage2(t, admin, user, web, home, sid, lid)
 
+	// An administrator can look through a user's eyes and stays admin.
+	_, p, body = admin.post("/admin/accounts/" + lid + "/view")
+	if p != "/" {
+		t.Fatal("view as user:", p)
+	}
+	want(t, body, "Zurück zum Admin")
+	_, _, body = admin.get("/server/1001")
+	if strings.Contains(body, "Server löschen") || strings.Contains(body, "tab=files") || strings.Contains(body, "Mein Konto") {
+		t.Fatal("view as user shows more than the user sees")
+	}
+	if _, p, _ = admin.get("/password"); p != "/" {
+		t.Fatal("password page reachable while viewing:", p)
+	}
+	if code, _, _ := admin.get("/admin/accounts"); code != 200 {
+		t.Fatal("admin session lost", code)
+	}
+	if _, p, _ = admin.post("/logout"); p != "/admin/accounts" {
+		t.Fatal("back to admin:", p)
+	}
+	if _, p, _ = admin.get("/"); p != "/login" {
+		t.Fatal("view still open:", p)
+	}
+	if code, _, _ := user.post("/admin/accounts/" + lid + "/view"); code == 200 {
+		if _, p, _ = user.get("/admin"); p != "/admin/login" {
+			t.Fatal("user reached the admin area")
+		}
+	}
+
 	// Removing the assignment hides the server.
 	admin.post("/admin/server/1001/access")
 	if code, _, _ := user.get("/server/1001"); code != http.StatusNotFound {

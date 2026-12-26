@@ -107,7 +107,7 @@ func (w *Web) saveSlave(rw http.ResponseWriter, r *http.Request, s *session) {
 	ok := ""
 	if err == nil && r.PostFormValue("test") == "" {
 		if err = w.store.SaveSlave(sl); err == nil {
-			w.store.Audit(s.user.Name, "Slave „"+sl.Name+"“ gespeichert")
+			w.store.Audit(s.who(), "Slave „"+sl.Name+"“ gespeichert")
 			w.redirect(rw, r, s, "/admin/slaves", "Der Slave ist gespeichert.", nil)
 			return
 		}
@@ -130,7 +130,7 @@ func (w *Web) deleteSlave(rw http.ResponseWriter, r *http.Request, s *session) {
 	if err != nil {
 		err = errors.New("Der Slave hat noch Gameserver. Bitte zuerst diese löschen.")
 	} else {
-		w.store.Audit(s.user.Name, "Slave "+r.PathValue("id")+" entfernt")
+		w.store.Audit(s.who(), "Slave "+r.PathValue("id")+" entfernt")
 	}
 	w.redirect(rw, r, s, "/admin/slaves", "Der Slave wurde entfernt.", err)
 }
@@ -179,6 +179,22 @@ func (w *Web) accounts(rw http.ResponseWriter, _ *http.Request, s *session) {
 	w.render(rw, s, "accounts", page{Title: "Accounts", Active: "accounts", D: rows})
 }
 
+// viewAccount opens the user area as the given user. The admin session stays.
+func (w *Web) viewAccount(rw http.ResponseWriter, r *http.Request, s *session) {
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	u, err := w.store.UserByID(id)
+	if err != nil || u.Role != RoleUser {
+		http.NotFound(rw, r)
+		return
+	}
+	if err := w.newSession(rw, u, areaUser, s.user.ID); err != nil {
+		fatal(rw, err)
+		return
+	}
+	w.store.Audit(s.who(), "Ansicht als „"+u.Name+"“ geöffnet")
+	http.Redirect(rw, r, "/", http.StatusSeeOther)
+}
+
 func (w *Web) createAccount(rw http.ResponseWriter, r *http.Request, s *session) {
 	name, email := strings.TrimSpace(r.PostFormValue("name")), strings.TrimSpace(r.PostFormValue("email"))
 	role, pw := r.PostFormValue("role"), r.PostFormValue("password")
@@ -191,7 +207,7 @@ func (w *Web) createAccount(rw http.ResponseWriter, r *http.Request, s *session)
 		err = uniqueErr(err)
 	}
 	if err == nil {
-		w.store.Audit(s.user.Name, "Account „"+name+"“ angelegt")
+		w.store.Audit(s.who(), "Account „"+name+"“ angelegt")
 	}
 	w.redirect(rw, r, s, "/admin/accounts", "Der Account ist angelegt.", err)
 }
@@ -240,7 +256,7 @@ func (w *Web) updateAccount(rw http.ResponseWriter, r *http.Request, s *session)
 		}
 	}
 	if err == nil {
-		w.store.Audit(s.user.Name, "Account „"+name+"“ geändert")
+		w.store.Audit(s.who(), "Account „"+name+"“ geändert")
 	}
 	w.redirect(rw, r, s, "/admin/accounts/"+r.PathValue("id"), "Gespeichert.", err)
 }
@@ -257,7 +273,7 @@ func (w *Web) deleteAccount(rw http.ResponseWriter, r *http.Request, s *session)
 		err = w.store.DeleteUser(u.ID, s.user.ID)
 	}
 	if err == nil {
-		w.store.Audit(s.user.Name, "Account „"+u.Name+"“ gelöscht")
+		w.store.Audit(s.who(), "Account „"+u.Name+"“ gelöscht")
 	}
 	w.redirect(rw, r, s, "/admin/accounts", "Der Account ist gelöscht. Seine Server gehören jetzt dir.", err)
 }
@@ -309,7 +325,7 @@ func (w *Web) saveEmail(rw http.ResponseWriter, r *http.Request, s *session) {
 	}
 	msg := "Gespeichert."
 	if err == nil {
-		w.store.Audit(s.user.Name, "E-Mail-Versand geändert")
+		w.store.Audit(s.who(), "E-Mail-Versand geändert")
 		if r.PostFormValue("test") != "" {
 			err = w.send(c, s.user.Email, "Testmail vom Gameserver-Webinterface", "Der E-Mail-Versand funktioniert.\n")
 			msg = "Gespeichert. Die Testmail ging an " + s.user.Email + "."

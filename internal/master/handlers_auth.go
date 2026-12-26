@@ -166,7 +166,7 @@ func (w *Web) enroll(rw http.ResponseWriter, r *http.Request) {
 		fatal(rw, err)
 		return
 	}
-	w.store.Audit(s.user.Name, "zweiten Faktor eingerichtet")
+	w.store.Audit(s.who(), "zweiten Faktor eingerichtet")
 	http.Redirect(rw, r, "/admin", http.StatusSeeOther)
 }
 
@@ -176,6 +176,10 @@ func (w *Web) logout(rw http.ResponseWriter, r *http.Request, s *session) {
 	to := "/login"
 	if s.area == areaAdmin {
 		to = "/admin/login"
+		_, _ = w.store.db.Exec("DELETE FROM sessions WHERE actor=?", s.user.ID)
+	}
+	if s.actor != nil {
+		to = "/admin/accounts"
 	}
 	http.Redirect(rw, r, to, http.StatusSeeOther)
 }

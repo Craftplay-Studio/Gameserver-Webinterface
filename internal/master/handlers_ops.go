@@ -548,7 +548,7 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 			err = w.store.DeleteServer(v.ID)
 		}
 		if err == nil {
-			w.store.Audit(s.user.Name, fmt.Sprintf("Server %d „%s“ gelöscht", v.ID, v.Name))
+			w.store.Audit(s.who(), fmt.Sprintf("Server %d „%s“ gelöscht", v.ID, v.Name))
 			w.redirect(rw, r, s, "/admin/servers", "Der Server wurde gelöscht. Backups bleiben erhalten.", nil)
 			return
 		}
@@ -558,7 +558,7 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 		msg = "Zugriff gespeichert."
 	}
 	if err == nil {
-		w.store.Audit(s.user.Name, fmt.Sprintf("Server %d: %s", v.ID, action))
+		w.store.Audit(s.who(), fmt.Sprintf("Server %d: %s", v.ID, action))
 	}
 	w.redirect(rw, r, s, back, msg, err)
 }
@@ -593,7 +593,7 @@ func (w *Web) downloadBackup(rw http.ResponseWriter, r *http.Request, s *session
 	rw.Header().Set("Content-Type", "application/gzip")
 	rw.Header().Set("Content-Disposition", `attachment; filename="`+strings.ReplaceAll(name, `"`, "")+`"`)
 	rw.WriteHeader(resp.StatusCode)
-	w.store.Audit(s.user.Name, fmt.Sprintf("Server %d: Backup %s heruntergeladen", v.ID, name))
+	w.store.Audit(s.who(), fmt.Sprintf("Server %d: Backup %s heruntergeladen", v.ID, name))
 	_, _ = io.Copy(rw, resp.Body)
 }
 
@@ -659,7 +659,7 @@ func (w *Web) saveSteam(rw http.ResponseWriter, r *http.Request, s *session) {
 		return w.store.SaveSteamAccount(a)
 	}()
 	if err == nil {
-		w.store.Audit(s.user.Name, "Steam-Zugang „"+a.Label+"“ gespeichert")
+		w.store.Audit(s.who(), "Steam-Zugang „"+a.Label+"“ gespeichert")
 	}
 	w.redirect(rw, r, s, "/admin/steam", "Gespeichert.", err)
 }
@@ -668,7 +668,7 @@ func (w *Web) deleteSteam(rw http.ResponseWriter, r *http.Request, s *session) {
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	err := w.store.DeleteSteamAccount(id)
 	if err == nil {
-		w.store.Audit(s.user.Name, "Steam-Zugang gelöscht")
+		w.store.Audit(s.who(), "Steam-Zugang gelöscht")
 	}
 	w.redirect(rw, r, s, "/admin/steam", "Gelöscht.", err)
 }

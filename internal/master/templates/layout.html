@@ -25,15 +25,16 @@
     {{else}}
       <a href="/" {{if eq .Active "servers"}}class="on"{{end}}>Meine Server</a>
     {{end}}
-    <a href="{{prefix .Area}}/password" {{if eq .Active "account"}}class="on"{{end}}>Mein Konto</a>
+    {{if not .Actor}}<a href="{{prefix .Area}}/password" {{if eq .Active "account"}}class="on"{{end}}>Mein Konto</a>{{end}}
   </nav>
   <div class="right">
     <span>{{.User.Name}}</span>
-    <form method="post" action="{{prefix .Area}}/logout"><button>Abmelden</button></form>
+    <form method="post" action="{{prefix .Area}}/logout"><button>{{if .Actor}}Zurück zum Admin{{else}}Abmelden{{end}}</button></form>
   </div>
   {{end}}
 </header>
 <main {{if not .User}}class="narrow"{{end}}>
+  {{if .Actor}}<div class="msg warn">Du bist als Administrator {{.Actor.Name}} in der Ansicht von {{.User.Name}}. Alles, was du hier tust, wirkt wie von diesem User und steht im Protokoll.</div>{{end}}
   {{with .OK}}<div class="msg">{{.}}</div>{{end}}
   {{with .Err}}<div class="msg err">{{.}}</div>{{end}}
   {{template "content" .}}
@@ -49,4 +50,4 @@
 {{- else if eq .State "missing"}}<span class="st bad">Nicht installiert</span>
 {{- else}}<span class="st w">Slave nicht erreichbar</span>{{end -}}
 {{end}}
-{{define "icon"}}<span class="g" style="background:{{.Color}}">{{.Short}}</span>{{end}}
+{{define "icon"}}<span class="g" style="background-color:{{.Color}}">{{.Short}}</span>{{end}}

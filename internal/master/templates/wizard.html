@@ -5,7 +5,7 @@
 {{if eq .D.Step 1}}
 <div class="tiles">
 {{range .D.Games}}<a class="tile" href="/admin/servers/new?game={{.ID}}">{{template "icon" .}}<div><strong>{{.Name}}</strong><div class="hint">App-ID {{.AppID}} · ca. {{.DiskGB}} GB Platz</div></div></a>{{end}}
-<a class="tile" href="/admin/servers/new?game=custom"><span class="g" style="background:#54646c">ID</span><div><strong>Eigene App-ID</strong><div class="hint">Jeder andere Steam-Server, Startbefehl selbst eintragen</div></div></a>
+<a class="tile" href="/admin/servers/new?game=custom"><span class="g" style="background-color:#54646c">ID</span><div><strong>Eigene App-ID</strong><div class="hint">Jeder andere Steam-Server, Startbefehl selbst eintragen</div></div></a>
 </div>
 {{if not .D.Slaves}}<div class="msg warn" style="margin-top:14px">Zuerst braucht es einen <a href="/admin/slaves/new">Slave</a>.</div>{{end}}
 {{end}}

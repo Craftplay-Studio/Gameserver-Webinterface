@@ -49,6 +49,7 @@ type page struct {
 	Area    string // "user" or "admin", decides colour and navigation
 	Active  string
 	User    *User
+	Actor   *User
 	OK      string
 	Err     string
 	Refresh bool
@@ -56,9 +57,18 @@ type page struct {
 }
 
 type session struct {
-	user User
-	area string
-	hash []byte
+	user  User
+	area  string
+	hash  []byte
+	actor *User // set while an administrator views this user's area
+}
+
+// who names the person for the audit log.
+func (s *session) who() string {
+	if s.actor != nil {
+		return s.actor.Name + " als " + s.user.Name
+	}
+	return s.user.Name
 }
 
 func NewWeb(s *Store, publicURL string) (*Web, error) {
@@ -160,6 +170,7 @@ func (w *Web) Handler() http.Handler {
 	admin("GET /admin/accounts/{id}", w.accountForm)
 	admin("POST /admin/accounts/{id}", w.updateAccount)
 	admin("POST /admin/accounts/{id}/delete", w.deleteAccount)
+	admin("POST /admin/accounts/{id}/view", w.viewAccount)
 	admin("GET /admin/email", w.emailForm)
 	admin("POST /admin/email", w.saveEmail)
 	admin("GET /admin/log", w.auditLog)
@@ -196,9 +207,9 @@ func (w *Web) session(r *http.Request, area string) *session {
 		return nil
 	}
 	h := tokenHash(c.Value)
-	var uid, exp int64
+	var uid, exp, actorID int64
 	var got string
-	if w.store.db.QueryRow("SELECT user_id,area,expires FROM sessions WHERE token=?", h).Scan(&uid, &got, &exp) != nil {
+	if w.store.db.QueryRow("SELECT user_id,area,expires,actor FROM sessions WHERE token=?", h).Scan(&uid, &got, &exp, &actorID) != nil {
 		return nil
 	}
 	if exp < time.Now().Unix() || (got != area && !(area == areaAdmin && got == areaEnroll)) {
@@ -208,14 +219,26 @@ func (w *Web) session(r *http.Request, area string) *session {
 	if err != nil {
 		return nil
 	}
-	return &session{u, got, h}
+	s := &session{user: u, area: got, hash: h}
+	if actorID != 0 {
+		a, err := w.store.UserByID(actorID)
+		if err != nil || a.Role != RoleAdmin || got != areaUser {
+			return nil
+		}
+		s.actor = &a
+	}
+	return s
 }
 
 func (w *Web) startSession(rw http.ResponseWriter, u User, area string) error {
+	return w.newSession(rw, u, area, 0)
+}
+
+func (w *Web) newSession(rw http.ResponseWriter, u User, area string, actor int64) error {
 	tok, hash := newToken()
 	_, _ = w.store.db.Exec("DELETE FROM sessions WHERE expires<?", time.Now().Unix())
-	if _, err := w.store.db.Exec("INSERT INTO sessions(token,user_id,area,expires) VALUES(?,?,?,?)",
-		hash, u.ID, area, time.Now().Add(sessionTTL).Unix()); err != nil {
+	if _, err := w.store.db.Exec("INSERT INTO sessions(token,user_id,area,expires,actor) VALUES(?,?,?,?,?)",
+		hash, u.ID, area, time.Now().Add(sessionTTL).Unix(), actor); err != nil {
 		return err
 	}
 	http.SetCookie(rw, &http.Cookie{Name: cookieName(area), Value: tok, Path: "/", Secure: true, HttpOnly: true,
@@ -238,7 +261,13 @@ func (w *Web) auth(area string, h func(http.ResponseWriter, *http.Request, *sess
 			http.Redirect(rw, r, "/admin/2fa", http.StatusSeeOther)
 			return
 		}
-		if s.user.MustChange && !strings.HasSuffix(r.URL.Path, "/password") && !strings.HasSuffix(r.URL.Path, "/logout") {
+		// The password belongs to the user, an administrator sets a new one
+		// under "Accounts".
+		if s.actor != nil && strings.HasSuffix(r.URL.Path, "/password") {
+			http.Redirect(rw, r, "/", http.StatusSeeOther)
+			return
+		}
+		if s.actor == nil && s.user.MustChange && !strings.HasSuffix(r.URL.Path, "/password") && !strings.HasSuffix(r.URL.Path, "/logout") {
 			http.Redirect(rw, r, strings.TrimSuffix(login, "/login")+"/password", http.StatusSeeOther)
 			return
 		}
@@ -248,7 +277,7 @@ func (w *Web) auth(area string, h func(http.ResponseWriter, *http.Request, *sess
 
 func (w *Web) render(rw http.ResponseWriter, s *session, name string, p page) {
 	if s != nil {
-		p.User = &s.user
+		p.User, p.Actor = &s.user, s.actor
 		if p.Area == "" {
 			p.Area = s.area
 		}

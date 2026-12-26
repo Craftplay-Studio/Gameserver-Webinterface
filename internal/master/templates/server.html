@@ -105,7 +105,7 @@
 <table>
   <tr><th>Datei</th><th>Erstellt</th><th>Größe</th><th></th></tr>
   {{range .D.Backups}}<tr><td class="mono">{{.Name}}</td><td>{{unix .Time}}</td><td>{{size .Size}}</td>
-    <td class="row"><a class="btn" href="{{$base}}/backup/{{.Name}}">Herunterladen</a>
+    <td class="acts"><a class="btn" href="{{$base}}/backup/{{.Name}}">Herunterladen</a>
       <form class="inline" method="post" action="{{$base}}/restore"><input type="hidden" name="name" value="{{.Name}}"><label class="inline"><input type="checkbox" name="sure" value="1">ersetzen</label><button>Wiederherstellen</button></form>
       <form class="inline" method="post" action="{{$base}}/backup-delete"><input type="hidden" name="name" value="{{.Name}}"><button class="r">Löschen</button></form></td></tr>
   {{else}}<tr><td colspan="4">Noch kein Backup.</td></tr>{{end}}
