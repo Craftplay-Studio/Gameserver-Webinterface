@@ -145,7 +145,8 @@ var more = []Template{
 		Command:     `./ShooterGame/Binaries/Linux/ShooterGameServer "TheIsland?listen?SessionName={NAME}?Port={PORT}?QueryPort={QUERYPORT}?ServerAdminPassword={SECRET}" -server -log`,
 		NeedsSecret: true,
 		Files:       []string{arkCfg},
-		Note:        "Die Karte steht im Startbefehl.",
+		LogFile:     "ShooterGame/Saved/Logs/ShooterGame.log",
+		Note:        "Die Karte steht im Startbefehl. Der erste Start dauert einige Minuten.",
 		Fields: []Field{
 			ark("ServerPassword", "Server-Passwort"),
 			ark("DifficultyOffset", "Schwierigkeit (0 bis 1)"),

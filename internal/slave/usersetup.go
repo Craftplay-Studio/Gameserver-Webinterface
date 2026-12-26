@@ -58,6 +58,7 @@ ExecStart=%s run-server %s/run/%%i.json
 KillSignal=SIGINT
 TimeoutStopSec=90
 NoNewPrivileges=yes
+LimitNOFILE=100000
 `, p.Bin, p.State)
 	if sandbox {
 		s += strings.Join(sandboxProps(home, p.State, "%i"), "\n") + "\n"

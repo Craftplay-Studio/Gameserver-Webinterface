@@ -32,6 +32,7 @@ type Template struct {
 	Env         []string
 	NeedsSecret bool // {SECRET} is replaced with a random password at creation
 	Note        string
+	LogFile     string // shown in the console, for servers that print little
 
 	Fields       []Field          // settings form
 	Files        []string         // main configuration files, {ID} is replaced

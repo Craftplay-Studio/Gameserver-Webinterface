@@ -53,6 +53,7 @@ User=%[1]s
 ExecStart=/usr/bin/gsw-slave run-server %%i
 KillSignal=SIGINT
 TimeoutStopSec=90
+LimitNOFILE=100000
 NoNewPrivileges=yes
 PrivateUsers=yes
 PrivateTmp=yes

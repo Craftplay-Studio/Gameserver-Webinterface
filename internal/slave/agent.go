@@ -486,6 +486,9 @@ func (a *Agent) log(w http.ResponseWriter, r *http.Request, id int64) {
 		name = "install.log"
 	}
 	lines := tail(filepath.Join(a.logDir(id), name), 200)
+	if file := r.URL.Query().Get("file"); name == "server.log" && filepath.IsLocal(file) {
+		lines = append(lines, tailInside(a.serverDir(id), file, 200)...)
+	}
 	reply(w, proto.Log{Lines: lines})
 }
 

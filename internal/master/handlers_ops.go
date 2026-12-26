@@ -217,7 +217,8 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 
 func (w *Web) logLines(v serverRow, kind string) []string {
 	var l proto.Log
-	if err := slaveCall(v.Slave, 4*time.Second, "GET", fmt.Sprintf("%s/log?kind=%s", apiPath(v), kind), nil, &l); err != nil {
+	path := fmt.Sprintf("%s/log?kind=%s&file=%s", apiPath(v), kind, url.QueryEscape(v.Game.LogFile))
+	if err := slaveCall(v.Slave, 4*time.Second, "GET", path, nil, &l); err != nil {
 		return nil
 	}
 	return l.Lines

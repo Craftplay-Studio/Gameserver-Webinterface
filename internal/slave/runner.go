@@ -269,6 +269,26 @@ func tail(path string, max int) []string {
 		return nil
 	}
 	defer f.Close()
+	return tailFile(f, max)
+}
+
+// tailInside is tail for a file the game server writes in its own folder. A
+// symlink that leaves the folder is refused.
+func tailInside(dir, path string, max int) []string {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil
+	}
+	defer root.Close()
+	f, err := root.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	return tailFile(f, max)
+}
+
+func tailFile(f *os.File, max int) []string {
 	st, err := f.Stat()
 	if err != nil || !st.Mode().IsRegular() {
 		return nil
