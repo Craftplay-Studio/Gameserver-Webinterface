@@ -41,6 +41,7 @@ type Agent struct {
 	jobs    map[int64]*job     // running or failed tasks
 	answers map[int64][]string // remote console, newest last
 	steam   sync.Mutex         // one SteamCMD at a time
+	wine    sync.Mutex         // one download of Wine
 }
 
 func NewAgent(cfg Config, token string, r Runner, version string) (*Agent, error) {
@@ -337,6 +338,11 @@ func (a *Agent) doInstall(id int64, req proto.InstallRequest, j *job) error {
 		}
 		return os.WriteFile(a.marker(id), []byte(req.Source), 0o600)
 	}
+	if req.Wine {
+		if err := a.ensureWine(func(msg string, p int) { a.report(j, msg, p) }); err != nil {
+			return err
+		}
+	}
 	var commands []string
 	if req.AppMod != "" {
 		if !appMod.MatchString(req.AppMod) {
@@ -352,7 +358,7 @@ func (a *Agent) doInstall(id int64, req proto.InstallRequest, j *job) error {
 	if req.AppID == 90 { // Valve's Half-Life depot is known to need several runs
 		commands = append(commands, command, command)
 	}
-	err := a.steamRun(dir, req.Steam, req.Windows, commands, fmt.Sprintf("Success! App '%d'", req.AppID),
+	err := a.steamRun(dir, req.Steam, req.Windows || req.Wine, commands, fmt.Sprintf("Success! App '%d'", req.AppID),
 		filepath.Join(a.logDir(id), "install.log"), func(msg string, p int) { a.report(j, msg, p) })
 	if err != nil {
 		return err
@@ -444,6 +450,7 @@ func (a *Agent) launch(id int64, req proto.StartRequest) (Launch, error) {
 		vars[k] = v
 	}
 	vars["DIR"] = dir
+	vars["WDIR"] = windowsPath(dir)
 	vars["MODS"] = a.modParameter(id)
 	args, err := cmdline.Split(req.Command)
 	if err != nil {
@@ -474,6 +481,9 @@ func (a *Agent) launch(id int64, req proto.StartRequest) (Launch, error) {
 		}
 		l.Env = append(l.Env, v)
 	}
+	if req.Wine {
+		return a.wineLaunch(id, l)
+	}
 	return l, nil
 }
 
@@ -499,8 +509,16 @@ func (a *Agent) start(w http.ResponseWriter, r *http.Request, id int64) {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if st, err := os.Stat(l.Argv[0]); err != nil || st.IsDir() {
-		fail(w, http.StatusBadRequest, "Programm aus dem Startbefehl nicht gefunden: "+l.Argv[0])
+	program := l.Argv[0]
+	if l.Wine {
+		if _, err := os.Stat(program); err != nil {
+			fail(w, http.StatusConflict, "Die Windows-Umgebung (Wine) fehlt auf diesem Slave. Ein Update des Servers lädt sie nach")
+			return
+		}
+		program = l.Argv[1]
+	}
+	if st, err := os.Stat(program); err != nil || st.IsDir() {
+		fail(w, http.StatusBadRequest, "Programm aus dem Startbefehl nicht gefunden: "+program)
 		return
 	}
 	err = a.saveLaunch(id, req, l)

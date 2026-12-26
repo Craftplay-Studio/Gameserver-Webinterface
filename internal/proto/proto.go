@@ -95,6 +95,7 @@ type InstallRequest struct {
 	Offsite  *Offsite    `json:"offsite,omitempty"`
 	AppMod   string      `json:"appMod,omitempty"`  // mod of the Half-Life server (app 90)
 	Windows  bool        `json:"windows,omitempty"` // the depot is marked as Windows
+	Wine     bool        `json:"wine,omitempty"`    // a Windows server that runs with Wine
 	// Source is "" for Steam, SourceMinecraft or SourcePaper. Version is the
 	// Minecraft version, "" for the latest release.
 	Source  string `json:"source,omitempty"`
@@ -168,6 +169,8 @@ type StartRequest struct {
 	Dir string `json:"dir,omitempty"`
 	// Init are files that are written if they are missing.
 	Init []InitFile `json:"init,omitempty"`
+	// Wine says that the program is for Windows.
+	Wine bool `json:"wine,omitempty"`
 }
 
 // Setting is one value in a configuration file, see package settings.

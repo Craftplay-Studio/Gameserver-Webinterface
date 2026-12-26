@@ -1,7 +1,7 @@
 # Installation auf Ubuntu 24.04
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.7.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.8.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
@@ -18,8 +18,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.7.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.7.0-linux-amd64.tar.gz && cd gsw-0.7.0
+    scp gsw-0.8.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.8.0-linux-amd64.tar.gz && cd gsw-0.8.0
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -68,10 +68,10 @@ Zertifikat und der Browser warnt.
 
 ### 2. Master
 
-    scp gsw-master_0.7.0_amd64.deb root@MASTER-IP:/root/
+    scp gsw-master_0.8.0_amd64.deb root@MASTER-IP:/root/
     ssh root@MASTER-IP
     ss -tlnp | grep ':8443'          # keine Ausgabe = Port ist frei
-    apt install ./gsw-master_0.7.0_amd64.deb
+    apt install ./gsw-master_0.8.0_amd64.deb
     gsw-master setup
     ufw allow 8443/tcp               # nur falls ufw aktiv ist
 
@@ -80,9 +80,9 @@ Port oder Zertifikat änderst du später durch erneutes `gsw-master setup`.
 
 ### 3. Slave (auf jedem Gameserver-Rechner, auch der Master-Rechner ist möglich)
 
-    scp gsw-slave_0.7.0_amd64.deb root@SLAVE-IP:/root/
+    scp gsw-slave_0.8.0_amd64.deb root@SLAVE-IP:/root/
     ssh root@SLAVE-IP
-    apt install ./gsw-slave_0.7.0_amd64.deb
+    apt install ./gsw-slave_0.8.0_amd64.deb
     gsw-slave setup                  # oder: gsw-slave setup --user NAME --listen :9440
 
 `setup` legt den User an (Standard `gameserver`), richtet die Dienste ein und zeigt
@@ -116,7 +116,7 @@ Als User, erst auf jedem Slave-Rechner, dann auf dem Master-Rechner:
 
     export XDG_RUNTIME_DIR=/run/user/$(id -u)
     cp -a ~/.local/share/gsw-master ~/gsw-sicherung-$(date +%F)    # nur auf dem Master
-    tar xzf gsw-0.7.0-linux-amd64.tar.gz && cd gsw-0.7.0
+    tar xzf gsw-0.8.0-linux-amd64.tar.gz && cd gsw-0.8.0
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 
@@ -149,6 +149,16 @@ einem Neustart an.
   „Dateien“ in den Ordner `plugins` hoch. Eine Welt lässt sich nicht auf eine ältere Version zurücksetzen.
   Der Slave braucht Zugriff auf `piston-meta.mojang.com`, `piston-data.mojang.com`, `fill.papermc.io`
   und `fill-data.papermc.io`.
+
+## Windows-Server
+
+- Spiele mit dem Hinweis „Windows“ laufen über Wine. Der Slave lädt es bei der ersten Installation eines
+  solchen Spiels selbst (68 MB von `github.com`, entpackt 700 MB), ohne root und nur einmal für alle Server.
+- Jeder Windows-Server legt beim ersten Start seine eigene Windows-Umgebung an (Ordner `.wine`, etwa 550 MB).
+  Backups enthalten davon nur die Benutzerdaten, den Rest legt Wine neu an.
+- Einige Programme schreiben ihre Meldungen in eine Protokolldatei. Die Konsole zeigt dann diese Datei.
+- Spiele ohne Vorlage: „Eigene App-ID (Windows)“ wählen und den Startbefehl eintragen. Server, die das
+  .NET Framework brauchen (zum Beispiel Space Engineers), laufen nicht.
 
 ## Modpacks für Minecraft
 

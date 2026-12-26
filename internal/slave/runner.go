@@ -25,6 +25,15 @@ type Launch struct {
 	Log  string   `json:"log"`
 	// Stdin is a named pipe for console commands.
 	Stdin string `json:"stdin"`
+	Wine  bool   `json:"wine,omitempty"` // a Windows program, Argv starts with Wine
+}
+
+func readLaunch(file string) (l Launch, err error) {
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return l, err
+	}
+	return l, json.Unmarshal(b, &l)
 }
 
 // openStdin creates the pipe. It is opened for reading and writing, so the game
@@ -55,18 +64,16 @@ func writeStdin(path, line string) error {
 // Exec runs the game server in a terminal and waits for it. It is run by the
 // systemd unit inside the sandbox ("gsw-slave run-server").
 func Exec(launchFile string) error {
-	b, err := os.ReadFile(launchFile)
+	l, err := readLaunch(launchFile)
 	if err != nil {
-		return err
-	}
-	var l Launch
-	if err := json.Unmarshal(b, &l); err != nil {
 		return err
 	}
 	// systemd stops the whole unit; this process waits until the server has
 	// saved and ended. Notify, not Ignore: the server must keep the signals.
 	signals := make(chan os.Signal, 4)
 	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+	stop := make(chan os.Signal, 4)
+	signal.Notify(stop, syscall.SIGUSR1)
 	t, err := startTerminal(l)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Start fehlgeschlagen: %s: %v\n", l.Argv[0], err)
@@ -75,6 +82,12 @@ func Exec(launchFile string) error {
 			f.Close()
 		}
 		return err
+	}
+	if l.Wine {
+		go func() {
+			<-stop
+			interruptWine(t)
+		}()
 	}
 	err = t.wait()
 	var exit *exec.ExitError
@@ -176,12 +189,8 @@ type proc struct {
 func NewProcess() *Process { return &Process{procs: map[int64]*proc{}} }
 
 func (p *Process) Start(id int64, launchFile string, _ int) error {
-	b, err := os.ReadFile(launchFile)
+	l, err := readLaunch(launchFile)
 	if err != nil {
-		return err
-	}
-	var l Launch
-	if err := json.Unmarshal(b, &l); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(l.Log), 0o700); err != nil {

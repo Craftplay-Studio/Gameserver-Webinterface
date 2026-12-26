@@ -51,6 +51,7 @@ After=network-online.target
 [Service]
 User=%[1]s
 ExecStart=/usr/bin/gsw-slave run-server %%i
+ExecStop=-/usr/bin/gsw-slave stop-server %%i $MAINPID
 KillSignal=SIGINT
 TimeoutStopSec=90
 LimitNOFILE=100000
@@ -64,7 +65,7 @@ ProtectControlGroups=yes
 ProtectProc=invisible
 TemporaryFileSystem=%[2]s:ro %[3]s:ro
 BindPaths=%[2]s/server/%%i %[3]s/logs/%%i
-BindReadOnlyPaths=%[3]s/run/%%i.json
+BindReadOnlyPaths=%[3]s/run/%%i.json -%[3]s/wine
 InaccessiblePaths=-/root -/run/dbus -/run/systemd/private
 `, name, home, StateDir)
 }

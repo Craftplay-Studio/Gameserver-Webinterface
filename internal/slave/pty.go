@@ -43,6 +43,9 @@ func openPTY() (master, side *os.File, err error) {
 // startTerminal starts the server. Its output goes to the log file, and what is
 // written into the pipe l.Stdin arrives as typed input.
 func startTerminal(l Launch) (*terminal, error) {
+	if l.Wine {
+		return startWine(l)
+	}
 	logf, err := openLog(l.Log)
 	if err != nil {
 		return nil, err

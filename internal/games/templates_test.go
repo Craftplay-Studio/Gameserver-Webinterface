@@ -24,7 +24,7 @@ func TestTemplatesAreComplete(t *testing.T) {
 		if (g.AppID == 0) == (g.Source == "") {
 			t.Error(g.ID, "needs an app ID or a source")
 		}
-		known := map[string]bool{"ID": true, "NAME": true, "DIR": true, "MODS": true, "SECRET": true, "SLOTS": true, "HEAP": true}
+		known := map[string]bool{"ID": true, "NAME": true, "DIR": true, "WDIR": true, "MODS": true, "SECRET": true, "SLOTS": true, "HEAP": true}
 		for _, p := range g.Ports {
 			known[p.Var] = true
 			if p.Def < 1024 || p.Def > 65535 {

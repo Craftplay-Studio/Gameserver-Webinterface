@@ -5,8 +5,9 @@
 {{if eq .D.Step 1}}
 <input type="search" data-filter=".tile" placeholder="Spiel suchen" aria-label="Spiel suchen" autofocus style="margin-bottom:14px">
 <div class="tiles">
-{{range .D.Games}}<a class="tile" href="/admin/servers/new?game={{.ID}}">{{template "icon" .}}<div><strong>{{.Name}}</strong><div class="hint">{{if .Steam}}App-ID {{.AppID}}{{else}}ohne Steam{{end}}{{if .DiskGB}} · ca. {{.DiskGB}} GB Platz{{end}}{{if .Account}} · Steam-Zugang nötig{{end}}</div></div></a>{{end}}
+{{range .D.Games}}<a class="tile" href="/admin/servers/new?game={{.ID}}">{{template "icon" .}}<div><strong>{{.Name}}</strong><div class="hint">{{if .Steam}}App-ID {{.AppID}}{{if .Wine}} · Windows{{end}}{{else}}ohne Steam{{end}}{{if .DiskGB}} · ca. {{.DiskGB}} GB Platz{{end}}{{if .Account}} · Steam-Zugang nötig{{end}}</div></div></a>{{end}}
 <a class="tile" href="/admin/servers/new?game=custom"><span class="g" style="background-color:#54646c">ID</span><div><strong>Eigene App-ID</strong><div class="hint">Jeder andere Steam-Server, Startbefehl selbst eintragen</div></div></a>
+<a class="tile" href="/admin/servers/new?game=customwin"><span class="g" style="background-color:#54646c">ID</span><div><strong>Eigene App-ID (Windows)</strong><div class="hint">Server, die es nur für Windows gibt, laufen über Wine</div></div></a>
 </div>
 <script src="/static/settings.js"></script>
 {{if not .D.Slaves}}<div class="msg warn" style="margin-top:14px">Zuerst braucht es einen <a href="/admin/slaves/new">Slave</a>.</div>{{end}}
@@ -17,8 +18,8 @@
   <input type="hidden" name="game" value="{{.D.Game.ID}}"><input type="hidden" name="step" value="3">
   <p>{{template "icon" .D.Game}}<strong>{{.D.Game.Name}}</strong></p>
   <div class="cols">
-    {{if eq .D.Game.ID "custom"}}<div class="f"><label for="a">Steam-App-ID</label><input id="a" type="number" name="appid" min="1" value="{{if .D.AppID}}{{.D.AppID}}{{end}}" required></div>{{end}}
-    {{if or .D.Game.Account (eq .D.Game.ID "custom")}}<div class="f"><label for="acc">Steam-Zugang</label><select id="acc" name="account">{{if not .D.Game.Account}}<option value="0">anonym</option>{{end}}{{range .D.Accounts}}<option value="{{.ID}}" {{if eq .ID $.D.Account}}selected{{end}}>{{.Label}}</option>{{end}}</select>{{if and .D.Game.Account (not .D.Accounts)}}<div class="hint">Dieses Spiel braucht einen Zugang. <a href="/admin/steam">Zuerst anlegen</a>.</div>{{end}}</div>{{end}}
+    {{if .D.Game.Custom}}<div class="f"><label for="a">Steam-App-ID</label><input id="a" type="number" name="appid" min="1" value="{{if .D.AppID}}{{.D.AppID}}{{end}}" required></div>{{end}}
+    {{if or .D.Game.Account .D.Game.Custom}}<div class="f"><label for="acc">Steam-Zugang</label><select id="acc" name="account">{{if not .D.Game.Account}}<option value="0">anonym</option>{{end}}{{range .D.Accounts}}<option value="{{.ID}}" {{if eq .ID $.D.Account}}selected{{end}}>{{.Label}}</option>{{end}}</select>{{if and .D.Game.Account (not .D.Accounts)}}<div class="hint">Dieses Spiel braucht einen Zugang. <a href="/admin/steam">Zuerst anlegen</a>.</div>{{end}}</div>{{end}}
     <div class="f"><label for="s">Slave</label><select id="s" name="slave">{{range .D.Slaves}}<option value="{{.ID}}" {{if eq .ID $.D.Slave.ID}}selected{{end}}>{{.Name}} ({{gb .UsedMB}} von {{gb .MaxMB}} GB vergeben)</option>{{end}}</select></div>
     {{if .D.Game.Source}}<div class="f"><label for="ver">Minecraft-Version</label><input id="ver" name="version" value="{{.D.Version}}" placeholder="neueste" maxlength="40" autocomplete="off"></div>{{end}}
     {{if .D.Game.HasSlots}}<div class="f"><label for="sl">Slots (maximale Spieler)</label><input id="sl" type="number" name="slots" min="1" max="1000" value="{{.D.Slots}}" required></div>{{end}}
@@ -26,6 +27,7 @@
     <div class="f"><label for="n">Servername</label><input id="n" name="name" maxlength="60" value="{{.D.Name}}" required></div>
     <div class="f"><label for="o">Besitzer</label><select id="o" name="owner">{{range .D.Users}}<option value="{{.ID}}" {{if eq .ID $.D.Owner}}selected{{end}}>{{.Name}}</option>{{end}}</select></div>
   </div>
+  {{if .D.Game.Wine}}<p class="hint">Diesen Server gibt es nur für Windows. Er läuft auf dem Slave über Wine, das die erste Installation einmalig mitlädt (68 MB, entpackt 700 MB).</p>{{end}}
   {{if .D.Game.Note}}<p class="hint">{{.D.Game.Note}}</p>{{end}}
   {{template "packages" .D.Game}}
   <div class="row"><a class="btn" href="/admin/servers/new">Zurück</a><span class="right"></span><button class="p">Weiter</button></div>

@@ -64,7 +64,7 @@ func (w *Web) install(v serverRow, update, backup bool, guard string) error {
 		return err
 	}
 	req := proto.InstallRequest{AppID: v.Game.AppID, Update: update, Backup: backup, Steam: login, MemoryMB: v.RAMMB,
-		AppMod: v.Game.AppMod, Windows: v.Game.Windows, Source: v.Game.Source, Version: v.Version}
+		AppMod: v.Game.AppMod, Windows: v.Game.Windows, Wine: v.Game.Wine, Source: v.Game.Source, Version: v.Version}
 	if backup {
 		req.Offsite = w.offsite()
 	}

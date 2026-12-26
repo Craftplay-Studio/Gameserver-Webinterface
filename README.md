@@ -12,13 +12,14 @@ Installation: [docs/INSTALL.md](docs/INSTALL.md). Konzept: [docs/Konzept.pdf](do
 ## Bauen und testen (Linux, Go 1.27)
 
     go test ./...
-    packaging/build-deb.sh 0.7.0     # erzeugt dist/*.deb und dist/*.tar.gz
+    packaging/build-deb.sh 0.8.0     # erzeugt dist/*.deb und dist/*.tar.gz
 
-## Stand: Stufe 5
+## Stand: Stufe 6
 
 Vorhanden: beide Logins (Administratoren mit zweitem Faktor), Accounts mit Rechten pro
 Server, "Passwort vergessen", Slaves mit Name und RAM-Grenze, Einrichtungsassistent mit
-über 100 Spielvorlagen und eigener App-ID, Minecraft Java (Vanilla und Paper) samt Java,
+über 120 Spielvorlagen und eigener App-ID, Windows-Server über Wine (zum Beispiel ARK:
+Survival Ascended, V Rising, Enshrouded), Minecraft Java (Vanilla und Paper) samt Java,
 Modpacks von Modrinth, Feed the Beast, Technic und CurseForge (mit Forge, NeoForge, Fabric, Quilt), Installieren, Starten, Stoppen, Live-Konsole mit
 Befehlen, Updates, Backups mit Wiederherstellen und Download, Einstellungsformular mit Gruppen und Suche,
 Config-Editor, Workshop-Mods (DayZ, Arma 3, Project Zomboid), Steam-Zugänge,
@@ -26,10 +27,12 @@ anpassbare Startbefehle, Installation als normaler User oder systemweit, Spieler
 Slots, Zeitpläne für Backups, Neustarts und Updates, Dateimanager, Discord-Meldungen und
 Backup-Kopien per SFTP auf einen zweiten Ort.
 
-Noch nicht: Windows-Spiele, Minecraft Bedrock.
+Noch nicht: Minecraft Bedrock, FiveM, TeamSpeak.
 
 Mit echten Servern erprobt sind bisher Counter-Strike 2, ARK: Survival Evolved und Minecraft
 (Vanilla, Paper und Modpacks). CurseForge ist nur gegen einen nachgebauten Dienst getestet. Die übrigen Vorlagen folgen den Startparametern von LinuxGSM.
+Die Windows-Vorlagen folgen den Startparametern der [Pelican-Eggs](https://github.com/pelican-eggs/games-steamcmd)
+(MIT-Lizenz). Wine selbst ist mit einem kleinen Windows-Testserver geprüft, noch mit keinem dieser Spiele.
 
 Der Spielekatalog und die Startparameter stammen aus den Konfigurationen von
 [LinuxGSM](https://github.com/GameServerManagers/LinuxGSM) (MIT-Lizenz, Daniel Gibbs).

@@ -42,8 +42,9 @@ WantedBy=default.target
 func sandboxProps(home, state, instance string) []string {
 	return []string{
 		"PrivateUsers=yes",
+		"PrivateTmp=yes",
 		"TemporaryFileSystem=" + home + ":ro",
-		"BindReadOnlyPaths=" + filepath.Join(home, ".local/bin/gsw-slave") + " " + state + "/run/" + instance + ".json",
+		"BindReadOnlyPaths=" + filepath.Join(home, ".local/bin/gsw-slave") + " " + state + "/run/" + instance + ".json -" + state + "/wine",
 		"BindPaths=" + home + "/server/" + instance + " " + state + "/logs/" + instance,
 		"InaccessiblePaths=-%t/bus -%t/systemd",
 	}
@@ -55,11 +56,12 @@ Description=Gameserver %%i
 
 [Service]
 ExecStart=%s run-server %s/run/%%i.json
+ExecStop=-%s stop-server %s/run/%%i.json $MAINPID
 KillSignal=SIGINT
 TimeoutStopSec=90
 NoNewPrivileges=yes
 LimitNOFILE=100000
-`, p.Bin, p.State)
+`, p.Bin, p.State, p.Bin, p.State)
 	if sandbox {
 		s += strings.Join(sandboxProps(home, p.State, "%i"), "\n") + "\n"
 	}

@@ -308,6 +308,9 @@ func List(format, content string) []Item {
 	switch format {
 	case JSON:
 		for _, v := range scanJSON(content) {
+			if v.inArray { // the form shows no lists
+				continue
+			}
 			out = append(out, Item{Key: v.path, Value: plain(JSON, content[v.from:v.to])})
 		}
 	case XML:
@@ -406,9 +409,10 @@ func listLines(format, content string) []Item {
 type jsonValue struct {
 	path     string
 	from, to int
+	inArray  bool
 }
 
-// scanJSON finds all single values outside of arrays with their position.
+// scanJSON finds all single values with their position.
 func scanJSON(content string) []jsonValue {
 	d := json.NewDecoder(strings.NewReader(content))
 	d.UseNumber()
@@ -448,9 +452,7 @@ func scanJSON(content string) []jsonValue {
 		}
 		to := int(d.InputOffset())
 		from := before + len(content[before:to]) - len(strings.TrimLeft(content[before:to], " \t\r\n:,"))
-		if !inArray {
-			out = append(out, jsonValue{path, from, to})
-		}
+		out = append(out, jsonValue{path, from, to, inArray})
 		return nil
 	}
 	if walk("", false) != nil {

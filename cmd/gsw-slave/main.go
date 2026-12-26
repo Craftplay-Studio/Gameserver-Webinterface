@@ -41,8 +41,8 @@ func main() {
 		err = showKey(args)
 	case "serve":
 		err = serve(args)
-	case "run-server":
-		if len(args) != 1 {
+	case "run-server", "stop-server":
+		if len(args) < 1 {
 			log.Fatal("Server-ID fehlt")
 		}
 		file := args[0]
@@ -50,7 +50,12 @@ func main() {
 		if id, perr := strconv.ParseInt(file, 10, 64); perr == nil {
 			file = filepath.Join(slave.StateDir, "run", strconv.FormatInt(id, 10)+".json")
 		}
-		err = slave.Exec(file)
+		if os.Args[1] == "run-server" {
+			err = slave.Exec(file)
+		} else if len(args) == 2 { // without a process there is nothing to stop
+			pid, _ := strconv.Atoi(args[1])
+			err = slave.StopServer(file, pid)
+		}
 	default:
 		fmt.Print(usage)
 		os.Exit(2)

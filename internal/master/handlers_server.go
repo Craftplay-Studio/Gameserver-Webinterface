@@ -221,7 +221,7 @@ func (w *Web) serverList(rw http.ResponseWriter, r *http.Request, s *session) {
 // name and account need from the catalog.
 func gameOf(v Server) games.Template {
 	t, _ := games.ByID(v.Game)
-	if v.Game == games.Custom.ID {
+	if t.Custom() {
 		t.AppID, t.Name = v.AppID, "App "+strconv.Itoa(v.AppID)
 		for _, e := range games.Catalog() {
 			if e.AppID == v.AppID {
@@ -341,7 +341,7 @@ func chosenGame(get func(string) string) (games.Template, int, bool) {
 	if !ok {
 		return t, 0, false
 	}
-	if t.ID != games.Custom.ID {
+	if !t.Custom() {
 		return t, 0, true
 	}
 	app, _ := strconv.Atoi(get("appid"))
@@ -361,7 +361,7 @@ func (w *Web) wizardValues(get func(string) string, d *wizardData) error {
 		return errors.New("Bitte zuerst ein Spiel wählen.")
 	}
 	d.Game, d.AppID = t, app
-	if t.ID == games.Custom.ID && app == 0 {
+	if t.Custom() && app == 0 {
 		return errors.New("Bitte die Steam-App-ID angeben.")
 	}
 	d.Slots = 0

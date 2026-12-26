@@ -57,7 +57,13 @@ func (a *Agent) listBackups(id int64) []proto.Backup {
 }
 
 func dirSize(dir string) (n int64) {
-	_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if rel, rerr := filepath.Rel(dir, p); rerr == nil && err == nil && skipWine(rel) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
 		if err == nil && d.Type().IsRegular() {
 			if i, err := d.Info(); err == nil {
 				n += i.Size()
@@ -157,6 +163,12 @@ func pack(w io.Writer, dir string, total int64, progress func(int)) error {
 	err = fs.WalkDir(root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || p == "." {
 			return err
+		}
+		if skipWine(p) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
 		}
 		info, err := root.Lstat(p)
 		if err != nil {

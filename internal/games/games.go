@@ -56,6 +56,7 @@ type Template struct {
 	Dir      string // working directory inside the server folder
 	AppMod   string // mod of the Half-Life server (app 90)
 	Windows  bool   // the depot is marked as Windows
+	Wine     bool   // a Windows server that runs with Wine
 	Source   string // proto.SourceMinecraft or proto.SourcePaper instead of Steam
 	EULA     string // address of terms the administrator has to accept
 	Packages string // Ubuntu packages the server needs on the slave
@@ -72,6 +73,9 @@ type Form struct {
 func (t Template) HasSlots() bool {
 	return t.SlotFlag != "" || t.SlotSetting != nil || strings.Contains(t.Command, "{SLOTS}")
 }
+
+// Custom says whether the administrator gives the app ID and start command.
+func (t Template) Custom() bool { return t.ID == Custom.ID || t.ID == CustomWindows.ID }
 
 // Steam says whether the game is installed with SteamCMD.
 func (t Template) Steam() bool { return t.Source == "" }
@@ -166,6 +170,7 @@ func init() {
 	Templates = append(Templates, more...)
 	Templates = append(Templates, minecraft...)
 	Templates = append(Templates, catalogTemplates()...)
+	Templates = append(Templates, windowsGames()...)
 	slices.SortStableFunc(Templates, func(a, b Template) int {
 		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 	})
@@ -184,8 +189,10 @@ var Custom = Template{
 }
 
 func ByID(id string) (Template, bool) {
-	if id == Custom.ID {
-		return Custom, true
+	for _, t := range []Template{Custom, CustomWindows} {
+		if t.ID == id {
+			return t, true
+		}
 	}
 	for _, t := range Templates {
 		if t.ID == id {

@@ -52,6 +52,11 @@ func untar(r io.Reader, dir string) error {
 	if err != nil {
 		return err
 	}
+	return extract(gz, dir)
+}
+
+// extract unpacks a tar archive into dir.
+func extract(r io.Reader, dir string) error {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err
 	}
@@ -60,7 +65,7 @@ func untar(r io.Reader, dir string) error {
 		return err
 	}
 	defer root.Close()
-	tr := tar.NewReader(gz)
+	tr := tar.NewReader(r)
 	for {
 		h, err := tr.Next()
 		if errors.Is(err, io.EOF) {
