@@ -73,6 +73,12 @@ func (r serverRow) PlayersText() string {
 	return "–"
 }
 
+// Crashed is true when the server itself ended with an error. Its own log tells
+// more than the install log, and it is meant for the customer too.
+func (r serverRow) Crashed() bool {
+	return r.Status.State == proto.StateError && r.Status.Message == proto.MsgCrashed
+}
+
 func (r serverRow) Working() bool {
 	return r.Status.State == proto.StateInstalling || r.Status.State == proto.StateBusy
 }

@@ -1,7 +1,7 @@
 # Installation auf Ubuntu 24.04
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.15.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.16.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
@@ -18,8 +18,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.15.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.15.0-linux-amd64.tar.gz && cd gsw-0.15.0
+    scp gsw-0.16.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.16.0-linux-amd64.tar.gz && cd gsw-0.16.0
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -68,10 +68,10 @@ Zertifikat und der Browser warnt.
 
 ### 2. Master
 
-    scp gsw-master_0.15.0_amd64.deb root@MASTER-IP:/root/
+    scp gsw-master_0.16.0_amd64.deb root@MASTER-IP:/root/
     ssh root@MASTER-IP
     ss -tlnp | grep ':8443'          # keine Ausgabe = Port ist frei
-    apt install ./gsw-master_0.15.0_amd64.deb
+    apt install ./gsw-master_0.16.0_amd64.deb
     gsw-master setup
     ufw allow 8443/tcp               # nur falls ufw aktiv ist
 
@@ -80,9 +80,9 @@ Port oder Zertifikat änderst du später durch erneutes `gsw-master setup`.
 
 ### 3. Slave (auf jedem Gameserver-Rechner, auch der Master-Rechner ist möglich)
 
-    scp gsw-slave_0.15.0_amd64.deb root@SLAVE-IP:/root/
+    scp gsw-slave_0.16.0_amd64.deb root@SLAVE-IP:/root/
     ssh root@SLAVE-IP
-    apt install ./gsw-slave_0.15.0_amd64.deb
+    apt install ./gsw-slave_0.16.0_amd64.deb
     gsw-slave setup                  # oder: gsw-slave setup --user NAME --listen :9440
 
 `setup` legt den User an (Standard `gameserver`), richtet die Dienste ein und zeigt
@@ -121,7 +121,7 @@ Als User, erst auf jedem Slave-Rechner, dann auf dem Master-Rechner:
 
     export XDG_RUNTIME_DIR=/run/user/$(id -u)
     cp -a ~/.local/share/gsw-master ~/gsw-sicherung-$(date +%F)    # nur auf dem Master
-    tar xzf gsw-0.15.0-linux-amd64.tar.gz && cd gsw-0.15.0
+    tar xzf gsw-0.16.0-linux-amd64.tar.gz && cd gsw-0.16.0
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 
@@ -206,6 +206,23 @@ einem Neustart an.
   man im TeamSpeak-Programm Administrator. Dort werden auch Name, Passwort und Slots eingestellt.
 - **FiveM und RedM:** vor dem ersten Start unter `portal.cfx.re` einen kostenlosen Lizenzschlüssel anlegen und in
   den Einstellungen eintragen. Der Spielport muss für UDP und TCP offen sein.
+
+## Factorio, Hytale, Vintage Story und BeamMP
+
+Der Slave lädt diese Server direkt beim Hersteller. Ein Steam-Zugang ist nicht nötig.
+
+- **Factorio** (UDP): Beim ersten Start entsteht eine Welt. Eigene Spielstände kommen in den Ordner `saves`,
+  geladen wird der neueste. Mods kommen als ZIP in den Ordner `mods`. Der Server meldet sich beim Start bei
+  factorio.com und beendet sich, wenn er die Seite nicht erreicht.
+- **Vintage Story** (UDP und TCP): .NET lädt der Slave in den Serverordner mit. Servername, Slots und Einstellungen
+  gelten ab dem zweiten Start. Ohne weitere Einstellung darf jeder beitreten, der die Adresse kennt. Auf eine Whitelist
+  stellst du unter Einstellungen um. Mods kommen in den Ordner `data/Mods`.
+- **Hytale** (UDP): Der Besitzer braucht ein Hytale-Konto mit dem Spiel. Nach dem ersten Start gibt er in der Konsole
+  `/auth login device` ein, öffnet die angezeigte Adresse und meldet sich an. Danach lädt `/update setup` das Spiel.
+  Steht der Server danach, startet er ihn noch einmal. Verlangt der Server dann wieder eine Anmeldung,
+  gibt er `/auth login device` noch einmal ein. Neue Versionen lädt `/update download`, `/update apply --confirm` spielt sie ein.
+- **BeamMP** (UDP und TCP): Der Besitzer legt unter `keymaster.beammp.com` einen kostenlosen AuthKey an und trägt ihn
+  unter Einstellungen ein. Ein Key gilt für einen Server. Mods kommen als ZIP in den Ordner `Resources/Client`.
 
 ## Modpacks für Minecraft
 

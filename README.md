@@ -12,15 +12,15 @@ Installation: [docs/INSTALL.md](docs/INSTALL.md). Konzept: [docs/Konzept.pdf](do
 ## Bauen und testen (Linux, Go 1.27)
 
     go test ./...
-    packaging/build-deb.sh 0.15.0     # erzeugt dist/*.deb und dist/*.tar.gz
+    packaging/build-deb.sh 0.16.0     # erzeugt dist/*.deb und dist/*.tar.gz
 
 ## Stand: Stufe 9
 
 Vorhanden: beide Logins (Authentifikator für Administratoren Pflicht, für User freiwillig), Accounts mit Rechten pro
 Server, "Passwort vergessen", Slaves mit Name und RAM-Grenze, Einrichtungsassistent mit
 über 120 Spielvorlagen und eigener App-ID, Windows-Server über Wine (zum Beispiel ARK:
-Survival Ascended, V Rising, Enshrouded), Minecraft Java (Vanilla und Paper) samt Java,
-Minecraft Bedrock, TeamSpeak 3 und 6, FiveM und RedM,
+Survival Ascended, V Rising, Enshrouded, SCUM, Icarus), Minecraft Java (Vanilla und Paper) samt Java,
+Minecraft Bedrock, TeamSpeak 3 und 6, FiveM und RedM, Factorio, Hytale, Vintage Story und BeamMP,
 Modpacks von Modrinth, Feed the Beast, Technic und CurseForge (mit Forge, NeoForge, Fabric, Quilt), Installieren, Starten, Stoppen, Live-Konsole mit
 Befehlen, Updates, Backups mit Wiederherstellen und Download, Einstellungsformular mit Gruppen und Suche,
 Config-Editor, Mod-Manager für den Steam Workshop mit Suche (ARK: Survival Evolved, Conan Exiles, Garry's Mod,
@@ -32,7 +32,9 @@ Backup-Kopien per SFTP auf einen zweiten Ort.
 
 Mit echten Servern erprobt sind bisher Counter-Strike 2, ARK: Survival Evolved und Minecraft
 (Vanilla, Paper und Modpacks). Installation, Start und Stopp sind auch mit den echten Servern von
-Minecraft Bedrock, TeamSpeak 3 und TeamSpeak 6 geprüft, FiveM nur bis zur Prüfung des Lizenzschlüssels. CurseForge ist nur gegen einen nachgebauten Dienst getestet. Die übrigen Vorlagen folgen den Startparametern von LinuxGSM.
+Minecraft Bedrock, TeamSpeak 3 und TeamSpeak 6 geprüft, FiveM nur bis zur Prüfung des Lizenzschlüssels.
+Bei Factorio und Vintage Story sind Installation, Start und Stopp mit den echten Servern geprüft, aber ohne Spieler und ohne
+Anmeldung beim Hersteller. Hytale ist nur bis zur Anmeldung geprüft, BeamMP nur bis zur Prüfung des AuthKeys. CurseForge ist nur gegen einen nachgebauten Dienst getestet. Die übrigen Vorlagen folgen den Startparametern von LinuxGSM.
 Die Windows-Vorlagen folgen den Startparametern der [Pelican-Eggs](https://github.com/pelican-eggs/games-steamcmd)
 (MIT-Lizenz). Wine selbst ist mit einem kleinen Windows-Testserver geprüft, noch mit keinem dieser Spiele.
 

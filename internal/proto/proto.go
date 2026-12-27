@@ -10,6 +10,10 @@ const (
 	StateError      = "error"
 )
 
+// MsgCrashed goes with StateError when the server itself ended with an error,
+// not a task such as an installation.
+const MsgCrashed = "Der Server hat sich mit einem Fehler beendet, siehe Protokoll"
+
 type Info struct {
 	Version    string `json:"version"`
 	Hostname   string `json:"hostname"`
@@ -137,6 +141,10 @@ const (
 	SourceTeamSpeak  = "teamspeak"
 	SourceTeamSpeak6 = "teamspeak6"
 	SourceFiveM      = "fivem"
+	SourceBeamMP     = "beammp"
+	SourceFactorio   = "factorio"
+	SourceVintage    = "vintagestory"
+	SourceHytale     = "hytale"
 )
 
 // ModpackRequest installs a Minecraft modpack, or removes it again.

@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bufio"
 	"compress/bzip2"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -46,7 +47,7 @@ type platform struct {
 	keep   []string // files of the customer that an update must not replace
 	clear  string   // folder that belongs only to the program
 	binary string   // zip archives lose the mode
-	finish func(ctx context.Context, root *os.Root, say func(string, ...any)) error
+	finish func(ctx context.Context, a *Agent, root *os.Root, say func(string, ...any)) error
 }
 
 var platforms = map[string]platform{
@@ -55,6 +56,10 @@ var platforms = map[string]platform{
 	proto.SourceTeamSpeak:  {find: findTeamSpeak, kind: "tar.bz2", strip: true},
 	proto.SourceTeamSpeak6: {find: findTeamSpeak6, kind: "tar.xz"},
 	proto.SourceFiveM:      {find: findFiveM, kind: "tar.xz", clear: "alpine", finish: addFiveMData},
+	proto.SourceBeamMP:     {find: findBeamMP, kind: "file", binary: "BeamMP-Server"},
+	proto.SourceFactorio:   {find: findFactorio, kind: "tar.xz", strip: true, clear: "data", finish: addFactorioStart},
+	proto.SourceVintage:    {find: findVintageStory, kind: "tar.gz", clear: "assets", finish: addVintageStart},
+	proto.SourceHytale:     {find: findHytale, kind: "file", binary: "HytaleServer.jar", finish: addHytaleStart},
 }
 
 func findBedrock(ctx context.Context, version string) (string, download, error) {
@@ -132,7 +137,7 @@ func findFiveM(ctx context.Context, version string) (string, download, error) {
 }
 
 // addFiveMData adds the basic resources, but never replaces them.
-func addFiveMData(ctx context.Context, root *os.Root, say func(string, ...any)) error {
+func addFiveMData(ctx context.Context, _ *Agent, root *os.Root, say func(string, ...any)) error {
 	if _, err := root.Lstat("resources"); err == nil {
 		return nil
 	}
@@ -228,13 +233,27 @@ func (a *Agent) unpackPlatform(ctx context.Context, id int64, p platform, req pr
 		}
 	}
 	if p.finish != nil {
-		return p.finish(ctx, root, say)
+		return p.finish(ctx, a, root, say)
 	}
 	return nil
 }
 
 func (p platform) unpack(f *os.File, dir string, root *os.Root) error {
 	switch p.kind {
+	case "file":
+		_ = root.Remove(p.binary) // it may be a link
+		out, err := root.OpenFile(p.binary, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o750)
+		if err != nil {
+			return err
+		}
+		_, err = io.Copy(out, f)
+		return errors.Join(err, out.Close())
+	case "tar.gz":
+		z, err := gzip.NewReader(bufio.NewReader(f))
+		if err != nil {
+			return err
+		}
+		return extract(z, dir, p.strip)
 	case "zip":
 		st, err := f.Stat()
 		if err != nil {

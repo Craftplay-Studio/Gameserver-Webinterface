@@ -256,7 +256,7 @@ func (a *Agent) status(id int64) proto.ServerStatus {
 				s.Players, s.Slots, _ = queryPlayers(port, 300*time.Millisecond)
 			}
 		case proto.StateError:
-			s.Message = "Der Server hat sich mit einem Fehler beendet, siehe Protokoll"
+			s.Message = proto.MsgCrashed
 		}
 	}
 	if last != nil { // the last task failed

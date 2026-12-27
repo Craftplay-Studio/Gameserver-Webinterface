@@ -117,7 +117,11 @@ func TestSettingsFitTheSamples(t *testing.T) {
 			seen[k] = true
 			if f.File != "" {
 				if content, ok := files[f.File]; ok {
-					if _, err := settings.Set(f.Format, content, f.Section, f.Key, "1"); err != nil {
+					value := "1"
+					if len(f.Options) > 0 {
+						value, _, _ = strings.Cut(f.Options[0], "|")
+					}
+					if _, err := settings.Set(f.Format, content, f.Section, f.Key, value); err != nil {
 						t.Errorf("%s: %s: %v", g.ID, f.Key, err)
 					}
 				}

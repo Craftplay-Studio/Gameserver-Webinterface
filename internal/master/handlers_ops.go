@@ -169,7 +169,7 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 	switch d.Tab {
 	case "":
 		// The install log shows paths and Steam output, so it is for admins only.
-		if admin && (v.Working() || v.Status.State == proto.StateError || q.Get("log") == "install") {
+		if admin && (v.Working() || v.Status.State == proto.StateError && !v.Crashed() || q.Get("log") == "install") {
 			d.LogKind = "install"
 		}
 		if v.Perm.Console && online {

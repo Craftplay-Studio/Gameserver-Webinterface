@@ -279,5 +279,31 @@ func windowsGames() []Template {
 				t.config(file, settings.Ini, "")
 				t.Init = append(t.Init, proto.InitFile{Path: file, CopyFrom: "SNM2020/Content/Docs/Dedicated-Server-Game.ini"})
 			}),
+		unrealWindows("scum", "SCUM", "SCUM", "SCUMServer.exe", 3792580, 64, 16384,
+			[]PortDef{udp("PORT", "Spielport, auch die zwei folgenden", 7777), query(27015)}, `-Port={PORT} -QueryPort={QUERYPORT} -MaxPlayers=64 -log`, func(t *Template) {
+				file := winConfig("SCUM", "ServerSettings.ini")
+				t.DiskGB, t.SlotFlag, t.NeedsSecret = 25, "-MaxPlayers=", false
+				t.config(file, settings.Ini, "")
+				t.Files = append(t.Files, winConfig("SCUM", "AdminUsers.ini"), winConfig("SCUM", "WhitelistedUsers.ini"), winConfig("SCUM", "BannedUsers.ini"))
+				t.Fields = []Field{
+					{Key: "scum.ServerName", Label: "Servername im Spiel", Format: settings.Ini, File: file, Section: "General"},
+					{Key: "scum.ServerDescription", Label: "Beschreibung", Format: settings.Ini, File: file, Section: "General"},
+					{Key: "scum.ServerPassword", Label: "Server-Passwort", Format: settings.Ini, File: file, Section: "General"},
+				}
+				t.Note = "Die Einstellungen erscheinen nach dem ersten Start. Zum direkten Beitreten geben Spieler den Spielport plus 2 an, bei 7777 also 7779. Admins stehen mit ihrer SteamID64 in AdminUsers.ini, eine pro Zeile."
+			}),
+		unrealWindows("icarus", "Icarus", "Icarus", "IcarusServer-Win64-Shipping.exe", 2089300, 8, 12288,
+			[]PortDef{game(17777), query(27015)}, `"-SteamServerName={NAME}" -PORT={PORT} -QueryPort={QUERYPORT} "-UserDir={WDIR}\userdata" -Log`, func(t *Template) {
+				file := "userdata/Saved/Config/WindowsServer/ServerSettings.ini"
+				t.DiskGB, t.LogFile = 20, "userdata/Saved/Logs/Icarus.log"
+				t.config(file, settings.Ini, "icarus.ini")
+				t.SlotSetting = slot(file, settings.Ini, "MaxPlayers")
+				t.Fields = []Field{
+					{Key: "-SteamServerName=", Label: "Servername im Spiel", Format: Prefix},
+					in(settings.Ini, file, "JoinPassword", "Server-Passwort"),
+					in(settings.Ini, file, "AdminPassword", "Admin-Passwort"),
+				}
+				t.Note = "Höchstens 8 Spieler. Eine Mission legst du nach dem Beitreten im Spiel an. Als Admin meldest du dich im Chat mit /AdminLogin und dem Admin-Passwort an."
+			}),
 	}
 }

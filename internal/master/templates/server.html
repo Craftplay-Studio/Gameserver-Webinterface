@@ -15,7 +15,7 @@
     {{end}}
   {{end}}
 </div>
-{{if .D.Status.Message}}<div class="msg {{if eq .D.Status.State "error"}}err{{else}}warn{{end}}" style="margin-top:12px">{{if or (eq .Area "admin") .D.Working}}{{.D.Status.Message}}{{else}}Die letzte Aufgabe ist fehlgeschlagen, bitte den Administrator informieren.{{end}}</div>{{end}}
+{{if .D.Status.Message}}<div class="msg {{if eq .D.Status.State "error"}}err{{else}}warn{{end}}" style="margin-top:12px">{{if or (eq .Area "admin") .D.Working .D.Crashed}}{{.D.Status.Message}}{{else}}Die letzte Aufgabe ist fehlgeschlagen, bitte den Administrator informieren.{{end}}</div>{{end}}
 <nav class="tabs">{{range .D.Tabs}}<a href="{{$base}}{{if .Value}}?tab={{.Value}}{{end}}" {{if eq .Value $.D.Tab}}class="on"{{end}}>{{.Label}}</a>{{end}}</nav>
 
 {{if eq .D.Tab ""}}

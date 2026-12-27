@@ -42,6 +42,7 @@ func TestMoreFormats(t *testing.T) {
 		{Lua, "  Max = 10,\n", "", "Max", "20", "  Max = 20,\n"},
 		{Colon, "name : \"x\" // hi\n", "", "name", "y", "name : \"y\" // hi\n"},
 		{JSON, `{"game":{"name":"a","max":3,"on":true}}`, "", "game.max", "12", `{"game":{"name":"a","max":12,"on":true}}`},
+		{JSON, `{"Password": null}`, "", "Password", "x", `{"Password": "x"}`},
 		{JSON, `{"game":{"name":"a <b>"}}`, "", "game.name", `<c>`, `{"game":{"name":"<c>"}}`},
 	} {
 		got, err := Set(c.format, c.content, c.section, c.key, c.value)

@@ -7,7 +7,13 @@ import (
 
 // Servers that come from their maker and not from Steam.
 
-const cfxCfg = "server.cfg"
+const (
+	cfxCfg      = "server.cfg"
+	beamCfg     = "ServerConfig.toml"
+	factorioCfg = "server-settings.json"
+	vintageCfg  = "data/serverconfig.json"
+	hytaleCfg   = "Server/config.json"
+)
 
 var platforms = []Template{
 	{
@@ -38,6 +44,83 @@ var platforms = []Template{
 		tcp("QUERYPORT", "ServerQuery-Port (SSH)", 10022), "logs"),
 	cfx("fivem", "FiveM (GTA V)", "gta5"),
 	cfx("redm", "RedM (Red Dead Redemption 2)", "rdr3"),
+	{
+		ID: "beammp", Name: "BeamMP (BeamNG.drive)", Short: "BM", Color: "#c05a1a", Source: proto.SourceBeamMP,
+		Ports:      []PortDef{udp("PORT", "Spielport, auch TCP", 30814)},
+		DefaultRAM: 1024, DiskGB: 1,
+		Command: "./BeamMP-Server --port={PORT}",
+		Console: true, Stop: "exit",
+		Files:        []string{beamCfg},
+		Init:         []proto.InitFile{initial(beamCfg, "beammp.toml")},
+		DefaultSlots: 8, SlotSetting: slot(beamCfg, settings.SQM, "MaxPlayers"),
+		Fields: []Field{
+			in(settings.SQM, beamCfg, "AuthKey", "AuthKey (keymaster.beammp.com)"),
+			in(settings.SQM, beamCfg, "Name", "Servername im Spiel"),
+			in(settings.SQM, beamCfg, "Description", "Beschreibung"),
+			in(settings.SQM, beamCfg, "Map", "Karte"),
+			{Key: "MaxCars", Label: "Autos pro Spieler", Format: settings.SQM, File: beamCfg, Number: true},
+			{Key: "Private", Label: "In der Serverliste verstecken", Format: settings.SQM, File: beamCfg, Options: []string{"false|Nein", "true|Ja"}},
+		},
+		Note: "Vor dem ersten Start trägt der Besitzer in den Einstellungen seinen kostenlosen AuthKey ein. Er bekommt ihn unter keymaster.beammp.com, ein Key gilt für einen Server. Mods kommen als ZIP in den Ordner Resources/Client. Der Spielport muss für UDP und TCP offen sein.",
+	},
+	{
+		ID: "factorio", Name: "Factorio", Short: "FA", Color: "#b5651d", Source: proto.SourceFactorio,
+		Ports:      []PortDef{udp("PORT", "Spielport", 34197)},
+		DefaultRAM: 2048, DiskGB: 3,
+		Command:      "/bin/sh gsw-start.sh --port {PORT} --server-settings server-settings.json --server-adminlist server-adminlist.json",
+		Console:      true,
+		Files:        []string{factorioCfg, "server-adminlist.json"},
+		Init:         []proto.InitFile{initial(factorioCfg, "factorio.json"), {Path: "server-adminlist.json", Content: "[]\n"}},
+		DefaultSlots: 10, SlotSetting: slot(factorioCfg, settings.JSON, "max_players"),
+		Forms: []Form{{File: factorioCfg, Format: settings.JSON}},
+		Fields: []Field{
+			in(settings.JSON, factorioCfg, "name", "Servername im Spiel"),
+			in(settings.JSON, factorioCfg, "description", "Beschreibung"),
+			in(settings.JSON, factorioCfg, "game_password", "Server-Passwort"),
+			{Key: "visibility.public", Label: "In der öffentlichen Serverliste zeigen", Format: settings.JSON, File: factorioCfg, Options: []string{"false|Nein", "true|Ja"}},
+			in(settings.JSON, factorioCfg, "username", "Factorio-Benutzername (für die Serverliste)"),
+			in(settings.JSON, factorioCfg, "token", "Factorio-Token (für die Serverliste)"),
+		},
+		Note: "Beim ersten Start wird eine Welt angelegt. Eigene Spielstände kommen in den Ordner saves, geladen wird der neueste. Mods kommen als ZIP in den Ordner mods. Für die öffentliche Serverliste trägt der Besitzer seinen Benutzernamen und Token von factorio.com ein, sonst treten Spieler über IP und Port bei.",
+	},
+	{
+		ID: "vintage", Name: "Vintage Story", Short: "VS", Color: "#6b5a3a", Source: proto.SourceVintage,
+		Ports:      []PortDef{udp("PORT", "Spielport, auch TCP", 42420)},
+		DefaultRAM: 4096, DiskGB: 3,
+		Command: "/bin/sh gsw-start.sh --port {PORT}",
+		Env:     []string{"DOTNET_ROOT={DIR}/dotnet", "DOTNET_CLI_TELEMETRY_OPTOUT=1", "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1"},
+		Console: true, Stop: "/stop",
+		Files:        []string{vintageCfg},
+		PortSettings: []PortSetting{put("PORT", vintageCfg, settings.JSON, "Port")},
+		DefaultSlots: 16, SlotSetting: slot(vintageCfg, settings.JSON, "MaxClients"),
+		Forms: []Form{{File: vintageCfg, Format: settings.JSON}},
+		Fields: []Field{
+			in(settings.JSON, vintageCfg, "ServerName", "Servername im Spiel"),
+			in(settings.JSON, vintageCfg, "ServerDescription", "Beschreibung"),
+			in(settings.JSON, vintageCfg, "Password", "Server-Passwort"),
+			in(settings.JSON, vintageCfg, "WelcomeMessage", "Begrüßung"),
+			{Key: "AdvertiseServer", Label: "In der öffentlichen Serverliste zeigen", Format: settings.JSON, File: vintageCfg, Options: []string{"false|Nein", "true|Ja"}},
+			{Key: "WhitelistMode", Label: "Wer beitreten darf", Format: settings.JSON, File: vintageCfg, Options: []string{"1|Alle", "2|Nur Spieler von der Whitelist"}},
+		},
+		Note: "Die Einstellungen erscheinen nach dem ersten Start. Slots und Servername gelten ab dem zweiten Start. Mods kommen in den Ordner data/Mods. Zum Admin machst du dich in der Konsole mit /op Spielername, sobald du einmal auf dem Server warst. Der Spielport muss für UDP und TCP offen sein.",
+	},
+	{
+		ID: "hytale", Name: "Hytale", Short: "HY", Color: "#3f7fa6", Source: proto.SourceHytale,
+		Ports:      []PortDef{udp("PORT", "Spielport", 5520)},
+		DefaultRAM: 6144, DiskGB: 10,
+		Command:      "/bin/sh gsw-start.sh --bind 0.0.0.0:{PORT}",
+		Env:          []string{"PATH={DIR}/java/bin:/usr/bin:/bin", "JAVA_HOME={DIR}/java", "JDK_JAVA_OPTIONS=-Xmx{HEAP}M"},
+		Console:      true,
+		Files:        []string{hytaleCfg, "jvm.options", "Server/whitelist.json", "Server/permissions.json"},
+		DefaultSlots: 20, SlotSetting: slot(hytaleCfg, settings.JSON, "MaxPlayers"),
+		Forms: []Form{{File: hytaleCfg, Format: settings.JSON}},
+		Fields: []Field{
+			in(settings.JSON, hytaleCfg, "ServerName", "Servername im Spiel"),
+			in(settings.JSON, hytaleCfg, "MOTD", "Begrüßung"),
+			in(settings.JSON, hytaleCfg, "Password", "Server-Passwort"),
+		},
+		Note: "Der Besitzer braucht ein Hytale-Konto mit dem Spiel. Beim ersten Start in der Konsole /auth login device eingeben, die angezeigte Adresse öffnen und sich anmelden, danach /update setup. Das lädt das Spiel. Steht der Server danach, ihn noch einmal starten. Updates lädt später /update download, danach /update apply --confirm.",
+	},
 }
 
 func teamspeak(id, name, source, command string, query PortDef, logs string) Template {

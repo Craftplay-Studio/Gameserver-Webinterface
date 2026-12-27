@@ -1,0 +1,22 @@
+# Hilfe zu allen Werten: https://docs.beammp.com/server/server-maintenance/
+# Den AuthKey bekommst du kostenlos unter https://keymaster.beammp.com/
+[Misc]
+ImScaredOfUpdates = true
+UpdateReminderTime = "30d"
+
+[General]
+AuthKey = ""
+Name = "{NAME}"
+Description = "BeamMP-Server"
+Tags = "Freeroam"
+Private = false
+MaxPlayers = 8
+MaxCars = 1
+Map = "/levels/gridmap_v2/info.json"
+AllowGuests = true
+LogChat = true
+InformationPacket = true
+Debug = false
+IP = "0.0.0.0"
+Port = 30814
+ResourceFolder = "Resources"
