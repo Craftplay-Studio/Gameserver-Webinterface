@@ -199,6 +199,11 @@ func readConfig(dir, p string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return readText(dir, p)
+}
+
+// readText reads any text file below dir.
+func readText(dir, p string) (string, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return "", err

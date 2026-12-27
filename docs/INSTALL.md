@@ -1,7 +1,7 @@
 # Installation auf Ubuntu 24.04
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.18.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.19.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
@@ -18,8 +18,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.18.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.18.0-linux-amd64.tar.gz && cd gsw-0.18.0
+    scp gsw-0.19.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.19.0-linux-amd64.tar.gz && cd gsw-0.19.0
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -68,10 +68,10 @@ Zertifikat und der Browser warnt.
 
 ### 2. Master
 
-    scp gsw-master_0.18.0_amd64.deb root@MASTER-IP:/root/
+    scp gsw-master_0.19.0_amd64.deb root@MASTER-IP:/root/
     ssh root@MASTER-IP
     ss -tlnp | grep ':8443'          # keine Ausgabe = Port ist frei
-    apt install ./gsw-master_0.18.0_amd64.deb
+    apt install ./gsw-master_0.19.0_amd64.deb
     gsw-master setup
     ufw allow 8443/tcp               # nur falls ufw aktiv ist
 
@@ -80,9 +80,9 @@ Port oder Zertifikat änderst du später durch erneutes `gsw-master setup`.
 
 ### 3. Slave (auf jedem Gameserver-Rechner, auch der Master-Rechner ist möglich)
 
-    scp gsw-slave_0.18.0_amd64.deb root@SLAVE-IP:/root/
+    scp gsw-slave_0.19.0_amd64.deb root@SLAVE-IP:/root/
     ssh root@SLAVE-IP
-    apt install ./gsw-slave_0.18.0_amd64.deb
+    apt install ./gsw-slave_0.19.0_amd64.deb
     gsw-slave setup                  # oder: gsw-slave setup --user NAME --listen :9440
 
 `setup` legt den User an (Standard `gameserver`), richtet die Dienste ein und zeigt
@@ -121,7 +121,7 @@ Als User, erst auf jedem Slave-Rechner, dann auf dem Master-Rechner:
 
     export XDG_RUNTIME_DIR=/run/user/$(id -u)
     cp -a ~/.local/share/gsw-master ~/gsw-sicherung-$(date +%F)    # nur auf dem Master
-    tar xzf gsw-0.18.0-linux-amd64.tar.gz && cd gsw-0.18.0
+    tar xzf gsw-0.19.0-linux-amd64.tar.gz && cd gsw-0.19.0
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 
@@ -237,6 +237,26 @@ Der Slave lädt diese Server direkt beim Hersteller. Ein Steam-Zugang ist nicht 
 - Nach einem Neustart wartet der Server bis zu einer Minute, bis seine Ports wieder frei sind.
 - Der Slave lädt Trackmania (2020) von `nadeo-download.cdn.ubi.com` und Nations Forever von `files2.trackmaniaforever.com`
   (mit fester Prüfsumme, weil es dort kein HTTPS gibt).
+
+### Extras und Rekorde
+
+- Der Reiter „Extras“ enthält Begrüßung, Fenster, wechselnde Infotexte, eigene Chat-Befehle, Buttons, Banner, Musik,
+  Strecken-Mods (nur Forever), Quiz, Lotterie und K.-o.-Cup (beide nur Forever), Buttons zu den anderen Servern desselben Besitzers und eine
+  öffentliche Seite. Das alles zeigt der Slave selbst an, dafür muss nichts installiert werden.
+- **Webserver**: Bilder, Musik und die öffentliche Seite liefert der Slave aus. Er startet den Webserver beim ersten Speichern von selbst
+  und nimmt den ersten freien Port ab 8090. Der Port steht unter „Extras“ und **muss in der Firewall für TCP offen sein**. Er gilt für alle
+  Trackmania-Server des Slaves und bleibt gleich. Ausgegeben werden nur Bilder, Musik und ZIP aus dem Ordner `gsw-web` der Server.
+- **Controller**: Für Nations Forever gibt es Trakman und XAseco (einer läuft, umschalten geht jederzeit), für Trackmania (2020) PyPlanet.
+  Der Slave lädt die Programme samt PostgreSQL, MariaDB, PHP, Node.js und Python in den Ordner `tools` seines Datenordners, ohne root und ohne
+  etwas am System zu ändern. Das braucht auf dem Slave einmalig bis zu 1 GB Platz. Jeder Server hat seine eigene Datenbank in seinem Ordner `controller`, sie ist in Backups
+  und Umzügen enthalten und hat keinen offenen Port. Ein Controller braucht mit Datenbank etwa 100 bis 250 MB RAM, gib dem Server also mindestens 1 GB.
+- Unter „Administratoren im Spiel“ stehen die Logins der Spieler, die den Controller im Spiel bedienen dürfen.
+- Dedimania (weltweite Rekorde) braucht einen Server-Login und seinen Code. Ob Dedimania und ManiaKarma noch Daten annehmen, haben wir nicht geprüft.
+- Eigene Plugins für XAseco kommen in den Ordner `controller/xaseco/plugins` und lassen sich danach unter „Extras“ einschalten. Sehr alte
+  Plugins laufen nicht mit PHP 8.
+- Der Reiter „Rekorde“ zeigt Bestzeiten, Spieler und Maps, solange der Server mit Controller läuft.
+- Der Slave lädt von `archive.ubuntu.com`, `nodejs.org`, `github.com` und `pypi.org`.
+- Nach dem Umzug auf einen anderen Slave den Controller dort einmal neu installieren, die Rekorde bleiben.
 
 ## tModLoader, Luanti, open.mp, Multi Theft Auto und Path of Titans
 

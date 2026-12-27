@@ -138,3 +138,8 @@ details.group[open]>summary{margin-bottom:14px}
 #screen{margin-top:12px;max-width:1024px;background:#000;border:1px solid var(--line,#8886);border-radius:8px;overflow:hidden;cursor:default}
 #screen img{display:block;width:100%;height:auto;aspect-ratio:4/3}
 #screen:focus-visible{outline:3px solid var(--accent,#3b82f6);outline-offset:2px}
+
+.tmview{margin:0 0 14px}.tmview svg{display:block;width:100%;max-width:420px;border-radius:12px}
+.tmbutton{border:1px solid var(--line);border-radius:14px;margin:0 0 12px;padding:10px 14px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 14px}
+.tmbutton legend{font-size:12.5px;color:var(--mut);padding:0 6px}.tmbutton .wide{grid-column:1/-1}
+.tmtext{background:#22303a;color:#fff;border-radius:10px;padding:6px 12px;margin-top:6px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}

@@ -230,6 +230,8 @@ type StartRequest struct {
 	Cluster string `json:"cluster,omitempty"`
 	// Screen gives the server a screen that the customer can use.
 	Screen bool `json:"screen,omitempty"`
+	// Host is the address of the slave for players.
+	Host string `json:"host,omitempty"`
 }
 
 // ScreenInput is what the customer does on the screen of a server. A click has

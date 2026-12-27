@@ -12,7 +12,7 @@ Installation: [docs/INSTALL.md](docs/INSTALL.md). Konzept: [docs/Konzept.pdf](do
 ## Bauen und testen (Linux, Go 1.27)
 
     go test ./...
-    packaging/build-deb.sh 0.18.0     # erzeugt dist/*.deb und dist/*.tar.gz
+    packaging/build-deb.sh 0.19.0     # erzeugt dist/*.deb und dist/*.tar.gz
 
 ## Stand: Stufe 10
 
@@ -23,6 +23,7 @@ Survival Ascended, V Rising, Enshrouded, SCUM, Icarus), Minecraft Java (Vanilla 
 Minecraft Bedrock, TeamSpeak 3 und 6, FiveM und RedM, Factorio, Hytale, Vintage Story und BeamMP,
 Landwirtschafts-Simulator 22 und 25 (das Spiel lädt der Besitzer hoch),
 Trackmania (2020) und Trackmania Nations Forever mit eigener Seite für Maps, Modi und Spieler samt Suche bei Trackmania Exchange,
+dazu eigene Texte, Buttons, Banner, Musik, Quiz und K.-o.-Cup im Spiel, die Controller Trakman, XAseco und PyPlanet mit Datenbank, Rekorde und eine öffentliche Seite,
 Romestead, VEIN, Nightingale, Smalland, ASKA, Sunkenland, Path of Titans, tModLoader, Luanti, open.mp und Multi Theft Auto,
 Modpacks von Modrinth, Feed the Beast, Technic und CurseForge (mit Forge, NeoForge, Fabric, Quilt), Installieren, Starten, Stoppen, Live-Konsole mit
 Befehlen, Updates, Backups mit Wiederherstellen und Download, Einstellungsformular mit Gruppen und Suche,
@@ -38,7 +39,7 @@ Mit echten Servern erprobt sind bisher Counter-Strike 2, ARK: Survival Evolved u
 Minecraft Bedrock, TeamSpeak 3 und TeamSpeak 6 geprüft, FiveM nur bis zur Prüfung des Lizenzschlüssels.
 Bei Factorio und Vintage Story sind Installation, Start und Stopp mit den echten Servern geprüft, aber ohne Spieler und ohne
 Anmeldung beim Hersteller. Hytale ist nur bis zur Anmeldung geprüft, BeamMP nur bis zur Prüfung des AuthKeys.
-Beide Trackmania-Server, tModLoader, Luanti und Multi Theft Auto sind mit den echten Servern über das Webinterface geprüft, Trackmania nur im lokalen Netz ohne Server-Login.
+Beide Trackmania-Server, tModLoader, Luanti und Multi Theft Auto sind mit den echten Servern über das Webinterface geprüft, Trackmania nur im lokalen Netz ohne Server-Login und ohne Spieler: Das Aussehen von Buttons, Fenstern und Banner ist noch nicht im Spiel selbst angesehen worden.
 Von open.mp ist der echte Server gestartet worden, Path of Titans ist nur bis zur Prüfung des Tokens geprüft.
 Romestead, VEIN, Nightingale, Smalland, ASKA und Sunkenland folgen den Anleitungen und sind noch nicht mit den echten Servern geprüft.
 Der Landwirtschafts-Simulator ist nur mit einem Ersatzprogramm und einem echten Inno-Setup-Installer geprüft, noch nicht mit dem Spiel. CurseForge ist nur gegen einen nachgebauten Dienst getestet. Die übrigen Vorlagen folgen den Startparametern von LinuxGSM.

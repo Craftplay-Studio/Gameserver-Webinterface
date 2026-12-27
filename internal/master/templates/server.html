@@ -256,6 +256,149 @@
 {{end}}
 {{end}}{{end}}
 
+{{if eq .D.Tab "extras"}}{{$act := printf "%s/extras" $base}}{{with .D.Extras}}
+{{if not .Choices}}<div class="box">Der Slave ist gerade nicht erreichbar.</div>{{else}}
+{{if .Problem}}<div class="msg warn">Das Spiel meldet: {{.Problem}}</div>{{end}}
+{{if and $.D.Running (not .Online)}}<div class="msg warn">Der Server startet noch oder hat noch keine Extras. Nach dem ersten Speichern dauert es ein paar Sekunden.</div>{{end}}
+<div class="box">
+  <h2 style="margin-top:0">Controller im Spiel</h2>
+  <p class="sub">Ein Controller speichert Rekorde und bringt Anzeigen und Chat-Befehle ins Spiel. Programme und Datenbank richtet der Slave von selbst ein. Es läuft immer nur einer, die Rekorde der anderen bleiben erhalten.</p>
+  {{if .Missing}}<div class="msg warn">Auf diesem Slave fehlen die Programme für {{.Name}}. Bitte neu installieren, die Rekorde bleiben erhalten.</div>{{end}}
+  <div class="cols">
+  {{$d := .}}{{range .Choices}}<div class="box"><b>{{.Name}}</b> {{if eq .ID $d.Controller}}<span class="st ok">Installiert</span>{{end}}<p class="hint">{{.Text}}</p>
+    <form class="inline" method="post" action="{{$act}}"><input type="hidden" name="name" value="{{.ID}}"><button {{if ne .ID $d.Controller}}class="p"{{end}} name="part" value="controller" {{if $.D.Working}}disabled{{end}}>{{if eq .ID $d.Controller}}Neu installieren{{else}}Installieren{{end}}</button>
+    {{if eq .ID $d.Controller}}<button class="r" name="part" value="remove" {{if $.D.Working}}disabled{{end}}>Entfernen</button>{{end}}</form></div>{{end}}
+  </div>
+  {{if .Controller}}
+  <form method="post" action="{{$act}}">
+    <h2>Funktionen von {{.Name}}</h2>
+    <div class="cols">{{range $i, $p := .Plugins}}<div><input type="hidden" name="known" value="{{.ID}}"><label class="inline"><input type="checkbox" name="on" value="{{.ID}}" {{if .On}}checked{{end}}>{{.Label}}</label></div>{{end}}</div>
+    <div class="cols" style="margin-top:14px">
+      <div class="f"><label for="tadmins">Administratoren im Spiel (Logins, durch Komma getrennt)</label><input id="tadmins" name="admins" value="{{range $i, $a := .Admins}}{{if $i}}, {{end}}{{$a}}{{end}}" autocomplete="off">
+        <div class="hint">{{if .Forever}}Der Login ist der Anmeldename im Spiel, nicht der angezeigte Name.{{else}}Der Login steht im Tab „Maps und Modi“ bei den Spielern.{{end}}</div></div>
+      {{if .Forever}}<div class="f"><label for="tdedi">Code für Dedimania</label><input id="tdedi" name="dedimania" value="{{.Dedimania}}" autocomplete="off">
+        <div class="hint">Das ist der Community-Code des Server-Logins von der Player Page. Ohne ihn bleibt Dedimania aus.</div></div>{{end}}
+    </div>
+    {{if .NoLogin}}<p class="hint">Für Dedimania muss unter „Einstellungen“ ein Server-Login eingetragen sein.</p>{{end}}
+    {{if eq .Controller "xaseco"}}<p class="hint">Eigene Plugins: die PHP-Dateien in den Ordner <span class="mono">controller/xaseco/plugins</span> hochladen, danach erscheinen sie hier als Schalter. Zusätzliche XML-Dateien gehören nach <span class="mono">controller/xaseco</span>.</p>{{end}}
+    <button class="p" name="part" value="switches">Speichern</button>
+  </form>
+  {{if .Log}}<details style="margin-top:14px"><summary>Protokoll von {{.Name}}</summary><pre class="con">{{range .Log}}{{.}}
+{{end}}</pre></details>{{end}}
+  {{end}}
+</div>
+
+<form method="post" action="{{$act}}" class="box">
+  <h2 style="margin-top:0">Texte</h2>
+  <p class="sub">Farben wie im Spiel: <span class="mono">$f00</span> rot, <span class="mono">$0f0</span> grün, <span class="mono">$ff0</span> gelb, <span class="mono">$o</span> fett, <span class="mono">$s</span> Schatten, <span class="mono">$z</span> normal, <span class="mono">$l[https://…]Text$l</span> Link. Platzhalter: <span class="mono">{spieler} {server} {map} {anzahl}</span></p>
+  <div class="cols">
+    <div class="f"><label for="xwelcome">Begrüßung im Chat, nur für den neuen Spieler</label><input id="xwelcome" name="welcome" value="{{.Welcome}}" maxlength="500" data-tm placeholder="$ff0Willkommen {spieler} auf {server}"></div>
+    <div class="f"><label for="xjoin">Wenn jemand beitritt, für alle</label><input id="xjoin" name="join" value="{{.Join}}" maxlength="500" data-tm></div>
+    <div class="f"><label for="xleave">Wenn jemand geht, für alle</label><input id="xleave" name="leave" value="{{.Leave}}" maxlength="500" data-tm></div>
+  </div>
+  <div class="f"><label for="xwindow">Fenster beim Beitreten, zum Beispiel für Regeln</label><textarea id="xwindow" name="window" maxlength="2000" data-tm>{{.Window}}</textarea></div>
+  <div class="cols">
+    <div class="f"><label for="xmessages">Wechselnde Infotexte im Chat, einer je Zeile</label><textarea id="xmessages" name="messages" data-tm>{{.Lines .Messages}}</textarea>
+      <label for="xevery" style="margin-top:8px">Abstand in Minuten</label><input id="xevery" type="number" name="every" min="1" max="1440" value="{{if .Every}}{{.Every}}{{else}}5{{end}}"></div>
+    <div class="f"><label for="xcommands">Eigene Chat-Befehle mit Antwort, einer je Zeile</label><textarea id="xcommands" name="commands" placeholder="discord = Komm auf https://discord.gg/…&#10;regeln = Fair fahren | Kein Spam">{{.Pairs .Commands}}</textarea>
+      <div class="hint">Spieler schreiben <span class="mono">/discord</span> und bekommen die Antwort. Ein senkrechter Strich beginnt eine neue Zeile.</div></div>
+  </div>
+  <button class="p" name="part" value="texts">Texte speichern</button>
+</form>
+
+<div class="box">
+  <h2 style="margin-top:0">Bilder, Musik und Strecken-Mods</h2>
+  <form method="post" action="{{$base}}/upload?web=1" enctype="multipart/form-data" class="row">
+    <input type="file" name="files" multiple required accept=".png,.jpg,.jpeg,.dds,.ogg,.mux,.zip" aria-label="Dateien" style="flex:1;width:auto"><button class="p">Hochladen</button>
+  </form>
+  <p class="hint">Bilder als PNG, JPG oder DDS, Musik als OGG oder MUX, Strecken-Mods als ZIP. Die Spieler laden die Dateien vom Webserver des Slaves, je kleiner, desto schneller.</p>
+  {{if .WebPort}}<p>Der Webserver läuft auf Port <b>{{.WebPort}}</b> (TCP). <span class="hint">Der Port muss in der Firewall des Slaves frei sein, sonst sehen Spieler keine Bilder und hören keine Musik.</span></p>{{else}}<p class="hint">Der Webserver startet beim ersten Speichern und nimmt sich selbst einen freien Port ab 8090.</p>{{end}}
+  {{if .Files}}<details><summary>Dateien ({{len .Files}})</summary><table>{{range .Files}}<tr><td>{{.Name}}</td><td>{{size .Size}}</td><td class="acts"><form method="post" action="{{$act}}"><input type="hidden" name="file" value="{{.Name}}"><button class="r" name="part" value="file-delete">Löschen</button></form></td></tr>{{end}}</table></details>{{end}}
+</div>
+
+<form method="post" action="{{$act}}" class="box">
+  <h2 style="margin-top:0">Buttons im Spiel</h2>
+  <div class="cols">
+    <div>
+      <div class="f"><label for="xplace">Platz</label><select id="xplace" name="place">{{range .Places}}<option value="{{.Value}}" {{if eq .Value $d.PlaceNow}}selected{{end}}>{{.Label}}</option>{{end}}</select></div>
+      <label class="inline"><input type="checkbox" name="near" value="1" {{if .Near}}checked{{end}}>Meine anderen Server für dieses Spiel als Buttons zeigen</label>
+      {{if .Near}}<p class="hint">{{if .Others}}Zurzeit {{len .Others}} Server.{{else}}Zurzeit gibt es keinen anderen Server{{if .Forever}} mit Server-Login{{end}}.{{end}} Die Liste wird bei jedem Speichern erneuert.</p>{{end}}
+    </div>
+    <figure class="tmview" aria-label="Vorschau"><svg viewBox="0 0 128 96" role="img" aria-label="Ungefähre Lage der Buttons auf dem Bildschirm"><rect width="128" height="96" fill="#7fa8c4"/><path d="M0 62h128v34H0z" fill="#5d7a4c"/><path d="M52 62h24l34 34H18z" fill="#8d9298"/>
+      {{range .Preview}}<rect x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}" fill="{{.Color}}" opacity=".85"/><svg x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}"><text x="50%" y="2.4" font-size="1.9" fill="#fff" text-anchor="middle">{{.Text}}</text></svg>{{end}}</svg>
+      <figcaption class="hint">Ungefähre Lage im Spiel, nach dem Speichern</figcaption></figure>
+  </div>
+  {{range .Rows}}{{$n := .N}}{{$b := .}}
+  <fieldset class="tmbutton"><legend>Button {{add $n 1}}</legend>
+    <div class="f"><label for="label{{$n}}">Text</label><input id="label{{$n}}" name="label{{$n}}" value="{{.Label}}" maxlength="60" data-tm></div>
+    <div class="f"><label for="link{{$n}}">Link</label><input id="link{{$n}}" name="link{{$n}}" value="{{.Link}}" maxlength="500" placeholder="https://… oder ts3server://…" autocomplete="off"></div>
+    <div class="f"><label for="icon{{$n}}">Symbol</label><select id="icon{{$n}}" name="icon{{$n}}"><option value="">Keins</option>{{range $d.Pictures}}<option {{if eq . $b.Icon}}selected{{end}}>{{.}}</option>{{end}}{{if $d.Extern .Icon}}<option selected>{{.Icon}}</option>{{end}}</select></div>
+    <div class="f"><label for="color{{$n}}">Farbe</label><span class="row"><label class="inline" style="margin:0"><input type="checkbox" name="colored{{$n}}" value="1" {{if .Color}}checked{{end}}>Eigene</label><input id="color{{$n}}" type="color" name="color{{$n}}" value="{{if .Color}}{{.Color}}{{else}}#22282e{{end}}" style="width:60px;padding:3px;height:38px"></span></div>
+    <div class="f wide"><label for="window{{$n}}">Oder ein Fenster mit diesem Text öffnen</label><textarea id="window{{$n}}" name="window{{$n}}" maxlength="2000" rows="2" style="min-height:44px">{{.Window}}</textarea></div>
+  </fieldset>{{end}}
+  <p class="hint">Leere Zeilen fallen weg. Nach dem Speichern erscheinen neue leere, bis zu 12 Buttons sind möglich. Links zu TeamSpeak und Discord öffnen sich über den Browser.</p>
+  <button class="p" name="part" value="buttons">Buttons speichern</button>
+</form>
+
+<div class="cols">
+<form method="post" action="{{$act}}" class="box">
+  <h2 style="margin-top:0">Banner</h2>
+  <div class="f"><label for="xbanner">Bild, am besten viermal so breit wie hoch</label><select id="xbanner" name="banner"><option value="">Keins</option>{{range .Pictures}}<option {{if eq . $d.Banner}}selected{{end}}>{{.}}</option>{{end}}{{if .Extern .Banner}}<option selected>{{.Banner}}</option>{{end}}</select></div>
+  <div class="f"><label for="xbannerlink">Link beim Anklicken</label><input id="xbannerlink" name="bannerlink" value="{{.BannerLink}}" maxlength="500" placeholder="https://…"></div>
+  <p><label class="inline"><input type="checkbox" name="always" value="1" {{if .BannerAlways}}checked{{end}}>Immer zeigen, sonst nur auf dem Zielbildschirm</label></p>
+  <button class="p" name="part" value="banner">Banner speichern</button>
+</form>
+<form method="post" action="{{$act}}" class="box">
+  <h2 style="margin-top:0">Musik{{if .Forever}} und Strecken-Mods{{end}}</h2>
+  {{if .Songs}}<div class="f">{{range .Songs}}<label class="inline"><input type="checkbox" name="song" value="{{.}}" {{if $d.Plays .}}checked{{end}}>{{.}}</label><br>{{end}}</div>{{else}}<p class="hint">Lade oben Musik hoch, dann kannst du sie hier ankreuzen.</p>{{end}}
+  <div class="f"><label for="xlinks">Musik von anderen Seiten, eine Adresse je Zeile</label><textarea id="xlinks" name="links" style="min-height:60px" placeholder="https://…/lied.ogg">{{.Links}}</textarea></div>
+  <p><label class="inline"><input type="checkbox" name="shuffle" value="1" {{if .Shuffle}}checked{{end}}>Zufällige Reihenfolge</label><br>
+  <label class="inline"><input type="checkbox" name="over" value="1" {{if .OverMusic}}checked{{end}}>Auch auf Maps mit eigener Musik</label></p>
+  {{if .Forever}}<details {{if .TrackExtras.Mods}}open{{end}}><summary>Strecken-Mods (anderes Aussehen je Umgebung)</summary>{{range .Mods}}{{$m := .}}
+  <div class="f"><label for="mod-{{.Key}}">{{.Key}}</label><select id="mod-{{.Key}}" name="mod-{{.Key}}"><option value="">Normal</option>{{range $d.Archives}}<option {{if eq . $m.Value}}selected{{end}}>{{.}}</option>{{end}}{{if $d.Extern .Value}}<option selected>{{.Value}}</option>{{end}}</select></div>{{end}}</details>{{end}}
+  <p><button class="p" name="part" value="media">Musik{{if .Forever}} und Mods{{end}} speichern</button></p>
+</form>
+</div>
+
+<div class="cols">
+<form method="post" action="{{$act}}" class="box">
+  <h2 style="margin-top:0">Quiz{{if .Forever}} und Lotterie{{end}}</h2>
+  <div class="f"><label for="xquiz">Fragen mit Antwort, eine je Zeile</label><textarea id="xquiz" name="quiz" placeholder="Wie heißt die Hauptstadt von Österreich? = Wien">{{.Pairs .Quiz}}</textarea></div>
+  <div class="f"><label for="xquizevery">Eine Frage alle … Minuten</label><input id="xquizevery" type="number" name="quizevery" min="2" max="1440" value="{{if .QuizEvery}}{{.QuizEvery}}{{else}}10{{end}}"></div>
+  {{if .Forever}}<div class="f"><label for="xlottery">Lotterie: so viele Coppers gewinnt nach jeder Map ein zufälliger Spieler</label><input id="xlottery" type="number" name="lottery" min="0" max="10000" value="{{.Lottery}}">
+  <div class="hint">0 schaltet sie aus. Der Server-Login zahlt, er muss zu United gehören und genug Coppers haben.</div></div>{{end}}
+  <button class="p" name="part" value="games">Speichern</button>
+</form>
+<div class="box">
+  {{if .Forever}}<h2 style="margin-top:0">K.-o.-Cup</h2>
+  <p>Nach jeder Map scheidet der Langsamste aus, wer keine Zeit fährt ebenfalls. Der Letzte gewinnt. Am besten mit dem Modus Zeitfahren.</p>
+  <form method="post" action="{{$act}}">{{if .Cup}}<p class="st ok">{{.Cup}}</p><p><button class="r" name="part" value="cup-stop">Cup beenden</button></p>{{else}}<button class="p" name="part" value="cup-start" {{if not .Online}}disabled{{end}}>Cup starten</button>{{end}}</form>{{end}}
+  <form method="post" action="{{$act}}"><h2 {{if not .Forever}}style="margin-top:0"{{end}}>Öffentliche Seite</h2>
+  <p><label class="inline"><input type="checkbox" name="page" value="1" {{if .Page}}checked{{end}}>Seite mit Map, Spielerzahl und Rekorden für alle zeigen</label></p>
+  {{if and .Page .Address}}<p><a href="{{.Address}}" target="_blank" rel="noopener">{{.Address}}</a></p>{{end}}
+  <button class="p" name="part" value="page">Speichern</button></form>
+</div>
+</div>
+<script src="/static/track.js"></script>
+{{end}}{{end}}{{end}}
+
+{{if eq .D.Tab "records"}}{{with .D.Records}}
+{{if .Failed}}<div class="box">{{.Failed}}. Einen Controller installierst du im Tab <a href="{{$base}}?tab=extras">Extras</a>.</div>
+{{else if not .Maps}}<div class="box">Es sind noch keine Maps in der Datenbank. Nach dem ersten Start des Controllers dauert das einen Moment.</div>
+{{else}}
+<form method="get" class="box row"><input type="hidden" name="tab" value="records">
+  <select name="map" aria-label="Map" style="flex:1;width:auto">{{range .Maps}}<option value="{{.ID}}" {{if eq .ID $.D.Records.Map}}selected{{end}}>{{.Name}}{{if .Records}} ({{.Records}}){{end}}</option>{{end}}</select><button class="p">Anzeigen</button></form>
+<h2>Rekorde auf {{.Current.Name}}</h2>
+<div class="box flush"><table><tr><th>Platz</th><th>Spieler</th><th>Zeit</th><th>Datum</th></tr>
+  {{range .Records}}<tr><td>{{.Rank}}</td><td>{{.Name}}</td><td class="mono">{{lap .Time}}</td><td>{{unix .Date}}</td></tr>{{else}}<tr><td colspan="4">Auf dieser Map hat noch niemand einen Rekord.</td></tr>{{end}}</table></div>
+<h2>Spieler</h2>
+<div class="box flush"><table><tr><th>Name</th><th>Rekorde</th><th>Erste Plätze</th>{{if eq $.D.Game.Source "tmforever"}}<th>Siege</th>{{end}}<th>Spielzeit</th><th>Zuletzt da</th></tr>
+  {{range .Players}}<tr><td>{{.Name}}</td><td>{{.Records}}</td><td>{{.Firsts}}</td>{{if eq $.D.Game.Source "tmforever"}}<td>{{.Wins}}</td>{{end}}<td>{{hours .Played}}</td><td>{{if .Seen}}{{unix .Seen}}{{else}}–{{end}}</td></tr>{{else}}<tr><td colspan="6">Es war noch niemand hier.</td></tr>{{end}}</table></div>
+<h2>Alle Maps</h2>
+<div class="box flush"><table><tr><th>Map</th><th>Bestzeit</th><th>Von</th><th>Rekorde</th></tr>
+  {{range .Maps}}<tr><td><a href="{{$base}}?tab=records&map={{.ID}}">{{.Name}}</a></td><td class="mono">{{lap .Best}}</td><td>{{.Holder}}</td><td>{{.Records}}</td></tr>{{end}}</table></div>
+{{end}}{{end}}{{end}}
+
 {{if eq .D.Tab "modpacks"}}{{with .D.Pack}}
 {{if .Installed.Name}}
 <div class="box">

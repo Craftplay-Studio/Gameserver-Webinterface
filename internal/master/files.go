@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -128,7 +129,8 @@ func (w *Web) uploadFile(rw http.ResponseWriter, r *http.Request, s *session) {
 	}
 	// Maps of Trackmania have their own page, which needs other permissions.
 	maps := r.URL.Query().Get("maps") != "" && v.Game.RCON == "trackmania"
-	if maps && !v.Perm.Mods || !maps && !v.Perm.Manager {
+	media := r.URL.Query().Get("web") != "" && v.Game.RCON == "trackmania"
+	if (maps || media) && !v.Perm.Mods || !maps && !media && !v.Perm.Manager {
 		http.Error(rw, "Dafür fehlt das Recht.", http.StatusForbidden)
 		return
 	}
@@ -143,6 +145,9 @@ func (w *Web) uploadFile(rw http.ResponseWriter, r *http.Request, s *session) {
 	dir := r.URL.Query().Get("dir")
 	if maps {
 		dir = proto.TrackMaps(v.Game.Source) + "/" + proto.TrackFolder
+	}
+	if media {
+		dir = proto.TrackWeb
 	}
 	base := fmt.Sprintf("/server/%d", v.ID)
 	if s.area == areaAdmin {
@@ -173,6 +178,9 @@ func (w *Web) uploadFile(rw http.ResponseWriter, r *http.Request, s *session) {
 			if maps && !strings.EqualFold(path.Ext(name), ".gbx") {
 				return fmt.Errorf("%s ist keine Map. Maps enden auf .Map.Gbx oder .Challenge.Gbx.", name)
 			}
+			if media && !slices.Contains(proto.TrackMedia, strings.ToLower(path.Ext(name))) {
+				return fmt.Errorf("%s passt nicht. Möglich sind Bilder (PNG, JPG, DDS), Musik (OGG, MUX) und Strecken-Mods (ZIP).", name)
+			}
 			added = append(added, proto.TrackFolder+"/"+name)
 			if err := w.sendFile(r.Context(), v, joinDir(dir, name), part); err != nil {
 				return fmt.Errorf("%s: %w", name, err)
@@ -189,6 +197,10 @@ func (w *Web) uploadFile(rw http.ResponseWriter, r *http.Request, s *session) {
 			_, err = w.track(v, proto.TrackAction{Action: "add", Files: added})
 		}
 		w.redirect(rw, r, s, base+"?tab=maps", fmt.Sprintf("%d Map(s) hochgeladen und in die Liste aufgenommen.", count), err)
+		return
+	}
+	if media {
+		w.redirect(rw, r, s, base+"?tab=extras", fmt.Sprintf("%d Datei(en) hochgeladen. Du kannst sie jetzt unten auswählen.", count), err)
 		return
 	}
 	w.redirect(rw, r, s, base+"?tab=manager&dir="+url.QueryEscape(dir), fmt.Sprintf("%d Datei(en) hochgeladen.", count), err)

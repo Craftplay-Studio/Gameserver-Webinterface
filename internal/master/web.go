@@ -37,6 +37,7 @@ type Web struct {
 	pages     map[string]*template.Template
 	limit     limiter
 	create    sync.Mutex // one server creation at a time
+	trackMu   sync.Mutex // one change of the extras of Trackmania at a time
 
 	mu    sync.Mutex
 	flash map[string][2]string // session token hash -> {ok, error}
@@ -101,7 +102,7 @@ func NewWeb(s *Store, publicURL string) (*Web, error) {
 			}
 			return min(100, a*100/b)
 		},
-		"lap": lap,
+		"lap": lap, "hours": hours,
 		"size": func(n int64) string {
 			v, unit := float64(n)/(1<<30), " GB"
 			switch {

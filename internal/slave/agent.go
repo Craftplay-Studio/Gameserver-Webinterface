@@ -44,11 +44,18 @@ type Agent struct {
 	playerLogs map[int64]*playerLog
 	usage      map[int64]*usage
 	steam      sync.Mutex // one SteamCMD at a time
-	wine       sync.Mutex // one download of Wine
+	wine       sync.Mutex // one download of Wine or other programs
+
+	tracks   map[int64]*trackSession // guarded by mu
+	records  map[int64]recordCache   // guarded by mu
+	recordMu sync.Mutex              // one look into a database at a time
+	webMu    sync.Mutex
+	webPort  int // 0 = not started
 }
 
 func NewAgent(cfg Config, token string, r Runner, version string) (*Agent, error) {
-	a := &Agent{cfg: cfg, token: token, runner: r, Version: version, jobs: map[int64]*job{}, answers: map[int64][]string{}, playerLogs: map[int64]*playerLog{}, usage: map[int64]*usage{}}
+	a := &Agent{cfg: cfg, token: token, runner: r, Version: version, jobs: map[int64]*job{}, answers: map[int64][]string{}, playerLogs: map[int64]*playerLog{}, usage: map[int64]*usage{},
+		tracks: map[int64]*trackSession{}, records: map[int64]recordCache{}}
 	for _, d := range []string{a.serverRoot(), filepath.Join(cfg.Home, "backups"), filepath.Join(cfg.State, "run"),
 		filepath.Join(cfg.State, "logs"), filepath.Join(cfg.State, "installed"), filepath.Join(cfg.State, "desired"), filepath.Join(cfg.State, "usage")} {
 		if err := os.MkdirAll(d, 0o750); err != nil {
@@ -143,6 +150,11 @@ func (a *Agent) Handler() http.Handler {
 	m.HandleFunc("DELETE /v1/servers/{id}/mods", a.withID(a.removeMods))
 	m.HandleFunc("GET /v1/servers/{id}/modpack", a.withID(a.modpack))
 	m.HandleFunc("POST /v1/servers/{id}/trackmania", a.withID(a.trackmania))
+	m.HandleFunc("GET /v1/servers/{id}/extras", a.withID(a.getExtras))
+	m.HandleFunc("PUT /v1/servers/{id}/extras", a.withID(a.putExtras))
+	m.HandleFunc("POST /v1/servers/{id}/controller", a.withID(a.setController))
+	m.HandleFunc("GET /v1/servers/{id}/records", a.withID(a.getRecords))
+	m.HandleFunc("POST /v1/servers/{id}/cup/{what}", a.withID(a.trackCup))
 	m.HandleFunc("POST /v1/servers/{id}/modpack", a.withID(a.installModpack))
 	m.HandleFunc("POST /v1/ports/check", a.ports)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -420,7 +432,22 @@ func (a *Agent) prepare(id int64, req proto.StartRequest) (Launch, error) {
 	if err := a.listMods(id, nil); err != nil {
 		log.Printf("Server %d: Mods: %v", id, err)
 	}
-	return a.launch(id, req)
+	l, err := a.launch(id, req)
+	if err == nil && req.QueryKind == "trackmania" {
+		// The server may have moved to another slave.
+		if x, ok := a.loadExtras(id); ok && req.Host != "" && x.Host != req.Host {
+			x.Host = req.Host
+			if err := a.saveExtras(id, x); err != nil {
+				log.Printf("Server %d: Extras: %v", id, err)
+			}
+		}
+		if l.Sides, err = a.controllerSides(id, req); err != nil {
+			// The game itself does not need it.
+			log.Printf("Server %d: Controller: %v", id, err)
+			l.Sides, err = nil, nil
+		}
+	}
+	return l, err
 }
 
 // requestFile keeps the last start request. It is not visible to game servers.
@@ -616,6 +643,7 @@ func (a *Agent) delete(w http.ResponseWriter, _ *http.Request, id int64) {
 	delete(a.jobs, id)
 	delete(a.playerLogs, id)
 	delete(a.usage, id)
+	delete(a.records, id)
 	a.mu.Unlock()
 	if err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())

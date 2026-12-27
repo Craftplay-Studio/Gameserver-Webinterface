@@ -229,7 +229,7 @@ func installLoader(ctx context.Context, dir, java, minecraft, loader, version st
 
 func proxyEnv() (out []string) {
 	for _, e := range os.Environ() {
-		if k, _, _ := strings.Cut(e, "="); strings.EqualFold(k, "https_proxy") || strings.EqualFold(k, "http_proxy") || k == "JAVA_TOOL_OPTIONS" {
+		if k, _, _ := strings.Cut(e, "="); strings.EqualFold(k, "https_proxy") || strings.EqualFold(k, "http_proxy") || k == "JAVA_TOOL_OPTIONS" || k == "SSL_CERT_FILE" || k == "NODE_EXTRA_CA_CERTS" {
 			out = append(out, e)
 		}
 	}

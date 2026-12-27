@@ -65,7 +65,7 @@ ProtectControlGroups=yes
 ProtectProc=invisible
 TemporaryFileSystem=%[2]s:ro %[3]s:ro
 BindPaths=%[2]s/server/%%i %[3]s/logs/%%i -%[2]s/clusters/links/%%i
-BindReadOnlyPaths=%[3]s/run/%%i.json -%[3]s/wine
+BindReadOnlyPaths=%[3]s/run/%%i.json -%[3]s/wine -%[3]s/tools
 InaccessiblePaths=-/root -/run/dbus -/run/systemd/private
 `, name, home, StateDir)
 }

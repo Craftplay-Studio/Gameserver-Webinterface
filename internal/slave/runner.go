@@ -29,6 +29,7 @@ type Launch struct {
 	Stop  string `json:"stop,omitempty"` // console command that ends the server
 	// Screen is the socket of the virtual screen, "" for none.
 	Screen string `json:"screen,omitempty"`
+	Sides  []Side `json:"sides,omitempty"`
 }
 
 // asked says whether the server has to be asked to end.
@@ -95,7 +96,9 @@ func Exec(launchFile string) error {
 			t.askToEnd(l)
 		}()
 	}
+	endSides := startSides(l.Sides)
 	err = t.wait()
+	endSides()
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		if st, ok := exit.Sys().(syscall.WaitStatus); ok && st.Signaled() &&
@@ -270,8 +273,10 @@ func (p *Process) Start(id int64, launchFile string, _ int) error {
 	p.mu.Lock()
 	p.procs[id] = pr
 	p.mu.Unlock()
+	endSides := startSides(l.Sides)
 	go func() {
 		err := t.wait()
+		endSides()
 		p.mu.Lock()
 		pr.failed = err != nil
 		p.mu.Unlock()

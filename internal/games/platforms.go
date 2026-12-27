@@ -153,7 +153,7 @@ func trackmania(id, name, short, source, cfg, from, list, note string) Template 
 			{Key: "server_options>hide_server", Label: "In der Serverliste", Format: settings.Elem, File: cfg, Options: []string{"0|Zeigen", "1|Verstecken"}},
 			{Key: "server_options>ladder_mode", Label: "Punkte für die Rangliste", Format: settings.Elem, File: cfg, Options: []string{"forced|Ja", "inactive|Nein"}},
 		},
-		Note: note + " Ohne Login läuft der Server nur im lokalen Netz. Maps, Modus, Zeitlimit und Spieler verwaltest du im Reiter „Maps und Modi“. Der Spielport muss für UDP und TCP offen sein.",
+		Note: note + " Ohne Login läuft der Server nur im lokalen Netz. Maps, Modus, Zeitlimit und Spieler verwaltest du im Reiter „Maps und Modi“, Texte, Buttons, Musik und Rekorde im Reiter „Extras“. Der Spielport muss für UDP und TCP offen sein.",
 	}
 	if source == proto.SourceForever {
 		t.Ports = append(t.Ports, tcp("P2PPORT", "Übertragung von Maps und Fahrzeugen", 3450))

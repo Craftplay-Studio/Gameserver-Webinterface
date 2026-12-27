@@ -175,6 +175,11 @@ func (a *Agent) putContent(w http.ResponseWriter, r *http.Request, id int64) {
 			}
 			mode = st.Mode().Perm() // a replaced program stays executable
 		}
+		if path.Dir(p) == proto.TrackWeb { // the first upload for a Trackmania server
+			if err := root.MkdirAll(proto.TrackWeb, 0o750); err != nil {
+				return err
+			}
+		}
 		tmp := p + ".upload"
 		_ = root.Remove(tmp)
 		f, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)

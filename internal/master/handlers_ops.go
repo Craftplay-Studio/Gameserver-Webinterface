@@ -114,8 +114,10 @@ type serverData struct {
 	Search   modSearch
 	Accounts []SteamAccount
 
-	Pack  packView
-	Track trackView
+	Pack    packView
+	Track   trackView
+	Extras  trackExtrasView
+	Records trackRecordsView
 
 	Dir       string
 	Parent    string
@@ -140,6 +142,8 @@ func tabs(v serverRow, admin bool) []option {
 		{"files", "Config-Editor", v.Perm.Files},
 		{"mods", "Mods", v.Perm.Mods && v.Game.Mods != ""},
 		{"maps", "Maps und Modi", v.Perm.Mods && v.Game.RCON == "trackmania"},
+		{"extras", "Extras", v.Perm.Mods && v.Game.RCON == "trackmania"},
+		{"records", "Rekorde", v.Perm.Mods && v.Game.RCON == "trackmania"},
 		{"modpacks", "Modpacks", v.Perm.Mods && v.Game.Minecraft()},
 		{"manager", "Dateien", v.Perm.Manager},
 		{"backups", "Backups", v.Perm.Backups},
@@ -244,6 +248,14 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 		rw.Header().Set("Content-Security-Policy", csp(" https://"+workshopImages))
 	case "maps":
 		d.Track, err = w.trackPage(v, q)
+	case "extras":
+		if online {
+			d.Extras, err = w.trackExtrasPage(v)
+		}
+	case "records":
+		if online {
+			d.Records = w.trackRecordsPage(v, q)
+		}
 	case "modpacks":
 		d.Pack, err = w.modpackPage(v, q)
 	case "backups":
@@ -283,7 +295,7 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 		p.Err = err.Error()
 	}
 	// Pages with text fields must not reload while somebody types.
-	p.Refresh = v.Working() && (d.Tab == "" || d.Tab == "backups" || d.Tab == "manager")
+	p.Refresh = v.Working() && (d.Tab == "" || d.Tab == "backups" || d.Tab == "manager" || d.Tab == "extras")
 	p.D = d
 	w.render(rw, s, "server", p)
 }
@@ -390,7 +402,7 @@ func allowed(action string, p Perm, admin bool) bool {
 		return p.Settings
 	case "file":
 		return p.Files
-	case "mods", "mods-import", "mods-update", "mods-remove", "mods-order", "modpack", "modpack-remove", "track":
+	case "mods", "mods-import", "mods-update", "mods-remove", "mods-order", "modpack", "modpack-remove", "track", "extras":
 		return p.Mods
 	case "backup", "restore", "backup-delete":
 		return p.Backups
@@ -554,6 +566,13 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 			break
 		}
 		msg, err = w.trackChange(r, v)
+	case "extras":
+		back += "?tab=extras"
+		if v.Game.RCON != "trackmania" {
+			err = errors.New("Das gibt es nur für Trackmania.")
+			break
+		}
+		msg, err = w.trackExtrasChange(r, v)
 	case "backup":
 		back += "?tab=backups"
 		err = w.backup(v, false, 0)

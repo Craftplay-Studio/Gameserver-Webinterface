@@ -3,7 +3,9 @@ module github.com/Craftplay-Studio/Gameserver-Webinterface
 go 1.27.5
 
 require (
+	github.com/go-sql-driver/mysql v1.11.0
 	github.com/jezek/xgb v1.3.1
+	github.com/lib/pq v1.12.3
 	github.com/pkg/sftp v1.13.13
 	github.com/ulikunitz/xz v0.5.18
 	golang.org/x/crypto v0.62.0
@@ -13,6 +15,7 @@ require (
 )
 
 require (
+	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/kr/fs v0.1.0 // indirect

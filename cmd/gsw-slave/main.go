@@ -206,6 +206,8 @@ func serve(args []string) error {
 	}
 	go agent.Resume()
 	go agent.WatchUsage()
+	go agent.WatchTracks()
+	agent.ResumeWeb()
 	srv := &http.Server{
 		Addr:              cfg.Listen,
 		Handler:           agent.Handler(),

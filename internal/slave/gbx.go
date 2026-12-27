@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -19,14 +20,24 @@ import (
 // header instead of HTTP.
 
 const (
-	gbxHello   = "GBXRemote 2"
-	gbxMaxSize = 16 << 20
+	gbxHello    = "GBXRemote 2"
+	gbxMaxSize  = 16 << 20
+	gbxPatience = 25 * time.Second
 )
 
 type gbx struct {
 	conn   net.Conn
 	r      *bufio.Reader
 	handle uint32
+	// keep makes the connection stay open and collect events.
+	keep   bool
+	events []gbxEvent
+}
+
+// gbxEvent is something the game reports without being asked.
+type gbxEvent struct {
+	name string // without the part before the dot
+	args []any
 }
 
 // gbxError is an error that the game reports.
@@ -41,7 +52,7 @@ func dialGBX(port int) (*gbx, error) {
 	if err != nil {
 		return nil, errors.New("Der Server nimmt noch keine Befehle an. Startet er gerade, versuche es gleich noch einmal")
 	}
-	_ = conn.SetDeadline(time.Now().Add(25 * time.Second))
+	_ = conn.SetDeadline(time.Now().Add(gbxPatience))
 	g := &gbx{conn: conn, r: bufio.NewReader(conn), handle: 1 << 31}
 	hello := make([]byte, 4+len(gbxHello))
 	if _, err := io.ReadFull(g.r, hello); err != nil || binary.LittleEndian.Uint32(hello) != uint32(len(gbxHello)) || string(hello[4:]) != gbxHello {
@@ -67,6 +78,9 @@ func (g *gbx) call(method string, args ...any) (any, error) {
 	}
 	b.WriteString("</params></methodCall>")
 
+	if g.keep {
+		_ = g.conn.SetDeadline(time.Now().Add(gbxPatience))
+	}
 	g.handle++
 	msg := binary.LittleEndian.AppendUint32(nil, uint32(b.Len()))
 	msg = binary.LittleEndian.AppendUint32(msg, g.handle)
@@ -74,23 +88,80 @@ func (g *gbx) call(method string, args ...any) (any, error) {
 		return nil, err
 	}
 	for {
-		var head [8]byte
-		if _, err := io.ReadFull(g.r, head[:]); err != nil {
-			return nil, fmt.Errorf("der Trackmania-Server antwortet nicht: %w", err)
-		}
-		size := binary.LittleEndian.Uint32(head[:])
-		if size > gbxMaxSize {
-			return nil, errors.New("die Antwort des Trackmania-Servers ist zu groß")
-		}
-		body := make([]byte, size)
-		if _, err := io.ReadFull(g.r, body); err != nil {
+		handle, body, err := g.read()
+		if err != nil {
 			return nil, err
 		}
-		if binary.LittleEndian.Uint32(head[4:]) != g.handle {
-			continue // an event of the game
+		if handle != g.handle {
+			g.remember(body)
+			continue
 		}
 		return parseResponse(method, body)
 	}
+}
+
+func (g *gbx) read() (uint32, []byte, error) {
+	var head [8]byte
+	if _, err := io.ReadFull(g.r, head[:]); err != nil {
+		return 0, nil, fmt.Errorf("der Trackmania-Server antwortet nicht: %w", err)
+	}
+	size := binary.LittleEndian.Uint32(head[:])
+	if size > gbxMaxSize {
+		return 0, nil, errors.New("die Antwort des Trackmania-Servers ist zu groß")
+	}
+	body := make([]byte, size)
+	_, err := io.ReadFull(g.r, body)
+	return binary.LittleEndian.Uint32(head[4:]), body, err
+}
+
+func (g *gbx) remember(body []byte) {
+	if !g.keep || len(g.events) >= 5000 {
+		return
+	}
+	var c struct {
+		Method string     `xml:"methodName"`
+		Params []xmlValue `xml:"params>param>value"`
+	}
+	d := xml.NewDecoder(bytes.NewReader(body))
+	d.Strict = false
+	if d.Decode(&c) != nil || c.Method == "" {
+		return
+	}
+	e := gbxEvent{name: c.Method[strings.LastIndexByte(c.Method, '.')+1:]}
+	for _, p := range c.Params {
+		v, err := p.plain()
+		if err != nil {
+			return
+		}
+		e.args = append(e.args, v)
+	}
+	g.events = append(g.events, e)
+}
+
+// next returns the next event, or nil if none comes in time.
+func (g *gbx) next(wait time.Duration) (*gbxEvent, error) {
+	if len(g.events) == 0 {
+		_ = g.conn.SetReadDeadline(time.Now().Add(wait))
+		// Peek leaves the start of a message in the buffer.
+		if _, err := g.r.Peek(8); err != nil {
+			if errors.Is(err, os.ErrDeadlineExceeded) {
+				return nil, nil
+			}
+			return nil, err
+		}
+		_ = g.conn.SetReadDeadline(time.Now().Add(gbxPatience))
+		_, body, err := g.read()
+		if err != nil {
+			return nil, err
+		}
+		g.remember(body)
+	}
+	if len(g.events) == 0 {
+		return nil, nil
+	}
+	e := g.events[0]
+	g.events = g.events[1:]
+	return &e, nil
 }
 
 func writeValue(b *bytes.Buffer, v any) error {
