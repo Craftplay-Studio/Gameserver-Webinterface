@@ -113,6 +113,7 @@ func (a *Agent) Resume() {
 func (a *Agent) Handler() http.Handler {
 	m := http.NewServeMux()
 	m.HandleFunc("GET /v1/info", a.info)
+	m.HandleFunc("POST /v1/update", a.update)
 	m.HandleFunc("GET /v1/servers", a.list)
 	m.HandleFunc("POST /v1/servers/{id}/install", a.withID(a.install))
 	m.HandleFunc("POST /v1/servers/{id}/start", a.withID(a.start))
@@ -206,6 +207,7 @@ func (a *Agent) info(w http.ResponseWriter, _ *http.Request) {
 	if syscall.Statfs(a.serverRoot(), &st) == nil {
 		i.DiskFreeGB = int(st.Bavail * uint64(st.Bsize) >> 30)
 	}
+	i.SelfUpdate, i.Update = a.place().Possible(), a.place().State()
 	_, err := os.Stat(a.steamcmdPath())
 	i.SteamCMD = err == nil
 	reply(w, i)

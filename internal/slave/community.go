@@ -26,8 +26,8 @@ const (
 	mtaFolder    = "mods/deathmatch"
 )
 
-// release is a file of a GitHub project that has the same name in every version.
-func release(site, version, file string) (string, download, error) {
+// projectFile is a file of a GitHub project that has the same name in every version.
+func projectFile(site, version, file string) (string, download, error) {
 	if version == "" {
 		return "neueste", download{URL: site + "latest/download/" + file, unchecked: true}, nil
 	}
@@ -38,7 +38,7 @@ func findTModLoader(_ context.Context, version string) (string, download, error)
 	if version != "" && !strings.HasPrefix(version, "v") {
 		version = "v" + version
 	}
-	return release(tmlReleases, version, "tModLoader.zip")
+	return projectFile(tmlReleases, version, "tModLoader.zip")
 }
 
 func addTModLoader(ctx context.Context, _ *Agent, root *os.Root, say func(string, ...any)) error {
@@ -49,7 +49,7 @@ func findOpenMP(_ context.Context, version string) (string, download, error) {
 	if version != "" && !strings.HasPrefix(version, "v") {
 		version = "v" + version
 	}
-	return release(ompReleases, version, "open.mp-linux-x86.tar.gz")
+	return projectFile(ompReleases, version, "open.mp-linux-x86.tar.gz")
 }
 
 // findLuanti follows the address of the newest version, which ends with its number.

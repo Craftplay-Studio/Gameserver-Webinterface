@@ -1,0 +1,29 @@
+{{define "content"}}
+<h1>Updates</h1>
+{{if .D.Busy}}<div class="msg" data-wait>Der Master wird aktualisiert und startet dabei neu. Die Gameserver laufen weiter. Diese Seite zeigt das Ergebnis von selbst, meist in unter einer Minute.</div>
+{{else if .D.State}}{{if .D.State.Error}}<div class="msg err pre">Das letzte Update ({{unix .D.State.Time}}) ist fehlgeschlagen. {{.D.State.Error}}</div>{{end}}{{end}}
+<h2>Master</h2>
+<div class="box">
+  <p style="margin-top:0">Installiert ist Version <strong>{{.D.Version}}</strong>. {{if .D.New}}<span class="st w">Neu: {{.D.Latest.Version}}</span>{{else if .D.Latest}}<span class="st ok">Aktuell</span>{{end}}</p>
+  {{if .D.Err}}<p class="sub">{{.D.Err}}</p>{{end}}
+  {{if .D.New}}{{with .D.Latest}}<p class="hint">Veröffentlicht am {{date .Published.Local}}</p>{{if .Notes}}<p class="pre">{{.Notes}}</p>{{end}}{{end}}{{end}}
+  {{if not .D.Busy}}<div class="row" style="margin-bottom:14px">
+    {{if .D.New}}{{if .D.Possible}}<form method="post" action="/admin/updates"><button class="p">Auf {{.D.Latest.Version}} aktualisieren</button></form>{{end}}{{end}}
+    <form method="post" action="/admin/updates/check"><button>Jetzt nachsehen</button></form>
+  </div>{{end}}
+  {{if and .D.New (not .D.Possible)}}<p class="hint">Diese Installation kann sich nicht selbst aktualisieren. Auf dem Master-Rechner geht es mit: gsw-master update DATEI</p>{{end}}
+  <p class="hint">{{if .D.Checked.IsZero}}Noch nicht nachgesehen.{{else}}Zuletzt nachgesehen am {{date .D.Checked}}.{{end}} Vor dem Update sichert der Master sein Programm und seine Datenbank. Startet die neue Version nicht, kommt die bisherige zurück.</p>
+  <p class="hint">Die Slaves aktualisierst du danach unter <a href="/admin/slaves">Slaves</a>.</p>
+</div>
+<h2>Zugang zu GitHub</h2>
+<form method="post" action="/admin/updates/token" class="box">
+  <p class="sub">Solange das Repository privat ist, braucht der Master einen Zugriffsschlüssel, der nur lesen darf. {{if .D.Token}}<span class="st ok">Gespeichert</span>{{else}}<span class="st">Keiner gespeichert</span>{{end}}</p>
+  <ol class="sub">
+    <li>Auf GitHub <a href="https://github.com/settings/personal-access-tokens/new?name=Gameserver-Webinterface&amp;target_name=Craftplay-Studio&amp;contents=read&amp;expires_in=none" target="_blank" rel="noopener">einen neuen Schlüssel anlegen</a>. Name und Leserecht sind schon ausgefüllt.</li>
+    <li>Bei „Repository access“ „Only select repositories“ und dann Gameserver-Webinterface wählen.</li>
+    <li>Unten „Generate token“ klicken und den angezeigten Schlüssel hier einfügen.</li>
+  </ol>
+  <div class="f"><label for="t">Zugriffsschlüssel</label><input id="t" type="password" name="token" autocomplete="new-password" placeholder="{{if .D.Token}}gespeichert{{else}}github_pat_…{{end}}"></div>
+  <p class="row"><button class="p">Prüfen und speichern</button>{{if .D.Token}}<button name="off" value="1" class="r">Löschen</button>{{end}}</p>
+</form>
+{{end}}

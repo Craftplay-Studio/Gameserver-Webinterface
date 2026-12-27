@@ -44,10 +44,12 @@
     <a href="/admin/email" {{if eq $a "email"}}class="on"{{end}}>E-Mail-Server</a>
     <a href="/admin/steam" {{if eq $a "steam"}}class="on"{{end}}>Steam-Login</a>
     <a href="/admin/extras" {{if eq $a "extras"}}class="on"{{end}}>Discord, Backups, CurseForge</a>
+    <a href="/admin/updates" {{if eq $a "updates"}}class="on"{{end}}>Updates</a>
   </nav>{{end}}
   {{template "content" .}}
 </main>
 <script src="/static/menu.js"></script>
+{{if settings .Active}}<script src="/static/update.js"></script>{{end}}
 </body>
 </html>
 {{define "state"}}

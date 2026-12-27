@@ -1,5 +1,6 @@
 #!/bin/sh
 set -e
 if [ "$1" = remove ]; then
+	systemctl disable --now gsw-master-update.path || true
 	systemctl disable --now gsw-master || true
 fi

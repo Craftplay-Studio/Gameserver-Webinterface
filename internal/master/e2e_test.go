@@ -337,7 +337,7 @@ func TestWholeFlow(t *testing.T) {
 	for _, path := range []string{"/admin", "/admin/servers", "/admin/games", "/admin/games?q=rust", "/admin/slaves", "/admin/slaves/new",
 		"/admin/slaves/" + sid, "/admin/accounts", "/admin/accounts/" + lid, "/admin/email", "/admin/log", "/admin/password",
 		"/admin/servers/new", "/admin/servers/new?game=rust", "/admin/steam",
-		"/admin/servers/new?game=custom&appid=222860", "/admin/server/1003", "/admin/server/1003?tab=admin", "/admin/extras"} {
+		"/admin/servers/new?game=custom&appid=222860", "/admin/server/1003", "/admin/server/1003?tab=admin", "/admin/extras", "/admin/updates"} {
 		code, _, body := admin.get(path)
 		if code != 200 || !strings.Contains(body, "</html>") {
 			t.Fatal(path, code)

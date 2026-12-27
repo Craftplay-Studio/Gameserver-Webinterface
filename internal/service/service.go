@@ -5,6 +5,7 @@ package service
 import (
 	"archive/tar"
 	"compress/gzip"
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -14,11 +15,12 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/proto"
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/release"
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/slave"
 )
 
@@ -76,6 +78,10 @@ func (s *Service) Handle(args []string) (known bool, err error) {
 	if args[0] == "stop" && s.Name == "gsw-slave" {
 		all = f.Bool("all", false, "auch alle Gameserver stoppen")
 	}
+	requested := new(bool)
+	if args[0] == "update" {
+		requested = f.Bool("requested", false, "vom Webinterface angefordert, lädt das neueste Release")
+	}
 	_ = f.Parse(args[1:])
 	if err := s.installed(); err != nil {
 		return true, err
@@ -95,6 +101,9 @@ func (s *Service) Handle(args []string) (known bool, err error) {
 		return true, s.stop(*all)
 	case "status":
 		return true, s.status()
+	}
+	if *requested {
+		return true, s.requested()
 	}
 	if f.NArg() != 1 {
 		return true, fmt.Errorf("Aufruf: %s update gsw-VERSION-linux-amd64.tar.gz", s.Name)
@@ -232,41 +241,58 @@ func (s *Service) status() error {
 func programVersion(bin string) string {
 	out, err := exec.Command(bin, "version").Output()
 	v := strings.TrimSpace(string(out))
-	if err != nil || parse(v) == nil {
+	if err != nil || release.Parse(v) == nil {
 		return ""
 	}
 	return v
 }
 
-func parse(v string) []int {
-	parts := strings.Split(v, ".")
-	if len(parts) != 3 {
-		return nil
-	}
-	out := make([]int, 3)
-	for i, p := range parts {
-		n, err := strconv.Atoi(p)
-		if err != nil || n < 0 {
-			return nil
-		}
-		out[i] = n
-	}
-	return out
-}
-
-// newer reports whether a is a later version than b. Unknown ones are the oldest.
-func newer(a, b string) bool { return slices.Compare(parse(a), parse(b)) > 0 }
-
 // useNewer continues with the installed program if it is newer than this one.
 // Otherwise a copy in an old folder would undo an update.
 func (s *Service) useNewer(args []string) error {
-	if parse(s.Version) == nil || !newer(programVersion(s.bin), s.Version) {
+	if release.Parse(s.Version) == nil || !release.Newer(programVersion(s.bin), s.Version) {
 		return nil
 	}
 	return syscall.Exec(s.bin, append([]string{s.bin}, args...), os.Environ())
 }
 
 // --- update ---
+
+func (s *Service) place() release.Place { return release.NewPlace(s.Name, s.data) }
+
+// requested installs the newest release for the web interface, which reads
+// the result later.
+func (s *Service) requested() error {
+	p := s.place()
+	token, err := p.Take()
+	if err != nil {
+		return fmt.Errorf("Anfrage: %w", err)
+	}
+	if err := p.Report(proto.Update{Running: true}); err != nil {
+		return err
+	}
+	res := proto.Update{}
+	err = func() error {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+		rel, err := release.Latest(ctx, token)
+		if err != nil {
+			return err
+		}
+		res.Version = rel.Version
+		_ = p.Report(proto.Update{Running: true, Version: rel.Version})
+		archive := filepath.Join(p.Dir(), rel.File())
+		defer os.Remove(archive)
+		if err := rel.Download(ctx, token, archive); err != nil {
+			return err
+		}
+		return s.update(archive)
+	}()
+	if err != nil {
+		res.Error = err.Error()
+	}
+	return errors.Join(err, p.Report(res))
+}
 
 func (s *Service) update(archive string) error {
 	next := s.bin + ".neu"
@@ -278,7 +304,7 @@ func (s *Service) update(archive string) error {
 	switch {
 	case version == "":
 		return errors.New("diese Datei enthält eine Version vor 0.20.0 oder ist nicht für diesen Rechner. Zurück auf eine ältere Version geht so nicht")
-	case newer(have, version):
+	case release.Newer(have, version):
 		return fmt.Errorf("installiert ist schon die neuere Version %s", have)
 	case have == version:
 		fmt.Fprintf(s.Out, "Version %s ist schon installiert.\n", version)
@@ -325,7 +351,7 @@ func (s *Service) update(archive string) error {
 func (s *Service) mentionOther(archive, version string) {
 	name := map[string]string{"gsw-master": "gsw-slave", "gsw-slave": "gsw-master"}[s.Name]
 	other := New(name, version)
-	if other.installed() != nil || !newer(version, programVersion(other.bin)) {
+	if other.installed() != nil || !release.Newer(version, programVersion(other.bin)) {
 		return
 	}
 	fmt.Fprintf(s.Out, "Auf diesem Rechner ist auch %s installiert. Beide brauchen dieselbe Version:\n  %s update %s\n", name, name, archive)
@@ -393,7 +419,12 @@ func extract(archive, name, dst string) error {
 // databases are the files of the master that a new version may change.
 var databases = []string{"gsw.db", "gsw.db-wal", "gsw.db-shm"}
 
-func (s *Service) backups() string { return filepath.Join(s.data, "vor-update") }
+func (s *Service) backups() string {
+	if p := s.place(); p.System {
+		return filepath.Join(p.Dir(), "vor-update")
+	}
+	return filepath.Join(s.data, "vor-update")
+}
 
 // save copies the program and the database while the service is stopped.
 func (s *Service) save() (string, error) {
@@ -443,9 +474,10 @@ func (s *Service) restore(dir string) error {
 	return s.settle()
 }
 
-// copyFile keeps mode and owner.
+// copyFile keeps mode and owner. It follows no links, because root also copies
+// files in the folder of the service.
 func copyFile(from, to string) error {
-	in, err := os.Open(from)
+	in, err := os.OpenFile(from, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
 	if err != nil {
 		return err
 	}
@@ -454,7 +486,10 @@ func copyFile(from, to string) error {
 	if err != nil {
 		return err
 	}
-	out, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, st.Mode().Perm())
+	if err := os.Remove(to); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	out, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, st.Mode().Perm())
 	if err != nil {
 		return err
 	}

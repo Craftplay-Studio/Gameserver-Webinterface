@@ -9,6 +9,8 @@ import (
 	"net/netip"
 	"os"
 	"time"
+
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/release"
 )
 
 type Config struct {
@@ -44,7 +46,7 @@ func behindProxy(next http.Handler) http.Handler {
 	})
 }
 
-func Serve(c Config) error {
+func Serve(c Config, version string) error {
 	store, err := OpenStore(c.DataDir)
 	if err != nil {
 		return err
@@ -54,7 +56,9 @@ func Serve(c Config) error {
 	if err != nil {
 		return err
 	}
+	web.updates.version, web.updates.place = version, release.NewPlace("gsw-master", c.DataDir)
 	go web.background()
+	go web.updates.watch()
 	handler := web.Handler()
 	if c.Proxy {
 		handler = behindProxy(handler)

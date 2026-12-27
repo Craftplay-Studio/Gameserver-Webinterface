@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"os"
 	"os/exec"
@@ -16,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/key"
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/release"
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/slave"
 )
 
@@ -189,14 +191,15 @@ func writeCert(c setupConfig, uid, gid int) error {
 		if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
 			return err
 		}
+		_ = os.Remove(dst) // it could be a link of the service user
 		if err := os.WriteFile(dst, b, 0o600); err != nil {
 			return err
 		}
-		if err := os.Chown(dst, uid, gid); err != nil {
+		if err := os.Lchown(dst, uid, gid); err != nil {
 			return err
 		}
 	}
-	return os.Chown(filepath.Dir(c.CertFile), uid, gid)
+	return os.Lchown(filepath.Dir(c.CertFile), uid, gid)
 }
 
 // CopyCert is run by certbot after a renewal.
@@ -369,7 +372,12 @@ func Setup(in io.Reader, out io.Writer) error {
 			return err
 		}
 	}
-	for path, content := range map[string]string{pt.config: string(b) + "\n", pt.unit: unit} {
+	files := map[string]string{pt.config: string(b) + "\n", pt.unit: unit}
+	place := release.NewPlace("gsw-master", pt.data)
+	if place.System {
+		maps.Copy(files, place.Units())
+	}
+	for path, content := range files {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
@@ -390,7 +398,11 @@ func Setup(in io.Reader, out io.Writer) error {
 			_ = os.Remove(hookFile)
 		}
 	}
-	for _, args := range [][]string{{"daemon-reload"}, {"enable", "gsw-master"}, {"restart", "gsw-master"}} {
+	steps := [][]string{{"daemon-reload"}, {"enable", "gsw-master"}, {"restart", "gsw-master"}}
+	if place.System {
+		steps = append(steps, []string{"enable", "--now", place.PathUnit()})
+	}
+	for _, args := range steps {
 		if pt.user {
 			args = append([]string{"--user"}, args...)
 		}

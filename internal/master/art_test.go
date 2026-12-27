@@ -94,13 +94,24 @@ func TestArt(t *testing.T) {
 	}
 }
 
+// adminBrowser is logged in as a new administrator.
+func adminBrowser(t *testing.T, store *Store, ts *httptest.Server) *browser {
+	t.Helper()
+	if _, err := store.CreateUser("chef", "chef@example.de", "correct-horse-1", RoleAdmin, false); err != nil {
+		t.Fatal(err)
+	}
+	a := newBrowser(t, ts)
+	_, _, b := a.post("/admin/login", "name", "chef", "password", "correct-horse-1")
+	a.post("/admin/2fa", "code", totpCode(regexp.MustCompile(`value="([A-Z2-7]{32})"`).FindStringSubmatch(b)[1], time.Now().Unix()/30))
+	return a
+}
+
 func TestOwnPicture(t *testing.T) {
 	store, err := OpenStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	_, _ = store.CreateUser("chef", "chef@example.de", "correct-horse-1", RoleAdmin, false)
 	web, err := NewWeb(store, "https://x")
 	if err != nil {
 		t.Fatal(err)
@@ -110,9 +121,7 @@ func TestOwnPicture(t *testing.T) {
 	if code, _, _ := newBrowser(t, ts).get("/art/vintage/card"); code != http.StatusNotFound {
 		t.Error("pictures are only for people who are logged in", code)
 	}
-	a := newBrowser(t, ts)
-	_, _, b := a.post("/admin/login", "name", "chef", "password", "correct-horse-1")
-	a.post("/admin/2fa", "code", totpCode(regexp.MustCompile(`value="([A-Z2-7]{32})"`).FindStringSubmatch(b)[1], time.Now().Unix()/30))
+	a := adminBrowser(t, store, ts)
 	send := func(data []byte) string {
 		var form bytes.Buffer
 		m := multipart.NewWriter(&form)

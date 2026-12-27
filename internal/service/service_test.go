@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/release"
 )
 
 func TestNewer(t *testing.T) {
@@ -13,7 +15,7 @@ func TestNewer(t *testing.T) {
 		a, b string
 		want bool
 	}{{"0.20.0", "0.19.0", true}, {"0.9.0", "0.20.0", false}, {"0.20.0", "0.20.0", false}, {"0.20.0", "", true}, {"", "0.20.0", false}, {"1.0.0", "0.99.9", true}, {"dev", "0.1.0", false}} {
-		if got := newer(c.a, c.b); got != c.want {
+		if got := release.Newer(c.a, c.b); got != c.want {
 			t.Errorf("newer(%q, %q) = %v", c.a, c.b, got)
 		}
 	}

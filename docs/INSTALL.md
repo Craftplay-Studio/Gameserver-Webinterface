@@ -1,7 +1,7 @@
 # Installation auf Ubuntu 24.04
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.21.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.22.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
@@ -18,8 +18,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.21.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.21.0-linux-amd64.tar.gz && cd gsw-0.21.0
+    scp gsw-0.22.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.22.0-linux-amd64.tar.gz && cd gsw-0.22.0
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -107,10 +107,10 @@ Zertifikat und der Browser warnt.
 
 ### 2. Master
 
-    scp gsw-master_0.21.0_amd64.deb root@MASTER-IP:/root/
+    scp gsw-master_0.22.0_amd64.deb root@MASTER-IP:/root/
     ssh root@MASTER-IP
     ss -tlnp | grep ':8443'          # keine Ausgabe = Port ist frei
-    apt install ./gsw-master_0.21.0_amd64.deb
+    apt install ./gsw-master_0.22.0_amd64.deb
     gsw-master setup
     ufw allow 8443/tcp               # nur falls ufw aktiv ist
 
@@ -119,9 +119,9 @@ Port oder Zertifikat änderst du später durch erneutes `gsw-master setup`.
 
 ### 3. Slave (auf jedem Gameserver-Rechner, auch der Master-Rechner ist möglich)
 
-    scp gsw-slave_0.21.0_amd64.deb root@SLAVE-IP:/root/
+    scp gsw-slave_0.22.0_amd64.deb root@SLAVE-IP:/root/
     ssh root@SLAVE-IP
-    apt install ./gsw-slave_0.21.0_amd64.deb
+    apt install ./gsw-slave_0.22.0_amd64.deb
     gsw-slave setup                  # oder: gsw-slave setup --user NAME --listen :9440
 
 `setup` legt den User an (Standard `gameserver`), richtet die Dienste ein und zeigt
@@ -172,19 +172,43 @@ Konsole `gsw-slave` nicht, einmal ab- und wieder anmelden oder `~/.local/bin/gsw
 
 ## Update auf eine neue Version
 
-Erst auf jedem Slave-Rechner, dann auf dem Master-Rechner. Master und Slaves brauchen dieselbe Version:
+### Im Webinterface
+
+Ab Version 0.22.0 aktualisieren sich Master und Slaves über die Releases auf GitHub.
+
+**Einmalig: Zugang einrichten.** Das Repository ist privat, deshalb braucht der Master einen Zugriffsschlüssel, der nur
+lesen darf. Unter „Einstellungen“ → „Updates“ führt ein Link zu GitHub, wo Name und Leserecht schon ausgefüllt sind. Dort
+„Only select repositories“ und Gameserver-Webinterface wählen, „Generate token“ klicken und den Schlüssel im Webinterface
+speichern. Er liegt verschlüsselt auf dem Master. Verlangt GitHub ein Ablaufdatum, meldet die Seite später, wenn er abgelaufen ist.
+
+**Eine neue Version veröffentlichen:**
+
+1. Auf GitHub im Repository rechts auf „Releases“ und dann auf „Draft a new release“ klicken.
+2. Bei „Tag“ die Version als neuen Tag anlegen, zum Beispiel `v0.23.0`.
+3. In die Beschreibung schreiben, was neu ist. Der Text steht dann auch im Webinterface.
+4. Die Datei `gsw-0.23.0-linux-amd64.tar.gz` anhängen. Der Name muss so bleiben, daraus liest der Master die Version.
+5. „Publish release“ klicken. Entwürfe und „Pre-releases“ zählen nicht.
+
+**Installieren:** Der Master sieht alle 6 Stunden nach, „Jetzt nachsehen“ geht sofort. Zuerst unter „Updates“ den Master
+aktualisieren, danach unter „Slaves“ jeden Slave mit seinem Knopf. Die Slaves laden die Datei selbst von GitHub.
+
+### Auf der Konsole
 
     gsw-slave update gsw-VERSION-linux-amd64.tar.gz
     gsw-master update gsw-VERSION-linux-amd64.tar.gz
 
-Entpacken musst du nichts. Der Befehl stoppt das Programm, sichert die bisherige Version und beim Master auch die Datenbank,
-stellt um und startet wieder. Startet die neue Version nicht, stellt er die bisherige samt Datenbank wieder her. Die letzten
-drei Sicherungen liegen in `~/.local/share/gsw-master/vor-update` und `~/.local/share/gsw-slave/vor-update` (systemweit unter `/var/lib`).
-Laufende Gameserver laufen weiter. Installationen, Backups und Umzüge bricht ein Update dagegen ab, warte sie vorher ab.
+Entpacken musst du nichts.
+
+### Was bei jedem Update passiert
+
+Das Programm wird gestoppt, die bisherige Version und beim Master auch die Datenbank gesichert, dann startet die neue. Startet
+sie nicht, kommt die bisherige samt Datenbank zurück. Die letzten drei Sicherungen liegen in `~/.local/share/gsw-master/vor-update`
+und `~/.local/share/gsw-slave/vor-update`, systemweit in `/var/lib/gsw-update`. Laufende Gameserver laufen weiter. Der Slave lehnt
+ein Update im Webinterface ab, solange er installiert oder sichert. Auf der Konsole bricht es solche Aufgaben ab.
 
 **Von einer Version vor 0.20.0** geht es noch einmal auf dem alten Weg:
 
-    tar xzf gsw-0.21.0-linux-amd64.tar.gz && cd gsw-0.21.0
+    tar xzf gsw-0.22.0-linux-amd64.tar.gz && cd gsw-0.22.0
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 

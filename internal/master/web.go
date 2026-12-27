@@ -55,6 +55,7 @@ type Web struct {
 	browse      func(app int, query, sort string, page int) ([]uint64, error)
 	packs       packAPI
 	art         *artStore
+	updates     updates
 }
 
 type page struct {
@@ -89,6 +90,7 @@ func NewWeb(s *Store, publicURL string) (*Web, error) {
 		flash: map[string][2]string{}, send: sendMail, workshop: workshopDetails, collections: workshopCollections, browse: workshopBrowse, post: postJSON,
 		packs: packAPI{"https://api.modrinth.com", "https://api.curseforge.com", "https://api.feed-the-beast.com/v1/modpacks/public", "https://api.technicpack.net",
 			func() string { return s.secret("curseforge") }}}
+	w.updates.token = func() string { return s.secret("github") }
 	funcs := template.FuncMap{
 		"gb": func(mb int) string { return strconv.FormatFloat(float64(mb)/1024, 'f', -1, 64) },
 		"gb1": func(mb int) string {
@@ -96,7 +98,7 @@ func NewWeb(s *Store, publicURL string) (*Web, error) {
 		},
 		// settings are the pages below "Einstellungen".
 		"settings": func(active string) bool {
-			return slices.Contains([]string{"slaves", "email", "steam", "extras"}, active)
+			return slices.Contains([]string{"slaves", "email", "steam", "extras", "updates"}, active)
 		},
 		"art": func(t games.Template, kind string) string { return w.art.url(t, kind) },
 		"add": func(a, b int) int { return a + b },
@@ -203,6 +205,12 @@ func (w *Web) Handler() http.Handler {
 	admin("GET /admin/slaves/{id}", w.slaveForm)
 	admin("POST /admin/slaves", w.saveSlave)
 	admin("POST /admin/slaves/{id}/delete", w.deleteSlave)
+	admin("POST /admin/slaves/{id}/update", w.updateSlave)
+	admin("GET /admin/updates", w.updatesPage)
+	admin("GET /admin/updates/state", w.updateState)
+	admin("POST /admin/updates", w.updateMaster)
+	admin("POST /admin/updates/check", w.checkUpdate)
+	admin("POST /admin/updates/token", w.saveUpdateToken)
 	admin("GET /admin/accounts", w.accounts)
 	admin("POST /admin/accounts", w.createAccount)
 	admin("GET /admin/accounts/{id}", w.accountForm)

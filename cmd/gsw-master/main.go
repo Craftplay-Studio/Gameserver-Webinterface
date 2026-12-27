@@ -40,7 +40,7 @@ func main() {
 	case "serve":
 		var c master.Config
 		if c, err = master.LoadConfig(*config); err == nil {
-			err = master.Serve(c)
+			err = master.Serve(c, version)
 		}
 	case "reset-admin":
 		err = master.ResetAdmin(*config, f.Arg(0), os.Stdin, os.Stdout)

@@ -23,7 +23,7 @@ func (w *Web) slaves(rw http.ResponseWriter, _ *http.Request, s *session) {
 		fatal(rw, err)
 		return
 	}
-	w.render(rw, s, "slaves", page{Title: "Slaves", Active: "slaves", D: rows})
+	w.render(rw, s, "slaves", page{Title: "Slaves", Active: "slaves", D: w.slaveVersions(rows)})
 }
 
 type slaveData struct {

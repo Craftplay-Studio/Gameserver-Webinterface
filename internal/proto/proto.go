@@ -24,6 +24,22 @@ type Info struct {
 	ServerRoot string `json:"serverRoot"`
 	SteamCMD   bool   `json:"steamcmd"`
 	Sandbox    bool   `json:"sandbox"` // game servers are isolated from each other
+
+	SelfUpdate bool    `json:"selfUpdate,omitempty"` // can fetch new versions itself
+	Update     *Update `json:"update,omitempty"`
+}
+
+// Update is the running or the last update of a program.
+type Update struct {
+	Running bool   `json:"running,omitempty"`
+	Version string `json:"version,omitempty"`
+	Error   string `json:"error,omitempty"`
+	Time    int64  `json:"time"`
+}
+
+// UpdateRequest asks a slave to install the newest release.
+type UpdateRequest struct {
+	Token string `json:"token"`
 }
 
 type ServerStatus struct {

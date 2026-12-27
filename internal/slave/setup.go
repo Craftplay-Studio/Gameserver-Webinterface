@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"os/user"
@@ -11,6 +12,8 @@ import (
 	"regexp"
 	"strconv"
 	"syscall"
+
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/release"
 )
 
 const (
@@ -121,7 +124,8 @@ func Setup(name, listen string) error {
 		if err := os.MkdirAll(d, 0o750); err != nil {
 			return err
 		}
-		if err := os.Chown(d, uid, gid); err != nil {
+		// Lchown, because the slave user could have put a link here.
+		if err := os.Lchown(d, uid, gid); err != nil {
 			return err
 		}
 	}
@@ -129,17 +133,20 @@ func Setup(name, listen string) error {
 		return err
 	}
 	for _, f := range []string{"secret", "cert.pem", "key.pem"} {
-		if err := os.Chown(filepath.Join(StateDir, f), uid, gid); err != nil {
+		if err := os.Lchown(filepath.Join(StateDir, f), uid, gid); err != nil {
 			return err
 		}
 	}
 	cfg, _ := json.MarshalIndent(Config{Listen: listen, Home: u.HomeDir, State: StateDir, Runner: "systemd"}, "", "  ")
-	for path, content := range map[string]string{
+	files := map[string]string{
 		ConfigFile:                                 string(cfg) + "\n",
 		"/etc/systemd/system/gsw-slave.service":    ServiceUnit(name),
 		"/etc/systemd/system/gsw-server@.service":  ServerUnit(name, u.HomeDir),
 		"/etc/polkit-1/rules.d/50-gsw-slave.rules": PolkitRule(name),
-	} {
+	}
+	place := release.NewPlace("gsw-slave", StateDir)
+	maps.Copy(files, place.Units())
+	for path, content := range files {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
@@ -147,7 +154,7 @@ func Setup(name, listen string) error {
 			return err
 		}
 	}
-	for _, args := range [][]string{{"daemon-reload"}, {"enable", "gsw-slave"}, {"restart", "gsw-slave"}} {
+	for _, args := range [][]string{{"daemon-reload"}, {"enable", "gsw-slave"}, {"enable", "--now", place.PathUnit()}, {"restart", "gsw-slave"}} {
 		if err := run("systemctl", args...); err != nil {
 			return err
 		}
