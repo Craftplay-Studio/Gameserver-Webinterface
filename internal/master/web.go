@@ -11,12 +11,14 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/games"
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/proto"
 	"rsc.io/qr"
 )
@@ -52,6 +54,7 @@ type Web struct {
 	collections func(ids []uint64) (map[uint64][]uint64, error)
 	browse      func(app int, query, sort string, page int) ([]uint64, error)
 	packs       packAPI
+	art         *artStore
 }
 
 type page struct {
@@ -82,7 +85,7 @@ func (s *session) who() string {
 }
 
 func NewWeb(s *Store, publicURL string) (*Web, error) {
-	w := &Web{store: s, publicURL: strings.TrimRight(publicURL, "/"), pages: map[string]*template.Template{},
+	w := &Web{store: s, publicURL: strings.TrimRight(publicURL, "/"), pages: map[string]*template.Template{}, art: newArtStore(filepath.Join(s.dir, "bilder")),
 		flash: map[string][2]string{}, send: sendMail, workshop: workshopDetails, collections: workshopCollections, browse: workshopBrowse, post: postJSON,
 		packs: packAPI{"https://api.modrinth.com", "https://api.curseforge.com", "https://api.feed-the-beast.com/v1/modpacks/public", "https://api.technicpack.net",
 			func() string { return s.secret("curseforge") }}}
@@ -95,6 +98,7 @@ func NewWeb(s *Store, publicURL string) (*Web, error) {
 		"settings": func(active string) bool {
 			return slices.Contains([]string{"slaves", "email", "steam", "extras"}, active)
 		},
+		"art": func(t games.Template, kind string) string { return w.art.url(t, kind) },
 		"add": func(a, b int) int { return a + b },
 		"pct": func(a, b int) int {
 			if b <= 0 {
@@ -177,6 +181,7 @@ func (w *Web) Handler() http.Handler {
 		m.HandleFunc("POST "+p+"/server/{id}/upload", w.auth(area, w.uploadFile))
 		m.HandleFunc("GET "+p+"/server/{id}/backup/{name}", w.auth(area, w.downloadBackup))
 	}
+	m.HandleFunc("GET /art/{game}/{kind}", w.artFile)
 	m.HandleFunc("GET /reset", w.resetForm)
 	m.HandleFunc("POST /reset", w.reset)
 	m.HandleFunc("GET /{$}", w.auth(areaUser, w.myServers))
@@ -192,6 +197,8 @@ func (w *Web) Handler() http.Handler {
 	admin("GET /admin/servers/new", w.wizard)
 	admin("POST /admin/servers", w.createServer)
 	admin("GET /admin/games", w.games)
+	admin("GET /admin/games/{game}", w.gamePicture)
+	admin("POST /admin/games/{game}", w.saveGamePicture)
 	admin("GET /admin/slaves", w.slaves)
 	admin("GET /admin/slaves/{id}", w.slaveForm)
 	admin("POST /admin/slaves", w.saveSlave)

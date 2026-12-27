@@ -215,6 +215,22 @@ func CopyCert(config string) error {
 	return writeCert(c, uid, gid)
 }
 
+// nginxRules pass everything on to the master.
+func nginxRules(port int) string {
+	return fmt.Sprintf(`location / {
+    proxy_pass https://127.0.0.1:%d;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_request_buffering off;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+    proxy_send_timeout 1h;
+    client_max_body_size 0;
+}
+`, port)
+}
+
 // Setup asks for domain, port, certificate and the first administrator.
 func Setup(in io.Reader, out io.Writer) error {
 	pt := installPaths()
@@ -227,8 +243,12 @@ func Setup(in io.Reader, out io.Writer) error {
 	old, _ := readSetupConfig(pt.config)
 	oldHost, oldPort := "", "8443"
 	if old.PublicURL != "" {
-		if h, port, err := net.SplitHostPort(strings.TrimPrefix(old.PublicURL, "https://")); err == nil {
-			oldHost, oldPort = h, port
+		oldHost = strings.TrimPrefix(old.PublicURL, "https://")
+		if h, _, err := net.SplitHostPort(oldHost); err == nil {
+			oldHost = h
+		}
+		if _, port, err := net.SplitHostPort(old.Listen); err == nil {
+			oldPort = port
 		}
 	}
 	domain := p.ask("Domain oder IP-Adresse des Webinterfaces", oldHost)
@@ -239,8 +259,25 @@ func Setup(in io.Reader, out io.Writer) error {
 	if err != nil || port < 1 || port > 65535 {
 		return errors.New("ungültiger Port")
 	}
+	def := "nein"
+	if old.Proxy {
+		def = "ja"
+	}
+	proxy := false
+	switch strings.ToLower(p.ask("Leitet ein Webserver auf diesem Rechner, zum Beispiel Plesk, die Domain hierher weiter? (ja/nein)", def)) {
+	case "ja", "j", "yes", "y":
+		proxy = true
+	case "nein", "n", "no":
+	default:
+		return errors.New("bitte mit ja oder nein antworten")
+	}
 	listen := ":" + strconv.Itoa(port)
-	if old.Listen != listen {
+	publicURL := "https://" + net.JoinHostPort(domain, strconv.Itoa(port))
+	if proxy {
+		listen = "127.0.0.1" + listen
+		publicURL = "https://" + domain
+	}
+	if old.Listen == "" || oldPort != strconv.Itoa(port) {
 		l, err := net.Listen("tcp", listen)
 		if err != nil {
 			return fmt.Errorf("Port %d ist schon belegt", port)
@@ -256,17 +293,19 @@ func Setup(in io.Reader, out io.Writer) error {
 		return errors.New("ohne root geht nur ein Port ab 1024")
 	}
 	c := setupConfig{Config: Config{Listen: listen, DataDir: pt.data,
-		PublicURL: "https://" + net.JoinHostPort(domain, strconv.Itoa(port)),
-		CertFile:  pt.data + "/tls/cert.pem", KeyFile: pt.data + "/tls/key.pem"}}
+		PublicURL: publicURL, Proxy: proxy,
+		CertFile: pt.data + "/tls/cert.pem", KeyFile: pt.data + "/tls/key.pem"}}
 
 	le := "/etc/letsencrypt/live/" + domain
-	def := old.SourceCert
+	def = old.SourceCert
 	if def == "" {
 		if _, err := os.ReadFile(le + "/privkey.pem"); err == nil {
 			def = le + "/fullchain.pem"
 		}
 	}
-	c.SourceCert = p.ask("Zertifikatsdatei (leer = selbst erzeugtes Zertifikat)", def)
+	if !proxy { // the web server in front has the certificate that visitors see
+		c.SourceCert = p.ask("Zertifikatsdatei (leer = selbst erzeugtes Zertifikat)", def)
+	}
 	if c.SourceCert != "" {
 		defKey := old.SourceKey
 		if defKey == "" {
@@ -361,6 +400,9 @@ func Setup(in io.Reader, out io.Writer) error {
 	}
 	if pt.user && !slave.EnableLinger() {
 		fmt.Fprintf(out, "\nDamit der Master nach dem Abmelden und nach Neustarts läuft, einmalig mit root:\n  sudo loginctl enable-linger %s\n", os.Getenv("USER"))
+	}
+	if proxy {
+		fmt.Fprintf(out, "\nFalls die Weiterleitung noch fehlt: in Plesk den Proxy-Modus der Domain ausschalten und als zusätzliche nginx-Anweisungen eintragen:\n\n%s", nginxRules(port))
 	}
 	fmt.Fprintf(out, "\nFertig. Anmeldung für Administratoren: %s/admin/login\n", c.PublicURL)
 	return nil

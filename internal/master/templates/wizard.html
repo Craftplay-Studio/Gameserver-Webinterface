@@ -4,10 +4,10 @@
 
 {{if eq .D.Step 1}}
 <input type="search" data-filter=".tile" placeholder="Spiel suchen" aria-label="Spiel suchen" autofocus style="margin-bottom:14px">
-<div class="tiles">
-{{range .D.Games}}<a class="tile" href="/admin/servers/new?game={{.ID}}">{{template "icon" .}}<div><strong>{{.Name}}</strong><div class="hint">{{if .Steam}}App-ID {{.AppID}}{{if .Wine}} · Windows{{end}}{{else}}ohne Steam{{end}}{{if .DiskGB}} · ca. {{.DiskGB}} GB Platz{{end}}{{if .Account}} · Steam-Zugang nötig{{end}}</div></div></a>{{end}}
-<a class="tile" href="/admin/servers/new?game=custom"><span class="g" style="background-color:#54646c">ID</span><div><strong>Eigene App-ID</strong><div class="hint">Jeder andere Steam-Server, Startbefehl selbst eintragen</div></div></a>
-<a class="tile" href="/admin/servers/new?game=customwin"><span class="g" style="background-color:#54646c">ID</span><div><strong>Eigene App-ID (Windows)</strong><div class="hint">Server, die es nur für Windows gibt, laufen über Wine</div></div></a>
+<div class="cards games">
+{{range .D.Games}}<a class="tile card" href="/admin/servers/new?game={{.ID}}"><div class="im">{{template "cover" .}}</div><div class="bd"><h3>{{.Name}}</h3><div class="hint">{{if .Steam}}App-ID {{.AppID}}{{if .Wine}} · Windows{{end}}{{else}}ohne Steam{{end}}{{if .DiskGB}} · ca. {{.DiskGB}} GB Platz{{end}}{{if .Account}} · Steam-Zugang nötig{{end}}</div></div></a>{{end}}
+<a class="tile card" href="/admin/servers/new?game=custom"><div class="im"><span class="cover"><b>App-ID</b></span></div><div class="bd"><h3>Eigene App-ID</h3><div class="hint">Jeder andere Steam-Server, Startbefehl selbst eintragen</div></div></a>
+<a class="tile card" href="/admin/servers/new?game=customwin"><div class="im"><span class="cover"><b>App-ID</b></span></div><div class="bd"><h3>Eigene App-ID (Windows)</h3><div class="hint">Server, die es nur für Windows gibt, laufen über Wine</div></div></a>
 </div>
 <script src="/static/settings.js"></script>
 {{if not .D.Slaves}}<div class="msg warn" style="margin-top:14px">Zuerst braucht es einen <a href="/admin/slaves/new">Slave</a>.</div>{{end}}

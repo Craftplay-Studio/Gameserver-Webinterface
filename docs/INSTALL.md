@@ -1,7 +1,7 @@
 # Installation auf Ubuntu 24.04
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.20.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.21.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
@@ -18,8 +18,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.20.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.20.0-linux-amd64.tar.gz && cd gsw-0.20.0
+    scp gsw-0.21.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.21.0-linux-amd64.tar.gz && cd gsw-0.21.0
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -39,6 +39,45 @@ nach jeder Erneuerung neu angelegt wird. Gib dann im Setup die Pfade dieser Kopi
     sudo /etc/letsencrypt/renewal-hooks/deploy/gsw
 
 Im Setup sind das `/home/DEINUSER/cert.pem` und `/home/DEINUSER/key.pem`. Erneuerungen übernimmt der Master selbst.
+
+**Hinter Plesk (oder einem anderen nginx auf demselben Rechner):** Plesk behält das Zertifikat und erneuert es selbst. Der Master
+lauscht dann nur auf `127.0.0.1`, sein Port muss in der Firewall nicht offen sein.
+
+1. Subdomain in Plesk anlegen und das Let's-Encrypt-Zertifikat dafür ausstellen. Unter „Hosting-Einstellungen“ die Umleitung von HTTP auf HTTPS einschalten.
+2. In den PHP-Einstellungen der Subdomain PHP abschalten.
+3. Unter „Einstellungen für Apache & nginx“ den **Proxy-Modus ausschalten** und auf „Übernehmen“ klicken. Erst danach geht der nächste Schritt.
+4. Dort bei „Zusätzliche nginx-Anweisungen“ eintragen (den Port anpassen) und speichern:
+
+       location / {
+           proxy_pass https://127.0.0.1:8443;
+           proxy_http_version 1.1;
+           proxy_set_header Host $host;
+           proxy_set_header X-Real-IP $remote_addr;
+           proxy_request_buffering off;
+           proxy_buffering off;
+           proxy_read_timeout 1h;
+           proxy_send_timeout 1h;
+           client_max_body_size 0;
+       }
+
+5. `gsw-master setup`: die Subdomain ohne `https://`, den Port `8443` und bei der Frage nach der Weiterleitung `ja`.
+
+Wer in Plesk lieber Apache weiterleiten lässt, lässt den Proxy-Modus eingeschaltet, schaltet „Statische Dateien direkt durch nginx
+bereitstellen“ aus und trägt statt Schritt 3 und 4 bei „Zusätzliche Anweisungen für HTTPS“ ein:
+
+    SSLProxyEngine On
+    SSLProxyVerify none
+    SSLProxyCheckPeerCN off
+    SSLProxyCheckPeerName off
+    SSLProxyCheckPeerExpire off
+    ProxyPreserveHost On
+    ProxyTimeout 3600
+    LimitRequestBody 0
+    ProxyPass /.well-known/acme-challenge/ !
+    ProxyPass / https://127.0.0.1:8443/
+    ProxyPassReverse / https://127.0.0.1:8443/
+
+Das Webinterface öffnest du dann ohne Port, zum Beispiel `https://panel.example.de/admin/login`.
 
 **Abschottung der Gameserver:** Ubuntu 24.04 verbietet normalen Usern von Haus aus die
 Technik dafür. `gsw-slave setup` prüft das und meldet es. Ohne Abschottung kann ein Gameserver
@@ -68,10 +107,10 @@ Zertifikat und der Browser warnt.
 
 ### 2. Master
 
-    scp gsw-master_0.20.0_amd64.deb root@MASTER-IP:/root/
+    scp gsw-master_0.21.0_amd64.deb root@MASTER-IP:/root/
     ssh root@MASTER-IP
     ss -tlnp | grep ':8443'          # keine Ausgabe = Port ist frei
-    apt install ./gsw-master_0.20.0_amd64.deb
+    apt install ./gsw-master_0.21.0_amd64.deb
     gsw-master setup
     ufw allow 8443/tcp               # nur falls ufw aktiv ist
 
@@ -80,9 +119,9 @@ Port oder Zertifikat änderst du später durch erneutes `gsw-master setup`.
 
 ### 3. Slave (auf jedem Gameserver-Rechner, auch der Master-Rechner ist möglich)
 
-    scp gsw-slave_0.20.0_amd64.deb root@SLAVE-IP:/root/
+    scp gsw-slave_0.21.0_amd64.deb root@SLAVE-IP:/root/
     ssh root@SLAVE-IP
-    apt install ./gsw-slave_0.20.0_amd64.deb
+    apt install ./gsw-slave_0.21.0_amd64.deb
     gsw-slave setup                  # oder: gsw-slave setup --user NAME --listen :9440
 
 `setup` legt den User an (Standard `gameserver`), richtet die Dienste ein und zeigt
@@ -145,7 +184,7 @@ Laufende Gameserver laufen weiter. Installationen, Backups und Umzüge bricht ei
 
 **Von einer Version vor 0.20.0** geht es noch einmal auf dem alten Weg:
 
-    tar xzf gsw-0.20.0-linux-amd64.tar.gz && cd gsw-0.20.0
+    tar xzf gsw-0.21.0-linux-amd64.tar.gz && cd gsw-0.21.0
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 

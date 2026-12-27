@@ -210,7 +210,37 @@ func (w *Web) dashboard(rw http.ResponseWriter, _ *http.Request, s *session) {
 		return
 	}
 	w.render(rw, s, "dashboard", page{Title: "Übersicht", Active: "dashboard", Refresh: anyInstalling(rows),
-		D: map[string]any{"Slaves": slaves, "Servers": rows}})
+		D: map[string]any{"Slaves": slaves, "Servers": rows, "Headline": headline(rows)}})
+}
+
+// headline says in one line what is going on.
+func headline(rows []serverRow) string {
+	running, players := 0, 0
+	for _, v := range rows {
+		if v.Running() {
+			running++
+			players += v.Status.Players
+		}
+	}
+	server := " Servern"
+	if len(rows) == 1 {
+		server = " Server"
+	}
+	switch {
+	case len(rows) == 0:
+		return "Noch kein Gameserver"
+	case running == 0:
+		return "Gerade läuft kein Server"
+	case players > 0:
+		of := " Servern"
+		if running == 1 {
+			of = " Server"
+		}
+		return fmt.Sprintf("%d Spieler auf %d%s", players, running, of)
+	case running == 1:
+		return fmt.Sprintf("1 von %d%s läuft", len(rows), server)
+	}
+	return fmt.Sprintf("%d von %d%s laufen", running, len(rows), server)
 }
 
 func (w *Web) serverList(rw http.ResponseWriter, r *http.Request, s *session) {
@@ -573,6 +603,7 @@ type gameRow struct {
 	games.Entry
 	Template string // template ID, empty if there is none
 	Servers  int
+	Game     games.Template
 }
 
 func (w *Web) games(rw http.ResponseWriter, r *http.Request, s *session) {
@@ -602,7 +633,7 @@ func (w *Web) games(rw http.ResponseWriter, r *http.Request, s *session) {
 			}
 		}
 		have[t.AppID] = true
-		add(gameRow{games.Entry{Name: t.Name, AppID: t.AppID, Account: t.Account}, t.ID, n})
+		add(gameRow{games.Entry{Name: t.Name, AppID: t.AppID, Account: t.Account}, t.ID, n, t})
 	}
 	for _, e := range games.Catalog() {
 		if !have[e.AppID] {

@@ -1,11 +1,7 @@
 {{define "content"}}
 {{$base := printf "%s/server/%d" (prefix .Area) .D.ID}}
-<div class="row">
-  <div>{{template "icon" .D.Game}}</div>
-  <div><h1>{{.D.Name}}</h1><div class="hint">{{.D.Game.Name}} · ID {{.D.ID}} · <span class="mono">{{.D.Address}}</span></div></div>
-  <span class="right"></span>
-  {{if .D.Running}}<span class="st">{{.D.PlayersText}} Spieler</span>{{end}}
-  {{template "state" .D.Status}}
+<section class="hero" style="background-color:{{.D.Game.Color}}">{{with art .D.Game "hero"}}<img src="{{.}}" alt="">{{end}}
+  <div class="in"><div class="who">{{template "state" .D.Status}}<h1>{{.D.Name}}</h1><div>{{.D.Game.Name}}, <span class="mono">{{.D.Address}}</span></div></div>
   {{if .D.Perm.Start}}
     {{if .D.Running}}
       <form class="inline" method="post" action="{{$base}}/restart"><button>Neu starten</button></form>
@@ -15,10 +11,12 @@
     {{end}}
   {{end}}
 </div>
+</section>
 {{if .D.Status.Message}}<div class="msg {{if eq .D.Status.State "error"}}err{{else}}warn{{end}}" style="margin-top:12px">{{if or (eq .Area "admin") .D.Working .D.Crashed}}{{.D.Status.Message}}{{else}}Die letzte Aufgabe ist fehlgeschlagen, bitte den Administrator informieren.{{end}}</div>{{end}}
 <nav class="tabs">{{range .D.Tabs}}<a href="{{$base}}{{if .Value}}?tab={{.Value}}{{end}}" {{if eq .Value $.D.Tab}}class="on"{{end}}>{{.Label}}</a>{{end}}</nav>
 
 {{if eq .D.Tab ""}}
+<div class="split"><div>
 {{if .D.Perm.Console}}
 <div class="row"><h2>{{if eq .D.LogKind "install"}}Installationsprotokoll{{else}}Serverausgabe{{end}}</h2><span class="right"></span>
   <a class="btn" href="{{$base}}">Aktualisieren</a>
@@ -33,6 +31,16 @@
 {{end}}
 <script src="/static/console.js"></script>
 {{else}}<p class="sub">Für die Konsole fehlt das Recht.</p>{{end}}
+</div>
+<aside>
+  <div class="box"><div class="row"><strong>Spieler</strong><span class="right">{{.D.PlayersText}}</span></div><div class="bar"><i style="width:{{pct .D.Status.Players .D.Status.Slots}}%"></i></div></div>
+  <div class="box" id="now" data-src="{{$base}}/usage" data-ram="{{.D.RAMMB}}">
+    <div class="row"><strong>Prozessor</strong><span class="right" data-v="cpu">–</span></div><svg data-k="cpu" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div class="row"><strong>Arbeitsspeicher</strong><span class="right" data-v="mem">{{if .D.Status.MemMB}}{{gb1 .D.Status.MemMB}} von {{end}}{{gb .D.RAMMB}} GB</span></div><svg data-k="mem" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div class="hint">Letzte Stunde</div></div>
+  {{if .D.Schedules}}<div class="box"><strong>Zeitplan</strong>{{range .D.Schedules}}<div class="kv"><span>{{.Name}}</span><span class="hint">{{.DaysText}}, {{.Time}}</span></div>{{end}}</div>{{end}}
+</aside></div>
+<script src="/static/now.js"></script>
 {{end}}
 
 {{if eq .D.Tab "screen"}}

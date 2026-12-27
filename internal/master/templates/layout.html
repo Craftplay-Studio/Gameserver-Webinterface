@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {{if .Refresh}}<meta http-equiv="refresh" content="5">{{end}}
 <title>{{.Title}} – Gameserver</title>
+<meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="/static/style.css">
 </head>
-<body class="{{.Area}}">
+<body class="{{.Area}}{{if not .User}} out{{end}}">
 <header>
   <strong>Gameserver</strong>
   {{if eq .Area "admin"}}<span class="tag">Admin</span>{{end}}
@@ -58,4 +59,9 @@
 {{- else if eq .State "missing"}}<span class="st bad">Nicht installiert</span>
 {{- else}}<span class="st w">Slave nicht erreichbar</span>{{end -}}
 {{end}}
-{{define "icon"}}<span class="g" style="background-color:{{.Color}}">{{.Short}}</span>{{end}}
+{{define "cover"}}<span class="cover" style="background-color:{{.Color}}"><b>{{.Name}}</b>{{with art . "card"}}<img src="{{.}}" alt="" loading="lazy">{{end}}</span>{{end}}
+{{define "icon"}}<span class="g" style="background-color:{{.Color}}">{{.Short}}{{with art . "card"}}<img src="{{.}}" alt="" loading="lazy">{{end}}</span>{{end}}
+{{define "card"}}<div class="im">{{template "cover" .Game}}{{template "state" .Status}}</div>
+  <div class="bd"><h3>{{.Name}}</h3><div class="hint">{{.Game.Name}}</div>
+    <div class="ft"><span>{{if .Running}}{{.PlayersText}} Spieler{{else}}<span class="mono">{{.Address}}</span>{{end}}</span><span class="hint">{{if .Status.MemMB}}RAM {{gb1 .Status.MemMB}} von {{gb .RAMMB}} GB{{else}}{{gb .RAMMB}} GB RAM{{end}}</span></div>
+    <div class="bar"><i style="width:{{if .Status.Progress}}{{.Status.Progress}}{{else}}{{pct .Status.MemMB .RAMMB}}{{end}}%"></i></div></div>{{end}}

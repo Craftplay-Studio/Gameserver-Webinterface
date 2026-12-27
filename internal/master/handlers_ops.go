@@ -183,6 +183,9 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 		if v.Perm.Console && online {
 			d.Log = w.logLines(v, d.LogKind)
 		}
+		if len(scheduleActions(v)) > 0 {
+			d.Schedules, err = w.schedules(v)
+		}
 	case "settings":
 		d.Fields, err = w.fields(v)
 	case "files":

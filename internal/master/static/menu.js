@@ -6,3 +6,8 @@ if (me) {
     if (e.key === 'Escape' && me.open) { me.open = false; me.querySelector('summary').focus(); }
   });
 }
+// Without a picture the name of the game below it shows.
+for (const img of document.querySelectorAll('.cover img, .g img, .hero > img')) {
+  if (img.complete && !img.naturalWidth) img.remove();
+  else img.addEventListener('error', () => img.remove());
+}

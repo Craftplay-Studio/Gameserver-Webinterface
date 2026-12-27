@@ -122,6 +122,7 @@ type Perm struct{ Start, Console, StartCmd, Settings, Files, Mods, Backups, Upda
 var ownerPerm = Perm{Start: true, Console: true, Settings: true, Mods: true}
 
 type Store struct {
+	dir  string
 	db   *sql.DB
 	aead cipher.AEAD
 	key  []byte
@@ -180,7 +181,7 @@ func OpenStore(dir string) (*Store, error) {
 	if err := addGameName(db); err != nil {
 		return nil, err
 	}
-	return &Store{db, aead, k}, os.Chmod(path, 0o600)
+	return &Store{dir, db, aead, k}, os.Chmod(path, 0o600)
 }
 
 var arkSession = regexp.MustCompile(`\?SessionName=([^?"']*)`)
