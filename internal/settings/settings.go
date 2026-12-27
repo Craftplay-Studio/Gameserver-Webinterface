@@ -19,6 +19,7 @@ const (
 	Ini   = "ini"   // key=value, optionally below a [Section]
 	XML   = "xml"   // <property name="key" value="value"/>
 	Attr  = "attr"  // key="value" as attribute of the first XML element
+	Elem  = "elem"  // <a><b>value</b></a>, the key is a path like a>b, b#2 is the second b
 	SQM   = "sqm"   // Arma and DayZ: key = "value";
 	Lua   = "lua"   // key = value,
 	Colon = "colon" // key: value
@@ -91,6 +92,9 @@ func locate(format, content, section, key string) (from, to int, ok bool) {
 		}
 		return 0, 0, false
 	}
+	if format == Elem {
+		return locateElem(content, key)
+	}
 	re := pattern(format, key)
 	if re == nil {
 		return 0, 0, false
@@ -115,12 +119,39 @@ next:
 	return 0, 0, false
 }
 
+// locateElem finds the text inside an XML element. Attributes and elements of
+// the same name inside each other are not supported, configuration files of
+// games have neither.
+func locateElem(content, key string) (from, to int, ok bool) {
+	// Comments are blanked, so that the positions stay the same.
+	content = xmlComment.ReplaceAllStringFunc(content, func(c string) string { return strings.Repeat(" ", len(c)) })
+	to = len(content)
+	for _, name := range strings.Split(key, ">") {
+		name, nth, _ := strings.Cut(name, "#")
+		n, _ := strconv.Atoi(nth)
+		start, end := "<"+name+">", "</"+name+">"
+		for i := max(n, 1); i > 0; i-- {
+			at := strings.Index(content[from:to], start)
+			if at < 0 {
+				return 0, 0, false
+			}
+			from += at + len(start)
+		}
+		at := strings.Index(content[from:to], end)
+		if at < 0 {
+			return 0, 0, false
+		}
+		to = from + at
+	}
+	return from, to, true
+}
+
 func quoted(v string) bool { return len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' }
 
 // plain turns the text in the file into the value.
 func plain(format, raw string) string {
 	switch format {
-	case XML, Attr:
+	case XML, Attr, Elem:
 		return html.UnescapeString(raw)
 	case JSON:
 		var s string
@@ -162,7 +193,7 @@ func encode(format, old, value string) (string, error) {
 	switch format {
 	case Cfg:
 		return `"` + value + `"`, nil
-	case XML, Attr:
+	case XML, Attr, Elem:
 		var b strings.Builder
 		_ = xml.EscapeText(&b, []byte(value))
 		return b.String(), nil

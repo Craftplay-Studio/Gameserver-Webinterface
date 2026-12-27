@@ -39,6 +39,7 @@ func TestMoreFormats(t *testing.T) {
 		{Ini, "[A]\nPort=1\n[B]\nPort=2\n", "B", "Port", "9", "[A]\nPort=1\n[B]\nPort=9\n"},
 		{Ini, "[A]\nX=1\n", "B", "Port", "9", "[A]\nX=1\n[B]\nPort=9\n"},
 		{Attr, "<?xml version=\"1.0\"?>\n<s name=\"a\" port=\"1\"/>", "", "port", "5", "<?xml version=\"1.0\"?>\n<s name=\"a\" port=\"5\"/>"},
+		{Elem, "<a><!-- <b>0</b> --><l><b>1</b></l><l><b></b></l></a>", "", "a>l#2>b", "x&y", "<a><!-- <b>0</b> --><l><b>1</b></l><l><b>x&amp;y</b></l></a>"},
 		{Lua, "  Max = 10,\n", "", "Max", "20", "  Max = 20,\n"},
 		{Colon, "name : \"x\" // hi\n", "", "name", "y", "name : \"y\" // hi\n"},
 		{JSON, `{"game":{"name":"a","max":3,"on":true}}`, "", "game.max", "12", `{"game":{"name":"a","max":12,"on":true}}`},

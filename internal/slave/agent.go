@@ -142,6 +142,7 @@ func (a *Agent) Handler() http.Handler {
 	m.HandleFunc("POST /v1/servers/{id}/mods", a.withID(a.installMods))
 	m.HandleFunc("DELETE /v1/servers/{id}/mods", a.withID(a.removeMods))
 	m.HandleFunc("GET /v1/servers/{id}/modpack", a.withID(a.modpack))
+	m.HandleFunc("POST /v1/servers/{id}/trackmania", a.withID(a.trackmania))
 	m.HandleFunc("POST /v1/servers/{id}/modpack", a.withID(a.installModpack))
 	m.HandleFunc("POST /v1/ports/check", a.ports)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -245,7 +246,7 @@ func (a *Agent) status(id int64) proto.ServerStatus {
 		switch s.State {
 		case proto.StateRunning:
 			_, s.MemMB = a.runner.Usage(id)
-			port, kind := a.query(id)
+			port, kind, password := a.query(id)
 			switch {
 			case port <= 0:
 			case kind == "minecraft":
@@ -254,6 +255,8 @@ func (a *Agent) status(id int64) proto.ServerStatus {
 				s.Players, s.Slots = a.bedrockPlayers(id)
 			case kind == "fivem":
 				s.Players, s.Slots, _ = pingFiveM(port, 500*time.Millisecond)
+			case kind == "trackmania":
+				s.Players, s.Slots, _ = a.trackPlayers(id, port, password)
 			default:
 				s.Players, s.Slots, _ = queryPlayers(port, 300*time.Millisecond)
 			}
@@ -469,11 +472,11 @@ func (a *Agent) setLaunch(w http.ResponseWriter, r *http.Request, id int64) {
 }
 
 // query is where the last start request says the server answers.
-func (a *Agent) query(id int64) (int, string) {
+func (a *Agent) query(id int64) (port int, kind, password string) {
 	var req proto.StartRequest
 	b, _ := os.ReadFile(a.requestFile(id))
 	_ = json.Unmarshal(b, &req)
-	return req.QueryPort, req.QueryKind
+	return req.QueryPort, req.QueryKind, req.QueryPassword
 }
 
 func (a *Agent) launch(id int64, req proto.StartRequest) (Launch, error) {

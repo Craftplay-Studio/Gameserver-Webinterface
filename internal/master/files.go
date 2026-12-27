@@ -126,7 +126,9 @@ func (w *Web) uploadFile(rw http.ResponseWriter, r *http.Request, s *session) {
 	if !ok {
 		return
 	}
-	if !v.Perm.Manager {
+	// Maps of Trackmania have their own page, which needs other permissions.
+	maps := r.URL.Query().Get("maps") != "" && v.Game.RCON == "trackmania"
+	if maps && !v.Perm.Mods || !maps && !v.Perm.Manager {
 		http.Error(rw, "Dafür fehlt das Recht.", http.StatusForbidden)
 		return
 	}
@@ -139,11 +141,15 @@ func (w *Web) uploadFile(rw http.ResponseWriter, r *http.Request, s *session) {
 	}
 	_ = http.NewResponseController(rw).SetReadDeadline(time.Time{}) // large files take longer
 	dir := r.URL.Query().Get("dir")
+	if maps {
+		dir = proto.TrackMaps(v.Game.Source) + "/" + proto.TrackFolder
+	}
 	base := fmt.Sprintf("/server/%d", v.ID)
 	if s.area == areaAdmin {
 		base = "/admin" + base
 	}
 	count := 0
+	var added []string
 	err := func() error {
 		parts, err := r.MultipartReader()
 		if err != nil {
@@ -164,6 +170,10 @@ func (w *Web) uploadFile(rw http.ResponseWriter, r *http.Request, s *session) {
 			if err != nil {
 				return err
 			}
+			if maps && !strings.EqualFold(path.Ext(name), ".gbx") {
+				return fmt.Errorf("%s ist keine Map. Maps enden auf .Map.Gbx oder .Challenge.Gbx.", name)
+			}
+			added = append(added, proto.TrackFolder+"/"+name)
 			if err := w.sendFile(r.Context(), v, joinDir(dir, name), part); err != nil {
 				return fmt.Errorf("%s: %w", name, err)
 			}
@@ -173,6 +183,13 @@ func (w *Web) uploadFile(rw http.ResponseWriter, r *http.Request, s *session) {
 	}()
 	if err == nil && count == 0 {
 		err = errors.New("Bitte eine Datei wählen.")
+	}
+	if maps {
+		if err == nil && v.Running() {
+			_, err = w.track(v, proto.TrackAction{Action: "add", Files: added})
+		}
+		w.redirect(rw, r, s, base+"?tab=maps", fmt.Sprintf("%d Map(s) hochgeladen und in die Liste aufgenommen.", count), err)
+		return
 	}
 	w.redirect(rw, r, s, base+"?tab=manager&dir="+url.QueryEscape(dir), fmt.Sprintf("%d Datei(en) hochgeladen.", count), err)
 }

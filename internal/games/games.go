@@ -40,9 +40,9 @@ type Template struct {
 	SlotSetting  *PortSetting // or the line of a configuration file
 	Query        string       // port variable that answers Steam server queries
 	QueryOffset  int
-	QueryKind    string // "" for Steam, "minecraft", "bedrock" or "fivem"
+	QueryKind    string // "" for Steam, "minecraft", "bedrock", "fivem" or "trackmania"
 	Cluster      bool   // servers can be connected, with the options of ARK
-	RCON         string // how the remote console is switched on: "source", "ark", "rust", "palworld", "zomboid"
+	RCON         string // how the remote console is switched on: "source", "ark", "rust", "palworld", "zomboid", "trackmania"
 
 	Fields       []Field          // settings form
 	Files        []string         // main configuration files, {ID} is replaced

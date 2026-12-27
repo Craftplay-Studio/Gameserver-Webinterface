@@ -39,6 +39,10 @@ var platforms = []Template{
 	teamspeak("ts3", "TeamSpeak 3", proto.SourceTeamSpeak,
 		"./ts3server default_voice_port={PORT} filetransfer_port={FILEPORT} filetransfer_ip=0.0.0.0 query_port={QUERYPORT} query_protocols=raw license_accepted=1 serveradmin_password={SECRET}",
 		tcp("QUERYPORT", "ServerQuery-Port", 10011), "logs"),
+	trackmania("trackmania", "Trackmania (2020)", "TM", proto.SourceTrackmania, "UserData/Config/gsw.txt", "UserData/Config/dedicated_cfg.default.txt", "example.txt",
+		"Im öffentlichen Netz braucht der Server einen kostenlosen Server-Login. Der Besitzer legt ihn unter trackmania.com/player/dedicated-servers an und trägt ihn in den Einstellungen ein."),
+	trackmania("tmnf", "Trackmania Nations Forever", "NF", proto.SourceForever, "GameData/Config/gsw.txt", "GameData/Config/dedicated_cfg.txt", "Nations/NationsGreen.txt",
+		"Im öffentlichen Netz braucht der Server den Login eines Forever-Kontos. Mit diesem Konto kann dann nicht gleichzeitig jemand spielen, am besten ein eigenes dafür anlegen. In den Einstellungen lässt sich auch United Forever wählen."),
 	farming("ls22", "Landwirtschafts-Simulator 22", "22", "2022", 10822),
 	farming("ls25", "Landwirtschafts-Simulator 25", "25", "2025", 10823),
 	teamspeak("ts6", "TeamSpeak 6 (Beta)", proto.SourceTeamSpeak6,
@@ -123,6 +127,41 @@ var platforms = []Template{
 		},
 		Note: "Der Besitzer braucht ein Hytale-Konto mit dem Spiel. Beim ersten Start in der Konsole /auth login device eingeben, die angezeigte Adresse öffnen und sich anmelden, danach /update setup. Das lädt das Spiel. Steht der Server danach, ihn noch einmal starten. Updates lädt später /update download, danach /update apply --confirm.",
 	},
+}
+
+// trackmania is one of the two games. Maps and modes have their own page.
+func trackmania(id, name, short, source, cfg, from, list, note string) Template {
+	field := func(key, label string) Field { return in(settings.Elem, cfg, key, label) }
+	t := Template{
+		ID: id, Name: name, Short: short, Color: "#0f7f5f", Source: source,
+		Ports:      []PortDef{udp("PORT", "Spielport, auch TCP", 2350)},
+		DefaultRAM: 1024, DiskGB: 2,
+		Command: "/bin/sh gsw-start.sh",
+		RCON:    "trackmania", QueryKind: "trackmania",
+		Files:        []string{cfg, proto.TrackMaps(source) + "/MatchSettings/gsw.txt"},
+		Init:         []proto.InitFile{{Path: cfg, CopyFrom: from}, {Path: proto.TrackMaps(source) + "/MatchSettings/gsw.txt", CopyFrom: proto.TrackMaps(source) + "/MatchSettings/" + list}},
+		PortSettings: []PortSetting{put("PORT", cfg, settings.Elem, "system_config>server_port")},
+		DefaultSlots: 32, SlotSetting: slot(cfg, settings.Elem, "server_options>max_players"),
+		Fields: []Field{
+			field("masterserver_account>login", "Server-Login"),
+			field("masterserver_account>password", "Passwort des Server-Logins"),
+			field("server_options>name", "Servername im Spiel"),
+			field("server_options>comment", "Beschreibung"),
+			field("server_options>password", "Server-Passwort"),
+			field("server_options>password_spectator", "Passwort für Zuschauer"),
+			number("server_options>max_spectators", "Höchstzahl Zuschauer", settings.Elem, cfg),
+			{Key: "server_options>hide_server", Label: "In der Serverliste", Format: settings.Elem, File: cfg, Options: []string{"0|Zeigen", "1|Verstecken"}},
+			{Key: "server_options>ladder_mode", Label: "Punkte für die Rangliste", Format: settings.Elem, File: cfg, Options: []string{"forced|Ja", "inactive|Nein"}},
+		},
+		Note: note + " Ohne Login läuft der Server nur im lokalen Netz. Maps, Modus, Zeitlimit und Spieler verwaltest du im Reiter „Maps und Modi“. Der Spielport muss für UDP und TCP offen sein.",
+	}
+	if source == proto.SourceForever {
+		t.Ports = append(t.Ports, tcp("P2PPORT", "Übertragung von Maps und Fahrzeugen", 3450))
+		t.PortSettings = append(t.PortSettings, put("P2PPORT", cfg, settings.Elem, "system_config>server_p2p_port"))
+		t.Fields = append(t.Fields, field("masterserver_account>validation_key", "Validierungsschlüssel (die letzten 3 Zeichen des Spielschlüssels, nur für United)"),
+			Field{Key: "system_config>packmask", Label: "Spiel", Format: settings.Elem, File: cfg, Options: []string{"stadium|Nations Forever (kostenlos)", "united|United Forever"}})
+	}
+	return t
 }
 
 // farming is a Farming Simulator. The owner uploads the game and enters the key.

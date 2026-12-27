@@ -60,6 +60,8 @@ var platforms = map[string]platform{
 	proto.SourceFactorio:   {find: findFactorio, kind: "tar.xz", strip: true, clear: "data", finish: addFactorioStart},
 	proto.SourceVintage:    {find: findVintageStory, kind: "tar.gz", clear: "assets", finish: addVintageStart},
 	proto.SourceGiants:     {}, // see installGiants
+	proto.SourceTrackmania: {find: findTrackmania, kind: "zip", binary: "TrackmaniaServer", finish: addTrackmaniaStart},
+	proto.SourceForever:    {find: findForever, kind: "zip", binary: "TrackmaniaServer", finish: addForeverStart},
 	proto.SourceHytale:     {find: findHytale, kind: "file", binary: "HytaleServer.jar", finish: addHytaleStart},
 }
 

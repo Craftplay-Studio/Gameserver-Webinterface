@@ -3,6 +3,7 @@ package master
 import (
 	"cmp"
 	"encoding/base32"
+	"fmt"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -119,6 +120,19 @@ func (w *Web) startRequest(v serverRow) proto.StartRequest {
 		set(v.Game.Files[0], settings.Tuple, "", "RCONEnabled", "True", false)
 		set(v.Game.Files[0], settings.Tuple, "", "RCONPort", strconv.Itoa(rconPort(v)), false)
 		set(v.Game.Files[0], settings.Tuple, "", "AdminPassword", w.rcon(v).Password, false)
+	}
+	if v.Game.RCON == "trackmania" {
+		file := v.Game.Files[0]
+		req.QueryPort, req.QueryPassword = rconPort(v), w.rconPassword(v)
+		set(file, settings.Elem, "", "system_config>xmlrpc_port", strconv.Itoa(rconPort(v)), false)
+		set(file, settings.Elem, "", "system_config>xmlrpc_allowremote", "False", false)
+		// Every account needs a password of its own, other servers of this
+		// slave can reach the port.
+		for i, p := range []string{w.rconPassword(v), newSecret(), newSecret()} {
+			set(file, settings.Elem, "", fmt.Sprintf("authorization_levels>level#%d>password", i+1), p, false)
+		}
+		// The game does not start without a name.
+		req.Set = append(req.Set, proto.Setting{Path: file, Format: settings.Elem, Key: "server_options>name", Value: v.GameName, Default: true})
 	}
 	if v.Game.Cluster {
 		req.Cluster = v.ClusterKey

@@ -101,6 +101,7 @@ func NewWeb(s *Store, publicURL string) (*Web, error) {
 			}
 			return min(100, a*100/b)
 		},
+		"lap": lap,
 		"size": func(n int64) string {
 			v, unit := float64(n)/(1<<30), " GB"
 			switch {

@@ -114,7 +114,8 @@ type serverData struct {
 	Search   modSearch
 	Accounts []SteamAccount
 
-	Pack packView
+	Pack  packView
+	Track trackView
 
 	Dir       string
 	Parent    string
@@ -138,6 +139,7 @@ func tabs(v serverRow, admin bool) []option {
 		{"start", "Startbefehl", v.Perm.StartCmd},
 		{"files", "Config-Editor", v.Perm.Files},
 		{"mods", "Mods", v.Perm.Mods && v.Game.Mods != ""},
+		{"maps", "Maps und Modi", v.Perm.Mods && v.Game.RCON == "trackmania"},
 		{"modpacks", "Modpacks", v.Perm.Mods && v.Game.Minecraft()},
 		{"manager", "Dateien", v.Perm.Manager},
 		{"backups", "Backups", v.Perm.Backups},
@@ -240,6 +242,8 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 		}
 		d.Search = w.searchMods(v, q, ids)
 		rw.Header().Set("Content-Security-Policy", csp(" https://"+workshopImages))
+	case "maps":
+		d.Track, err = w.trackPage(v, q)
 	case "modpacks":
 		d.Pack, err = w.modpackPage(v, q)
 	case "backups":
@@ -386,7 +390,7 @@ func allowed(action string, p Perm, admin bool) bool {
 		return p.Settings
 	case "file":
 		return p.Files
-	case "mods", "mods-import", "mods-update", "mods-remove", "mods-order", "modpack", "modpack-remove":
+	case "mods", "mods-import", "mods-update", "mods-remove", "mods-order", "modpack", "modpack-remove", "track":
 		return p.Mods
 	case "backup", "restore", "backup-delete":
 		return p.Backups
@@ -543,6 +547,13 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 		if err != nil {
 			back += "?tab=modpacks"
 		}
+	case "track":
+		back += "?tab=maps"
+		if v.Game.RCON != "trackmania" {
+			err = errors.New("Das gibt es nur für Trackmania.")
+			break
+		}
+		msg, err = w.trackChange(r, v)
 	case "backup":
 		back += "?tab=backups"
 		err = w.backup(v, false, 0)

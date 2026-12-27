@@ -149,6 +149,8 @@ const (
 	SourceVintage    = "vintagestory"
 	SourceGiants     = "giants" // the owner uploads the game
 	SourceHytale     = "hytale"
+	SourceTrackmania = "trackmania"
+	SourceForever    = "tmforever" // Nations Forever and United Forever
 )
 
 // ModpackRequest installs a Minecraft modpack, or removes it again.
@@ -207,8 +209,10 @@ type StartRequest struct {
 	Set []Setting `json:"set,omitempty"`
 	// QueryPort answers Steam server queries, 0 = none.
 	QueryPort int `json:"queryPort,omitempty"`
-	// QueryKind is "" for Steam, "minecraft", "bedrock" or "fivem".
+	// QueryKind is "" for Steam, "minecraft", "bedrock", "fivem" or "trackmania".
 	QueryKind string `json:"queryKind,omitempty"`
+	// QueryPassword is for games that count their players only for the admin.
+	QueryPassword string `json:"queryPassword,omitempty"`
 	// Dir is the working directory inside the server folder.
 	Dir string `json:"dir,omitempty"`
 	// Init are files that are written if they are missing.
@@ -277,6 +281,69 @@ type RCON struct {
 type Console struct {
 	Line string `json:"line"`
 	RCON *RCON  `json:"rcon,omitempty"` // nil: type it into the terminal
+}
+
+// TrackAction changes the maps and the mode of a Trackmania server. An empty
+// Action only asks for the state.
+type TrackAction struct {
+	RCON
+	Source string `json:"source"` // SourceTrackmania or SourceForever
+	Action string `json:"action,omitempty"`
+	// Files are maps, below the folder of all maps.
+	Files []string `json:"files,omitempty"`
+	// Exchange is the number of a map at Trackmania Exchange.
+	Exchange int               `json:"exchange,omitempty"`
+	Login    string            `json:"login,omitempty"`
+	Mode     string            `json:"mode,omitempty"`
+	Values   map[string]string `json:"values,omitempty"`
+}
+
+// TrackFolder is where uploaded and loaded maps go, below the folder of all maps.
+const TrackFolder = "Eigene"
+
+// TrackMaps is the folder of all maps inside the server folder.
+func TrackMaps(source string) string {
+	if source == SourceForever {
+		return "GameData/Tracks"
+	}
+	return "UserData/Maps"
+}
+
+// TrackState is what a Trackmania server plays.
+type TrackState struct {
+	Current string        `json:"current"` // file of the map
+	Mode    string        `json:"mode"`
+	Next    string        `json:"next"` // mode from the next map on
+	Modes   []TrackMode   `json:"modes"`
+	Values  []TrackValue  `json:"values"`
+	Maps    []TrackMap    `json:"maps"`
+	Players []TrackPlayer `json:"players"`
+	Others  []string      `json:"others"` // maps on the disk that are not played
+}
+
+type TrackMode struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// TrackValue is one rule of the mode.
+type TrackValue struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Value string `json:"value"`
+	Bool  bool   `json:"bool,omitempty"`
+}
+
+type TrackMap struct {
+	File   string `json:"file"`
+	Name   string `json:"name"`
+	Author string `json:"author"`
+	Gold   int    `json:"gold"` // milliseconds
+}
+
+type TrackPlayer struct {
+	Login string `json:"login"`
+	Name  string `json:"name"`
 }
 
 type Backup struct {
