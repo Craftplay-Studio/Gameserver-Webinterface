@@ -12,16 +12,18 @@ Installation: [docs/INSTALL.md](docs/INSTALL.md). Konzept: [docs/Konzept.pdf](do
 ## Bauen und testen (Linux, Go 1.27)
 
     go test ./...
-    packaging/build-deb.sh 0.17.0     # erzeugt dist/*.deb und dist/*.tar.gz
+    packaging/build-deb.sh 0.18.0     # erzeugt dist/*.deb und dist/*.tar.gz
 
-## Stand: Stufe 9
+## Stand: Stufe 10
 
 Vorhanden: beide Logins (Authentifikator für Administratoren Pflicht, für User freiwillig), Accounts mit Rechten pro
 Server, "Passwort vergessen", Slaves mit Name und RAM-Grenze, Einrichtungsassistent mit
-über 120 Spielvorlagen und eigener App-ID, Windows-Server über Wine (zum Beispiel ARK:
+über 130 Spielvorlagen und eigener App-ID, Windows-Server über Wine (zum Beispiel ARK:
 Survival Ascended, V Rising, Enshrouded, SCUM, Icarus), Minecraft Java (Vanilla und Paper) samt Java,
 Minecraft Bedrock, TeamSpeak 3 und 6, FiveM und RedM, Factorio, Hytale, Vintage Story und BeamMP,
 Landwirtschafts-Simulator 22 und 25 (das Spiel lädt der Besitzer hoch),
+Trackmania (2020) und Trackmania Nations Forever mit eigener Seite für Maps, Modi und Spieler samt Suche bei Trackmania Exchange,
+Romestead, VEIN, Nightingale, Smalland, ASKA, Sunkenland, Path of Titans, tModLoader, Luanti, open.mp und Multi Theft Auto,
 Modpacks von Modrinth, Feed the Beast, Technic und CurseForge (mit Forge, NeoForge, Fabric, Quilt), Installieren, Starten, Stoppen, Live-Konsole mit
 Befehlen, Updates, Backups mit Wiederherstellen und Download, Einstellungsformular mit Gruppen und Suche,
 Config-Editor, Mod-Manager für den Steam Workshop mit Suche (ARK: Survival Evolved, Conan Exiles, Garry's Mod,
@@ -36,6 +38,9 @@ Mit echten Servern erprobt sind bisher Counter-Strike 2, ARK: Survival Evolved u
 Minecraft Bedrock, TeamSpeak 3 und TeamSpeak 6 geprüft, FiveM nur bis zur Prüfung des Lizenzschlüssels.
 Bei Factorio und Vintage Story sind Installation, Start und Stopp mit den echten Servern geprüft, aber ohne Spieler und ohne
 Anmeldung beim Hersteller. Hytale ist nur bis zur Anmeldung geprüft, BeamMP nur bis zur Prüfung des AuthKeys.
+Beide Trackmania-Server, tModLoader, Luanti und Multi Theft Auto sind mit den echten Servern über das Webinterface geprüft, Trackmania nur im lokalen Netz ohne Server-Login.
+Von open.mp ist der echte Server gestartet worden, Path of Titans ist nur bis zur Prüfung des Tokens geprüft.
+Romestead, VEIN, Nightingale, Smalland, ASKA und Sunkenland folgen den Anleitungen und sind noch nicht mit den echten Servern geprüft.
 Der Landwirtschafts-Simulator ist nur mit einem Ersatzprogramm und einem echten Inno-Setup-Installer geprüft, noch nicht mit dem Spiel. CurseForge ist nur gegen einen nachgebauten Dienst getestet. Die übrigen Vorlagen folgen den Startparametern von LinuxGSM.
 Die Windows-Vorlagen folgen den Startparametern der [Pelican-Eggs](https://github.com/pelican-eggs/games-steamcmd)
 (MIT-Lizenz). Wine selbst ist mit einem kleinen Windows-Testserver geprüft, noch mit keinem dieser Spiele.

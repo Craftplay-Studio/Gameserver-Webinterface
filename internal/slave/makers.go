@@ -79,10 +79,10 @@ func findVintageStory(ctx context.Context, version string) (string, download, er
 
 var dotnetVersion = regexp.MustCompile(`^(\d+\.\d+)\.\d+`)
 
-// addDotnet loads the .NET runtime that the server asks for into the folder
+// addDotnet loads the .NET runtime that the file of the server asks for into the folder
 // dotnet, so that nothing has to be installed on the machine.
-func addDotnet(ctx context.Context, root *os.Root, say func(string, ...any)) error {
-	b, err := root.ReadFile("VintagestoryServer.runtimeconfig.json")
+func addDotnet(ctx context.Context, root *os.Root, config string, say func(string, ...any)) error {
+	b, err := root.ReadFile(config)
 	if err != nil {
 		return err
 	}
@@ -191,7 +191,7 @@ func addVintageStart(ctx context.Context, _ *Agent, root *os.Root, say func(stri
 	if err := writeStart(root, "scripts/vintagestory.sh"); err != nil {
 		return err
 	}
-	return addDotnet(ctx, root, say)
+	return addDotnet(ctx, root, "VintagestoryServer.runtimeconfig.json", say)
 }
 
 func addFactorioStart(_ context.Context, _ *Agent, root *os.Root, _ func(string, ...any)) error {

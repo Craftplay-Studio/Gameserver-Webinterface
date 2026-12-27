@@ -1,0 +1,10 @@
+{
+  "AutoStartWorldName": "",
+  "AutoCreateAndLoadWorld": true,
+  "AutoCreateWorldSize": 1,
+  "AutoCreateWorldSeed": null,
+  "Password": "",
+  "Port": 8050,
+  "MaxPlayers": 8,
+  "EnableCheats": false
+}

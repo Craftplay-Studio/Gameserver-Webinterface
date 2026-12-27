@@ -181,6 +181,7 @@ func init() {
 	Templates = append(Templates, platforms...)
 	Templates = append(Templates, catalogTemplates()...)
 	Templates = append(Templates, windowsGames()...)
+	Templates = append(Templates, community()...)
 	slices.SortStableFunc(Templates, func(a, b Template) int {
 		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 	})

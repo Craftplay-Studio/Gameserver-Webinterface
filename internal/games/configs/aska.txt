@@ -1,0 +1,27 @@
+# Einstellungen für den Aska-Server
+display name = {NAME}
+server name = {NAME}
+password = 
+authentication token = 
+steam game port = 7777
+steam query port = 27015
+region = europe
+keep server world alive = false
+autosave style = every morning
+seed = 
+save id = 
+mode = normal
+# Die folgenden Werte gelten nur mit mode = custom
+invasion difficulty = normal
+monster density = medium
+monster population = medium
+bear population = medium
+herbivore population = medium
+wulfar population = medium
+day length = default
+year length = default
+starting season = spring
+structure decay = medium
+precipitation = 3
+terrain aspect = normal
+terrain height = normal

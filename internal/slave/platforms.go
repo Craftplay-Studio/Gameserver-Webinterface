@@ -62,6 +62,11 @@ var platforms = map[string]platform{
 	proto.SourceGiants:     {}, // see installGiants
 	proto.SourceTrackmania: {find: findTrackmania, kind: "zip", binary: "TrackmaniaServer", finish: addTrackmaniaStart},
 	proto.SourceForever:    {find: findForever, kind: "zip", binary: "TrackmaniaServer", finish: addForeverStart},
+	proto.SourceTModLoader: {find: findTModLoader, kind: "zip", finish: addTModLoader},
+	proto.SourceOpenMP:     {find: findOpenMP, kind: "tar.gz", strip: true, keep: []string{"config.json", "bans.json"}},
+	proto.SourceLuanti:     {find: findLuanti, kind: "tar.gz", strip: true, clear: "builtin", finish: addLuantiGame},
+	proto.SourceMTA:        {find: findMTA, kind: "tar.gz", strip: true, finish: addMTAData},
+	proto.SourceTitans:     {find: findTitans, kind: "file", binary: "AlderonGamesCmd-Linux", finish: addTitansStart},
 	proto.SourceHytale:     {find: findHytale, kind: "file", binary: "HytaleServer.jar", finish: addHytaleStart},
 }
 
@@ -145,17 +150,7 @@ func addFiveMData(ctx context.Context, _ *Agent, root *os.Root, say func(string,
 		return nil
 	}
 	say("Grundausstattung (cfx-server-data)")
-	const name = ".data.zip"
-	defer root.Remove(name)
-	if err := fetch(ctx, root, download{URL: fivemData, unchecked: true}, name, 0o640, func(int64) {}); err != nil {
-		return err
-	}
-	z, f, err := openZip(root, name)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	return unzip(z, "cfx-server-data-master/resources/", root, "resources")
+	return addZip(ctx, root, fivemData, "cfx-server-data-master/resources/", "resources")
 }
 
 func (a *Agent) installPlatform(id int64, req proto.InstallRequest, j *job) error {
@@ -231,7 +226,19 @@ func (a *Agent) unpackPlatform(ctx context.Context, id int64, p platform, req pr
 		return err
 	}
 	defer f.Close()
-	if err := p.unpack(f, dir, root); err != nil {
+	var saved []string // the files of the customer, a tar archive replaces them
+	if p.kind != "zip" {
+		for _, k := range p.keep {
+			if root.Rename(k, k+".behalten") == nil {
+				saved = append(saved, k)
+			}
+		}
+	}
+	err = p.unpack(f, dir, root)
+	for _, k := range saved {
+		err = errors.Join(err, root.Rename(k+".behalten", k))
+	}
+	if err != nil {
 		return fmt.Errorf("das Archiv ist beschädigt: %w", err)
 	}
 	if fresh && len(p.keep) > 0 { // the maker's defaults with our changes
@@ -280,6 +287,9 @@ func (p platform) unpack(f *os.File, dir string, root *os.Root) error {
 			if err := unzipFile(e, root, e.Name); err != nil {
 				return err
 			}
+		}
+		if p.binary == "" {
+			return nil
 		}
 		return root.Chmod(p.binary, 0o750)
 	case "tar.bz2":

@@ -1,7 +1,7 @@
 # Installation auf Ubuntu 24.04
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.17.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.18.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
@@ -18,8 +18,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.17.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.17.0-linux-amd64.tar.gz && cd gsw-0.17.0
+    scp gsw-0.18.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.18.0-linux-amd64.tar.gz && cd gsw-0.18.0
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -68,10 +68,10 @@ Zertifikat und der Browser warnt.
 
 ### 2. Master
 
-    scp gsw-master_0.17.0_amd64.deb root@MASTER-IP:/root/
+    scp gsw-master_0.18.0_amd64.deb root@MASTER-IP:/root/
     ssh root@MASTER-IP
     ss -tlnp | grep ':8443'          # keine Ausgabe = Port ist frei
-    apt install ./gsw-master_0.17.0_amd64.deb
+    apt install ./gsw-master_0.18.0_amd64.deb
     gsw-master setup
     ufw allow 8443/tcp               # nur falls ufw aktiv ist
 
@@ -80,9 +80,9 @@ Port oder Zertifikat änderst du später durch erneutes `gsw-master setup`.
 
 ### 3. Slave (auf jedem Gameserver-Rechner, auch der Master-Rechner ist möglich)
 
-    scp gsw-slave_0.17.0_amd64.deb root@SLAVE-IP:/root/
+    scp gsw-slave_0.18.0_amd64.deb root@SLAVE-IP:/root/
     ssh root@SLAVE-IP
-    apt install ./gsw-slave_0.17.0_amd64.deb
+    apt install ./gsw-slave_0.18.0_amd64.deb
     gsw-slave setup                  # oder: gsw-slave setup --user NAME --listen :9440
 
 `setup` legt den User an (Standard `gameserver`), richtet die Dienste ein und zeigt
@@ -121,7 +121,7 @@ Als User, erst auf jedem Slave-Rechner, dann auf dem Master-Rechner:
 
     export XDG_RUNTIME_DIR=/run/user/$(id -u)
     cp -a ~/.local/share/gsw-master ~/gsw-sicherung-$(date +%F)    # nur auf dem Master
-    tar xzf gsw-0.17.0-linux-amd64.tar.gz && cd gsw-0.17.0
+    tar xzf gsw-0.18.0-linux-amd64.tar.gz && cd gsw-0.18.0
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 
@@ -224,6 +224,31 @@ Der Slave lädt diese Server direkt beim Hersteller. Ein Steam-Zugang ist nicht 
   gibt er `/auth login device` noch einmal ein. Neue Versionen lädt `/update download`, `/update apply --confirm` spielt sie ein.
 - **BeamMP** (UDP und TCP): Der Besitzer legt unter `keymaster.beammp.com` einen kostenlosen AuthKey an und trägt ihn
   unter Einstellungen ein. Ein Key gilt für einen Server. Mods kommen als ZIP in den Ordner `Resources/Client`.
+
+## Trackmania (2020) und Trackmania Nations Forever
+
+- Der Reiter „Maps und Modi“ zeigt, was gerade läuft. Dort wechselst du die Map, änderst Modus, Zeitlimit und andere Regeln,
+  lädst eigene Maps hoch, suchst welche bei Trackmania Exchange und entfernst Spieler. Der User braucht dafür das Recht „Mods“.
+- Änderungen gelten sofort oder ab der nächsten Map und bleiben auch nach einem Neustart.
+- Ohne Server-Login läuft der Server nur im lokalen Netz. Den Login für Trackmania (2020) legt der Besitzer kostenlos unter
+  `trackmania.com/player/dedicated-servers` an. Nations Forever braucht den Login eines Forever-Kontos, am besten eines eigenen,
+  weil damit nicht gleichzeitig jemand spielen kann. Beides kommt unter „Einstellungen“ hinein.
+- Der Spielport muss für UDP und TCP offen sein, bei Nations Forever zusätzlich der Port für die Übertragung (TCP).
+- Nach einem Neustart wartet der Server bis zu einer Minute, bis seine Ports wieder frei sind.
+- Der Slave lädt Trackmania (2020) von `nadeo-download.cdn.ubi.com` und Nations Forever von `files2.trackmaniaforever.com`
+  (mit fester Prüfsumme, weil es dort kein HTTPS gibt).
+
+## tModLoader, Luanti, open.mp, Multi Theft Auto und Path of Titans
+
+- **tModLoader** (TCP): Mods (`.tmod`) kommen nach `saves/Mods`, eingeschaltet werden sie dort in `enabled.json`. .NET lädt der
+  Slave mit. Die erste Welt braucht einige Minuten. Zum Beitreten brauchen Spieler dieselben Mods, tModLoader lädt sie ihnen nach.
+- **Luanti** (UDP): Dabei ist „Minetest Game“. Andere Spiele kommen in den Ordner `games`, Mods in den Ordner `mods`. Den Server
+  baut die Community (`rollerozxa/luantiserver`), die Anleitung von Luanti verweist darauf.
+- **open.mp** (UDP und TCP): einmalig als root `dpkg --add-architecture i386 && apt update && apt install libstdc++6:i386 libatomic1:i386`.
+- **Multi Theft Auto** (UDP, Downloads über TCP): einmalig `apt install libncursesw6`. Der Port für die Serverliste ist der Spielport plus 123 (UDP).
+- **Path of Titans** (UDP und TCP): Der Besitzer braucht das Spiel und trägt seinen Hosting-Token von `alderongames.com/oauth/hosting-token`
+  ein. Das Spiel lädt der Server beim Start selbst.
+- **Romestead** aus Steam braucht einmalig `apt install dotnet-runtime-8.0`.
 
 ## Landwirtschafts-Simulator 22 und 25
 

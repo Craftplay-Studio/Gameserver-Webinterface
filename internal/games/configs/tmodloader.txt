@@ -1,0 +1,18 @@
+# Einstellungen für tModLoader. Zeilen mit # am Anfang gelten nicht.
+# Diese Welt wird geladen. Gibt es sie nicht, wird sie angelegt.
+world=saves/Worlds/Welt.wld
+worldname=Welt
+# Größe der neuen Welt: 1 klein, 2 mittel, 3 groß
+autocreate=2
+# Schwierigkeit der neuen Welt: 0 klassisch, 1 Experte, 2 Meister, 3 Reise
+difficulty=0
+#seed=
+port=7777
+maxplayers=8
+password=
+motd=
+language=de-DE
+secure=1
+upnp=0
+npcstream=60
+priority=1

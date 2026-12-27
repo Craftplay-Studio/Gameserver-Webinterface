@@ -149,6 +149,11 @@ const (
 	SourceVintage    = "vintagestory"
 	SourceGiants     = "giants" // the owner uploads the game
 	SourceHytale     = "hytale"
+	SourceTModLoader = "tmodloader"
+	SourceOpenMP     = "openmp"
+	SourceLuanti     = "luanti"
+	SourceMTA        = "mta"
+	SourceTitans     = "titans"
 	SourceTrackmania = "trackmania"
 	SourceForever    = "tmforever" // Nations Forever and United Forever
 )
