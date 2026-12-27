@@ -15,22 +15,29 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/service"
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/slave"
 )
 
 var version = "dev"
 
-const usage = `gsw-slave ` + "\n" + `
+const usage = `gsw-slave
+
   setup [--listen :9440]                       als normaler User einrichten
   setup [--user NAME]                          als root systemweit einrichten
   key [--new]                                  Key anzeigen oder neu erzeugen
-  serve [--config DATEI]                       Agent starten (macht sonst systemd)
-`
+` + service.Usage
 
 func main() {
 	if len(os.Args) < 2 {
 		fmt.Print(usage)
 		os.Exit(2)
+	}
+	if known, err := service.New("gsw-slave", version).Handle(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	} else if known {
+		return
 	}
 	var err error
 	args := os.Args[2:]
@@ -167,7 +174,7 @@ func showKey(args []string) error {
 				return err
 			}
 		}
-		fmt.Println("Jetzt den Dienst neu starten: systemctl restart gsw-slave (als User: systemctl --user restart gsw-slave)")
+		fmt.Println("Jetzt den Slave neu starten: gsw-slave restart")
 	}
 	return nil
 }

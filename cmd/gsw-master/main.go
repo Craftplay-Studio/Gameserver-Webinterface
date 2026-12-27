@@ -8,12 +8,15 @@ import (
 	"os"
 
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/master"
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/service"
 )
 
+var version = "dev"
+
 const usage = `gsw-master
-  setup                     einrichten oder Port und Zertifikat ändern (als User oder root)
-  serve [--config DATEI]    Master starten (macht sonst systemd)
-  reset-admin NAME          Passwort und zweiten Faktor eines Administrators zurücksetzen
+
+  setup                                        einrichten oder Port und Zertifikat ändern
+` + service.Usage + `  reset-admin NAME                             Passwort und zweiten Faktor eines Administrators zurücksetzen
 `
 
 func main() {
@@ -21,10 +24,16 @@ func main() {
 		fmt.Print(usage)
 		os.Exit(2)
 	}
+	if known, err := service.New("gsw-master", version).Handle(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	} else if known {
+		return
+	}
+	var err error
 	f := flag.NewFlagSet(os.Args[1], flag.ExitOnError)
 	config := f.String("config", master.DefaultConfig(), "Konfigurationsdatei")
 	_ = f.Parse(os.Args[2:])
-	var err error
 	switch os.Args[1] {
 	case "setup":
 		err = master.Setup(os.Stdin, os.Stdout)
