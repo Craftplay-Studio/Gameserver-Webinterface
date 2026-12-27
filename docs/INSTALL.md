@@ -1,14 +1,14 @@
 # Installation auf Ubuntu 24.04
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.16.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.17.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
 
 ### Einmalig mit root (pro Rechner)
 
-    sudo apt install lib32gcc-s1 lib32stdc++6 lib32z1 libatomic1 libpulse0 libicu74
+    sudo apt install lib32gcc-s1 lib32stdc++6 lib32z1 libatomic1 libfontconfig1 libpulse0 libicu74
     sudo loginctl enable-linger DEINUSER     # Dienste laufen ohne Anmeldung und nach Neustarts
     sudo ufw allow 8443/tcp                  # Master, falls ufw aktiv ist
     sudo ufw allow from MASTER-IP to any port 9440 proto tcp   # Slave
@@ -18,8 +18,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.16.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.16.0-linux-amd64.tar.gz && cd gsw-0.16.0
+    scp gsw-0.17.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.17.0-linux-amd64.tar.gz && cd gsw-0.17.0
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -68,10 +68,10 @@ Zertifikat und der Browser warnt.
 
 ### 2. Master
 
-    scp gsw-master_0.16.0_amd64.deb root@MASTER-IP:/root/
+    scp gsw-master_0.17.0_amd64.deb root@MASTER-IP:/root/
     ssh root@MASTER-IP
     ss -tlnp | grep ':8443'          # keine Ausgabe = Port ist frei
-    apt install ./gsw-master_0.16.0_amd64.deb
+    apt install ./gsw-master_0.17.0_amd64.deb
     gsw-master setup
     ufw allow 8443/tcp               # nur falls ufw aktiv ist
 
@@ -80,9 +80,9 @@ Port oder Zertifikat änderst du später durch erneutes `gsw-master setup`.
 
 ### 3. Slave (auf jedem Gameserver-Rechner, auch der Master-Rechner ist möglich)
 
-    scp gsw-slave_0.16.0_amd64.deb root@SLAVE-IP:/root/
+    scp gsw-slave_0.17.0_amd64.deb root@SLAVE-IP:/root/
     ssh root@SLAVE-IP
-    apt install ./gsw-slave_0.16.0_amd64.deb
+    apt install ./gsw-slave_0.17.0_amd64.deb
     gsw-slave setup                  # oder: gsw-slave setup --user NAME --listen :9440
 
 `setup` legt den User an (Standard `gameserver`), richtet die Dienste ein und zeigt
@@ -121,7 +121,7 @@ Als User, erst auf jedem Slave-Rechner, dann auf dem Master-Rechner:
 
     export XDG_RUNTIME_DIR=/run/user/$(id -u)
     cp -a ~/.local/share/gsw-master ~/gsw-sicherung-$(date +%F)    # nur auf dem Master
-    tar xzf gsw-0.16.0-linux-amd64.tar.gz && cd gsw-0.16.0
+    tar xzf gsw-0.17.0-linux-amd64.tar.gz && cd gsw-0.17.0
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 
@@ -192,6 +192,7 @@ einem Neustart an.
 
 - Spiele mit dem Hinweis „Windows“ laufen über Wine. Der Slave lädt es bei der ersten Installation eines
   solchen Spiels selbst (68 MB von `github.com`, entpackt 700 MB), ohne root und nur einmal für alle Server.
+- Wine braucht einmalig als root `apt install libfontconfig1`. Fehlt das Paket, sagt es das Webinterface.
 - Jeder Windows-Server legt beim ersten Start seine eigene Windows-Umgebung an (Ordner `.wine`, etwa 550 MB).
   Backups enthalten davon nur die Benutzerdaten, den Rest legt Wine neu an.
 - Einige Programme schreiben ihre Meldungen in eine Protokolldatei. Die Konsole zeigt dann diese Datei.
@@ -223,6 +224,21 @@ Der Slave lädt diese Server direkt beim Hersteller. Ein Steam-Zugang ist nicht 
   gibt er `/auth login device` noch einmal ein. Neue Versionen lädt `/update download`, `/update apply --confirm` spielt sie ein.
 - **BeamMP** (UDP und TCP): Der Besitzer legt unter `keymaster.beammp.com` einen kostenlosen AuthKey an und trägt ihn
   unter Einstellungen ein. Ein Key gilt für einen Server. Mods kommen als ZIP in den Ordner `Resources/Client`.
+
+## Landwirtschafts-Simulator 22 und 25
+
+GIANTS gibt das Spiel nur an Käufer. Der Besitzer des Servers lädt es deshalb selbst hoch und gibt seinen Key ein. Die
+bebilderte Anleitung für ihn ist `docs/Landwirtschafts-Simulator.pdf`.
+
+- Einmalig als root auf dem Slave: `apt install xvfb 7zip libfontconfig1`.
+- Der Besitzer braucht eine eigene Lizenz von GIANTS für den Server. Die Steam-Version geht nicht. Die Bedingungen von
+  GIANTS für den Betrieb und die Vermietung prüfst du bitte selbst.
+- Gib dem Besitzer unter Verwaltung das Recht „Dateien“, dazu „Konsole“ und „Einstellungen“.
+- Der Installer (IMG, ISO oder ZIP) kommt in den Ordner `ls-installer`, Updates und DLCs (EXE) in den Ordner `ls-dlc`.
+- Während der Installation braucht der Server bis zu 150 GB Platz, danach etwa 50 bis 70 GB.
+- Das Backup enthält Spielstände, Mods und Einstellungen, aber nicht das Spiel selbst (Ordner `ls-spiel`, `ls-installer`, `ls-dlc`).
+- Nach jedem Start des Servers startet der Besitzer das Spiel in der Weboberfläche von GIANTS.
+- Beim Stoppen geht verloren, was seit dem letzten automatischen Speichern des Spiels passiert ist.
 
 ## Modpacks für Minecraft
 

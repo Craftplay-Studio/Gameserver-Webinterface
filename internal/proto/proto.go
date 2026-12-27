@@ -81,9 +81,9 @@ type Entry struct {
 
 // FileAction changes the folder of a server.
 type FileAction struct {
-	Action string `json:"action"` // "mkdir", "delete", "rename" or "unpack"
+	Action string `json:"action"` // "mkdir", "delete", "rename", "unpack" or "fetch"
 	Path   string `json:"path"`
-	To     string `json:"to,omitempty"` // new path, or the folder to unpack into
+	To     string `json:"to,omitempty"` // new path, the folder to unpack into, or the address to load from
 }
 
 // Usage is what a server needed in the past.
@@ -114,7 +114,10 @@ type Move struct {
 }
 
 // Limit for uploads through the file manager.
-const MaxUpload = 4 << 30
+const (
+	MaxUpload    = 4 << 30
+	MaxInstaller = 120 << 30 // for games that the owner uploads
+)
 
 type InstallRequest struct {
 	AppID    int         `json:"appId"`
@@ -144,6 +147,7 @@ const (
 	SourceBeamMP     = "beammp"
 	SourceFactorio   = "factorio"
 	SourceVintage    = "vintagestory"
+	SourceGiants     = "giants" // the owner uploads the game
 	SourceHytale     = "hytale"
 )
 
@@ -215,7 +219,23 @@ type StartRequest struct {
 	Stop string `json:"stop,omitempty"`
 	// Cluster is the ID that connects servers of ARK, "" for none.
 	Cluster string `json:"cluster,omitempty"`
+	// Screen gives the server a screen that the customer can use.
+	Screen bool `json:"screen,omitempty"`
 }
+
+// ScreenInput is what the customer does on the screen of a server. A click has
+// a button, 1 is the left one.
+type ScreenInput struct {
+	X      int    `json:"x"`
+	Y      int    `json:"y"`
+	Button int    `json:"button,omitempty"`
+	Double bool   `json:"double,omitempty"`
+	Text   string `json:"text,omitempty"`
+	Key    string `json:"key,omitempty"` // one of ScreenKeys
+}
+
+// ScreenKeys are the keys that are not text.
+var ScreenKeys = []string{"Enter", "Tab", "Escape", "Backspace", "Delete", "Up", "Down", "Left", "Right", "Alt+F4"}
 
 // Setting is one value in a configuration file, see package settings.
 type Setting struct {

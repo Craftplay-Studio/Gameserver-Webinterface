@@ -21,21 +21,33 @@ import (
 )
 
 // Game servers that exist only for Windows run with Wine. The slave loads a
-// fixed build once for all servers. It needs neither root nor more packages.
+// fixed build once for all servers. It needs no root,
+// only one package for fonts.
 
 const (
-	wineVersion = "proton-10.0-4"
-	wineFolder  = "wine-" + wineVersion + "-amd64-wow64"
-	winePrefix  = ".wine" // in the server folder
+	winePrefix = ".wine" // in the server folder
+	// wineFonts must be on the system. Without it Wine cannot open windows and
+	// starts new processes without end.
+	wineFonts = "libfontconfig.so.1"
 	// stopTime is how long a server may take to save. It is shorter than
 	// TimeoutStopSec of the units.
 	stopTime = 75 * time.Second
 )
 
+// wineBuild is one version of Wine.
+type wineBuild struct{ version, sha256 string }
+
+func (b wineBuild) folder() string { return "wine-" + b.version + "-amd64-wow64" }
+func (b wineBuild) url() string    { return wineReleases + b.version + "/" + b.folder() + ".tar.xz" }
+
 var (
-	wineURL    = "https://github.com/Kron4ek/Wine-Builds/releases/download/" + wineVersion + "/" + wineFolder + ".tar.xz"
-	wineSHA256 = "aa841c5041b3818e11ef8fa69b0199e42329c1dc6def5f82e8193bed67e147f0"
-	wineEnv    = []string{
+	wineReleases = "https://github.com/Kron4ek/Wine-Builds/releases/download/"
+	wineProton   = wineBuild{"proton-10.0-4", "aa841c5041b3818e11ef8fa69b0199e42329c1dc6def5f82e8193bed67e147f0"}
+	// wineStable is for programs with a window. Farming Simulator is known to
+	// run with it.
+	wineStable = wineBuild{"11.0", "39574efa1132c3ca0d5c77dd2eddbe4a49cca0d6cc2c290ff4924493a1c40314"}
+
+	wineEnv = []string{
 		"WINEDEBUG=-all",
 		// No questions about .NET and HTML, no menu entries.
 		"WINEDLLOVERRIDES=mscoree,mshtml=;winemenubuilder.exe=d",
@@ -47,18 +59,33 @@ var (
 const wineRegistry = "WINE REGISTRY Version 2\n;; All keys relative to REGISTRY\\\\User\\\\S-1-5-21-0-0-0-1000\n\n" +
 	"[Software\\\\Wine\\\\Drivers]\n\"Graphics\"=\"null\"\n"
 
-func (a *Agent) wineDir() string    { return filepath.Join(a.cfg.State, "wine", wineVersion) }
-func (a *Agent) wineBinary() string { return filepath.Join(a.wineDir(), "bin", "wine") }
+func (a *Agent) wineDir(b wineBuild) string { return filepath.Join(a.cfg.State, "wine", b.version) }
+func (a *Agent) wineBinary(b wineBuild) string {
+	return filepath.Join(a.wineDir(b), "bin", "wine")
+}
+
+// hasLibrary reports whether the system has a shared library.
+func hasLibrary(name string) bool {
+	for _, dir := range []string{"/usr/lib/x86_64-linux-gnu", "/usr/lib64", "/usr/lib"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
+			return true
+		}
+	}
+	return false
+}
 
 // ensureWine loads Wine if this version is not there yet.
-func (a *Agent) ensureWine(status func(string, int)) error {
+func (a *Agent) ensureWine(b wineBuild, status func(string, int)) error {
+	if !hasLibrary(wineFonts) {
+		return errors.New("Auf dem Slave fehlt eine Bibliothek für Windows-Spiele. Einmalig als root: apt install libfontconfig1")
+	}
 	a.wine.Lock()
 	defer a.wine.Unlock()
-	if _, err := os.Stat(a.wineBinary()); err == nil {
+	if _, err := os.Stat(a.wineBinary(b)); err == nil {
 		return nil
 	}
 	status("Windows-Umgebung (Wine) wird geladen", 0)
-	base := filepath.Dir(a.wineDir())
+	base := filepath.Dir(a.wineDir(b))
 	if err := os.MkdirAll(base, 0o750); err != nil {
 		return err
 	}
@@ -70,17 +97,17 @@ func (a *Agent) ensureWine(status func(string, int)) error {
 		return err
 	}
 	defer os.RemoveAll(tmp)
-	if err := loadWine(tmp, status); err != nil {
+	if err := loadWine(b, tmp, status); err != nil {
 		return fmt.Errorf("Wine konnte nicht geladen werden: %w", err)
 	}
-	_ = os.RemoveAll(a.wineDir()) // incomplete
-	return os.Rename(filepath.Join(tmp, wineFolder), a.wineDir())
+	_ = os.RemoveAll(a.wineDir(b)) // incomplete
+	return os.Rename(filepath.Join(tmp, b.folder()), a.wineDir(b))
 }
 
-func loadWine(dir string, status func(string, int)) error {
+func loadWine(b wineBuild, dir string, status func(string, int)) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, wineURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, b.url(), nil)
 	if err != nil {
 		return err
 	}
@@ -102,7 +129,7 @@ func loadWine(dir string, status func(string, int)) error {
 	if _, err := io.Copy(io.MultiWriter(file, hash, progress), io.LimitReader(resp.Body, 1<<30)); err != nil {
 		return err
 	}
-	if hex.EncodeToString(hash.Sum(nil)) != wineSHA256 {
+	if hex.EncodeToString(hash.Sum(nil)) != b.sha256 {
 		return errors.New("die Prüfsumme stimmt nicht")
 	}
 	st, err := file.Stat()
@@ -144,7 +171,7 @@ func (a *Agent) wineLaunch(id int64, l Launch) (Launch, error) {
 		return l, err
 	}
 	l.Wine = true
-	argv := []string{a.wineBinary()}
+	argv := []string{a.wineBinary(wineProton)}
 	for _, s := range l.Argv {
 		if switchValue.MatchString(s) {
 			// Windows programs get one line. Wine puts quotes around the whole

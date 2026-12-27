@@ -42,7 +42,7 @@ func (a *Agent) moveInfo(w http.ResponseWriter, _ *http.Request, id int64) {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	reply(w, proto.Move{Marker: string(marker), Mods: mods, Pending: a.pending(id), Size: dirSize(a.serverDir(id))})
+	reply(w, proto.Move{Marker: string(marker), Mods: mods, Pending: a.pending(id), Size: dirSize(a.serverDir(id), skipWine)})
 }
 
 func (a *Agent) sendServer(w http.ResponseWriter, _ *http.Request, id int64) {
@@ -58,7 +58,7 @@ func (a *Agent) sendServer(w http.ResponseWriter, _ *http.Request, id int64) {
 	}
 	dir := a.serverDir(id)
 	w.Header().Set("Content-Type", "application/gzip")
-	if err := pack(w, dir, dirSize(dir), func(p int) { a.report(j, moving, p) }); err != nil {
+	if err := pack(w, dir, dirSize(dir, skipWine), skipWine, func(p int) { a.report(j, moving, p) }); err != nil {
 		log.Printf("Server %d: Umzug: %v", id, err)
 		panic(http.ErrAbortHandler) // the other side must not take it for complete
 	}
@@ -111,11 +111,15 @@ func (a *Agent) finishMove(w http.ResponseWriter, r *http.Request, id int64) {
 		if _, err := os.Stat(tmp); err != nil {
 			return errors.New("Der übertragene Ordner fehlt")
 		}
-		if got := dirSize(tmp); got != req.Size {
+		if got := dirSize(tmp, skipWine); got != req.Size {
 			return fmt.Errorf("Es kamen %d statt %d Byte an", got, req.Size)
 		}
-		if req.Wine {
-			if err := a.ensureWine(func(msg string, p int) { a.report(j, msg, p) }); err != nil {
+		if req.Wine || req.Marker == proto.SourceGiants {
+			build := wineProton
+			if !req.Wine {
+				build = wineStable
+			}
+			if err := a.ensureWine(build, func(msg string, p int) { a.report(j, msg, p) }); err != nil {
 				return err
 			}
 		}

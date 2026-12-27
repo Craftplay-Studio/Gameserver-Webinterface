@@ -35,6 +35,20 @@
 {{else}}<p class="sub">Für die Konsole fehlt das Recht.</p>{{end}}
 {{end}}
 
+{{if eq .D.Tab "screen"}}
+<div class="row"><h2>Bildschirm</h2><span class="right"></span><span class="hint" id="screenstate" role="status"></span></div>
+{{if .D.Running}}
+<div id="screen" data-src="{{$base}}/screen" tabindex="0" role="application" aria-label="Bildschirm des Servers, Klicks und Tasten gehen an das Programm"><img alt="" width="1024" height="768" draggable="false"></div>
+<form id="screentext" class="row" style="margin-top:8px">
+  <input name="text" placeholder="Text eintippen oder einfügen, zum Beispiel den Key" aria-label="Text an das Programm" autocomplete="off" spellcheck="false" maxlength="500" style="flex:1;width:auto">
+  <button class="p">Eintippen</button>
+</form>
+<div class="row" id="screenkeys" style="margin-top:8px"><button type="button" data-key="Enter">Enter</button><button type="button" data-key="Tab">Tab</button><button type="button" data-key="Backspace">Löschen</button><button type="button" data-key="Escape">Esc</button><button type="button" data-key="Alt+F4">Fenster schließen (Alt+F4)</button></div>
+<p class="hint">Klicke zuerst in das Feld auf dem Bildschirm, in das der Text soll. Das Bild wird jede Sekunde neu geladen.</p>
+<script src="/static/screen.js"></script>
+{{else}}<div class="box">Der Bildschirm ist nur da, solange der Server läuft.</div>{{end}}
+{{end}}
+
 {{if eq .D.Tab "usage"}}
 <div class="row"><h2>Auslastung</h2><span class="right"></span>
   <div class="tabs range" role="group" aria-label="Zeitraum"><button type="button" data-hours="1" aria-pressed="true">1 Stunde</button><button type="button" data-hours="6">6 Stunden</button><button type="button" data-hours="24">24 Stunden</button><button type="button" data-hours="168">7 Tage</button></div></div>
@@ -249,8 +263,11 @@
 </div>
 <form method="post" action="{{$base}}/upload?dir={{.D.Dir}}" enctype="multipart/form-data" class="box row">
   <input type="file" name="files" multiple required style="flex:1;width:auto"><button class="p">Hierher hochladen</button>
-  <span class="hint">Gleichnamige Dateien werden ersetzt, höchstens 4 GB auf einmal. ZIP und tar.gz lassen sich danach hier entpacken, solange der Server gestoppt ist.</span>
+  <span class="hint">Gleichnamige Dateien werden ersetzt, höchstens {{if .D.BigFiles}}120{{else}}4{{end}} GB auf einmal. ZIP und tar.gz lassen sich danach hier entpacken, solange der Server gestoppt ist.</span>
 </form>
+<form method="post" action="{{$base}}/fm" class="box row"><input type="hidden" name="do" value="fetch"><input type="hidden" name="dir" value="{{.D.Dir}}">
+  <input type="url" name="url" placeholder="https://… Download-Adresse einer Datei" aria-label="Download-Adresse" pattern="https://.*" autocomplete="off" required style="flex:1 1 360px;width:auto"><button {{if .D.Working}}disabled{{end}}>Von Adresse laden</button>
+  <span class="hint" style="flex-basis:100%">Der Server lädt die Datei selbst in diesen Ordner. Das ist bei großen Dateien viel schneller als das Hochladen.</span></form>
 <form method="post" action="{{$base}}/fm" class="box row"><input type="hidden" name="do" value="mkdir"><input type="hidden" name="dir" value="{{.D.Dir}}">
   <input name="name" placeholder="Name des neuen Ordners" aria-label="Neuer Ordner" style="width:260px" required><button>Ordner anlegen</button></form>
 {{end}}

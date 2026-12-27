@@ -3,13 +3,13 @@
 # Usage: packaging/build-deb.sh [version]
 set -eu
 cd "$(dirname "$0")/.."
-VERSION="${1:-0.16.0}"
+VERSION="${1:-0.17.0}"
 ARCH=amd64
 rm -rf dist
 mkdir -p dist
 
 build() {
-	name=$1 depends=$2 description=$3
+	name=$1 depends=$2 recommends=$3 description=$4
 	root="dist/$name"
 	mkdir -p "$root/DEBIAN" "$root/usr/bin"
 	CGO_ENABLED=0 GOOS=linux GOARCH=$ARCH go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "$root/usr/bin/$name" "./cmd/$name"
@@ -19,7 +19,8 @@ Version: $VERSION
 Architecture: $ARCH
 Maintainer: Craftplay-Studio
 Depends: $depends
-Section: admin
+${recommends:+Recommends: $recommends
+}Section: admin
 Priority: optional
 Description: $description
 CONTROL
@@ -30,8 +31,8 @@ CONTROL
 	rm -rf "$root"
 }
 
-build gsw-master "ca-certificates" "Gameserver-Webinterface: Master"
-build gsw-slave "ca-certificates, polkitd, lib32gcc-s1, lib32stdc++6, lib32z1, libatomic1, libpulse0, libicu74" "Gameserver-Webinterface: Slave"
+build gsw-master "ca-certificates" "" "Gameserver-Webinterface: Master"
+build gsw-slave "ca-certificates, polkitd, lib32gcc-s1, lib32stdc++6, lib32z1, libatomic1, libpulse0, libicu74" "libfontconfig1" "Gameserver-Webinterface: Slave"
 
 # Archive for the installation as a normal user.
 dir="dist/gsw-$VERSION"

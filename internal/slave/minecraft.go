@@ -47,6 +47,8 @@ var (
 	mcVersion   = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._-]{0,40}$`)
 	mcComponent = regexp.MustCompile(`^[a-z0-9-]{1,64}$`)
 	downloads   = &http.Client{Timeout: 15 * time.Minute, Transport: publicTransport()}
+	// bigDownloads end with their context.
+	bigDownloads = &http.Client{Transport: publicTransport()}
 )
 
 type download struct {
@@ -86,6 +88,10 @@ func publicTransport() *http.Transport {
 var allowPrivate bool // for tests
 
 func get(ctx context.Context, address string) (*http.Response, error) {
+	return getWith(ctx, downloads, address)
+}
+
+func getWith(ctx context.Context, client *http.Client, address string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", address, nil)
 	if err != nil {
 		return nil, err
@@ -98,7 +104,7 @@ func get(ctx context.Context, address string) (*http.Response, error) {
 	if u, err := url.Parse(address); err == nil {
 		host = u.Host
 	}
-	resp, err := downloads.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("%s ist nicht erreichbar: %w", host, err)
 	}

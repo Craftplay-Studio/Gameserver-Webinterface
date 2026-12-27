@@ -55,6 +55,8 @@ func TestInstallMinecraft(t *testing.T) {
 		_, _ = io.WriteString(w, b)
 	}))
 	defer ts.Close()
+	allowPrivate = true
+	defer func() { allowPrivate = false }()
 	a1, a2, a3 := mojangVersions, mojangJava, paperAPI
 	defer func() { mojangVersions, mojangJava, paperAPI = a1, a2, a3 }()
 	mojangVersions, mojangJava, paperAPI = ts.URL+"/versions", ts.URL+"/java", ts.URL+"/paper"

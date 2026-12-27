@@ -59,6 +59,7 @@ var platforms = map[string]platform{
 	proto.SourceBeamMP:     {find: findBeamMP, kind: "file", binary: "BeamMP-Server"},
 	proto.SourceFactorio:   {find: findFactorio, kind: "tar.xz", strip: true, clear: "data", finish: addFactorioStart},
 	proto.SourceVintage:    {find: findVintageStory, kind: "tar.gz", clear: "assets", finish: addVintageStart},
+	proto.SourceGiants:     {}, // see installGiants
 	proto.SourceHytale:     {find: findHytale, kind: "file", binary: "HytaleServer.jar", finish: addHytaleStart},
 }
 
@@ -168,7 +169,11 @@ func (a *Agent) installPlatform(id int64, req proto.InstallRequest, j *job) erro
 	}
 	defer logf.Close()
 	say := func(f string, v ...any) { fmt.Fprintf(logf, f+"\n", v...) }
-	err = a.unpackPlatform(ctx, id, p, req, j, say)
+	if req.Source == proto.SourceGiants {
+		err = a.installGiants(id, j, say)
+	} else {
+		err = a.unpackPlatform(ctx, id, p, req, j, say)
+	}
 	if err != nil {
 		say("Fehler: %v", err)
 		return err

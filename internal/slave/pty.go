@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"syscall"
 	"time"
@@ -47,13 +48,23 @@ func startTerminal(l Launch) (*terminal, error) {
 	if l.Wine {
 		return startWine(l)
 	}
+	endScreen := func() {}
+	if l.Screen != "" {
+		display, end, err := startScreen(l.Screen)
+		if err != nil {
+			return nil, err
+		}
+		endScreen, l.Env = end, append(slices.Clip(l.Env), "DISPLAY="+display)
+	}
 	logf, err := openLog(l.Log)
 	if err != nil {
+		endScreen()
 		return nil, err
 	}
 	master, side, err := openPTY()
 	if err != nil {
 		logf.Close()
+		endScreen()
 		return nil, errors.Join(errors.New("kein Terminal verfügbar"), err)
 	}
 	defer side.Close()
@@ -62,6 +73,7 @@ func startTerminal(l Launch) (*terminal, error) {
 		if in, err = openStdin(l.Stdin); err != nil {
 			logf.Close()
 			master.Close()
+			endScreen()
 			return nil, err
 		}
 	}
@@ -70,6 +82,7 @@ func startTerminal(l Launch) (*terminal, error) {
 		SysProcAttr: &syscall.SysProcAttr{Setsid: true, Setctty: true}}
 	t := &terminal{cmd: cmd, output: make(chan struct{}), input: master}
 	t.close = func() {
+		endScreen()
 		master.Close()
 		logf.Close()
 		if in != nil {

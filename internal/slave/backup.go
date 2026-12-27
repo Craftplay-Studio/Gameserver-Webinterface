@@ -56,9 +56,10 @@ func (a *Agent) listBackups(id int64) []proto.Backup {
 	return out
 }
 
-func dirSize(dir string) (n int64) {
+// dirSize adds up all files except those that skip names.
+func dirSize(dir string, skip func(string) bool) (n int64) {
 	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if rel, rerr := filepath.Rel(dir, p); rerr == nil && err == nil && skipWine(rel) {
+		if rel, rerr := filepath.Rel(dir, p); rerr == nil && err == nil && skip(rel) {
 			if d.IsDir() {
 				return fs.SkipDir
 			}
@@ -92,7 +93,7 @@ func (a *Agent) createBackup(id int64, suffix string, keep int, progress func(in
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return "", err
 	}
-	total := dirSize(a.serverDir(id))
+	total := dirSize(a.serverDir(id), skipBackup)
 	if err := checkSpace(dir, total); err != nil {
 		return "", err
 	}
@@ -103,7 +104,7 @@ func (a *Agent) createBackup(id int64, suffix string, keep int, progress func(in
 		return "", err
 	}
 	defer os.Remove(part) // gone after the rename
-	err = pack(f, a.serverDir(id), total, progress)
+	err = pack(f, a.serverDir(id), total, skipBackup, progress)
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
@@ -148,7 +149,7 @@ func (c *counter) Write(p []byte) (int, error) {
 
 // pack writes dir as tar.gz. A game server controls the content of dir, so
 // every access goes through os.Root and symlinks are stored, never followed.
-func pack(w io.Writer, dir string, total int64, progress func(int)) error {
+func pack(w io.Writer, dir string, total int64, skip func(string) bool, progress func(int)) error {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return err
@@ -164,7 +165,7 @@ func pack(w io.Writer, dir string, total int64, progress func(int)) error {
 		if err != nil || p == "." {
 			return err
 		}
-		if skipWine(p) {
+		if skip(p) {
 			if d.IsDir() {
 				return fs.SkipDir
 			}
@@ -260,6 +261,13 @@ func (a *Agent) restore(id int64, file string, progress func(int)) error {
 	if err != nil {
 		_ = os.RemoveAll(dir)
 		return errors.Join(fmt.Errorf("Wiederherstellen fehlgeschlagen, der alte Stand bleibt: %w", err), os.Rename(old, dir))
+	}
+	for _, n := range giantsFolders { // not in the backup
+		if _, err := os.Lstat(filepath.Join(dir, n)); errors.Is(err, os.ErrNotExist) {
+			if err := os.Rename(filepath.Join(old, n), filepath.Join(dir, n)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+		}
 	}
 	return os.RemoveAll(old)
 }

@@ -89,8 +89,12 @@ func (a *Agent) fileAction(w http.ResponseWriter, r *http.Request, id int64) {
 		fail(w, http.StatusConflict, errBusy.Error())
 		return
 	}
-	if req.Action == "unpack" {
+	switch req.Action {
+	case "unpack":
 		a.unpackFile(w, id, req)
+		return
+	case "fetch":
+		a.fetchFile(w, id, req)
 		return
 	}
 	root, p, ok := a.inServer(w, id, req.Path)

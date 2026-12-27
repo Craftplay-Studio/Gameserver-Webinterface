@@ -135,3 +135,6 @@ details.group[open]>summary{margin-bottom:14px}
 .own{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start;margin-top:14px}
 .own .box{margin:0;max-width:480px}
 .own h2{margin-top:0}
+#screen{margin-top:12px;max-width:1024px;background:#000;border:1px solid var(--line,#8886);border-radius:8px;overflow:hidden;cursor:default}
+#screen img{display:block;width:100%;height:auto;aspect-ratio:4/3}
+#screen:focus-visible{outline:3px solid var(--accent,#3b82f6);outline-offset:2px}

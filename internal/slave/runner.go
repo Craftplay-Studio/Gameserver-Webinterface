@@ -27,6 +27,8 @@ type Launch struct {
 	Stdin string `json:"stdin"`
 	Wine  bool   `json:"wine,omitempty"` // a Windows program, Argv starts with Wine
 	Stop  string `json:"stop,omitempty"` // console command that ends the server
+	// Screen is the socket of the virtual screen, "" for none.
+	Screen string `json:"screen,omitempty"`
 }
 
 // asked says whether the server has to be asked to end.

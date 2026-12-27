@@ -2,6 +2,7 @@ package master
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -131,6 +132,7 @@ func tabs(v serverRow, admin bool) []option {
 		show       bool
 	}{
 		{"", "Konsole", true},
+		{"screen", "Bildschirm", v.Perm.Console && v.Game.Screen},
 		{"usage", "Auslastung", true},
 		{"settings", "Einstellungen", v.Perm.Settings && (len(v.Game.Fields)+len(v.Game.Forms) > 0 || strings.Contains(v.Command, "{NAME}"))},
 		{"start", "Startbefehl", v.Perm.StartCmd},
@@ -303,6 +305,49 @@ func (w *Web) serverLog(rw http.ResponseWriter, r *http.Request, s *session) {
 	}
 	rw.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = io.WriteString(rw, strings.Join(w.logLines(v, "server"), "\n"))
+}
+
+// serverScreen sends a picture of the server's screen.
+func (w *Web) serverScreen(rw http.ResponseWriter, r *http.Request, s *session) {
+	v, ok := w.access(rw, r, s)
+	if !ok {
+		return
+	}
+	if !v.Perm.Console || !v.Game.Screen {
+		http.Error(rw, "Dafür fehlt das Recht.", http.StatusForbidden)
+		return
+	}
+	resp, err := open(r.Context(), v.Slave, "GET", apiPath(v)+"/screen", nil, nil)
+	if err != nil {
+		http.Error(rw, err.Error(), http.StatusConflict)
+		return
+	}
+	defer resp.Body.Close()
+	rw.Header().Set("Content-Type", "image/png")
+	_, _ = io.Copy(rw, io.LimitReader(resp.Body, 8<<20))
+}
+
+// screenInput passes clicks and keys on. What is typed can be a product key or
+// a password, so it is not logged.
+func (w *Web) screenInput(rw http.ResponseWriter, r *http.Request, s *session) {
+	v, ok := w.access(rw, r, s)
+	if !ok {
+		return
+	}
+	if !v.Perm.Console || !v.Game.Screen {
+		http.Error(rw, "Dafür fehlt das Recht.", http.StatusForbidden)
+		return
+	}
+	var in proto.ScreenInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		http.Error(rw, "Ungültige Eingabe.", http.StatusBadRequest)
+		return
+	}
+	if err := slaveCall(v.Slave, 30*time.Second, "POST", apiPath(v)+"/screen", in, nil); err != nil {
+		http.Error(rw, err.Error(), http.StatusConflict)
+		return
+	}
+	rw.WriteHeader(http.StatusNoContent)
 }
 
 func (w *Web) modsRequest(v serverRow, ids []uint64, guard string) (proto.ModsRequest, error) {

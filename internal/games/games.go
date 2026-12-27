@@ -60,6 +60,7 @@ type Template struct {
 	Windows  bool   // the depot is marked as Windows
 	Wine     bool   // a Windows server that runs with Wine
 	Source   string // one of the proto.Source constants instead of Steam
+	Screen   bool   // the customer sees and uses the windows of the program
 	Stop     string // console command that ends the server, "" for a signal
 	EULA     string // address of terms the administrator has to accept
 	Packages string // Ubuntu packages the server needs on the slave

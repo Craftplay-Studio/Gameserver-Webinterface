@@ -24,6 +24,9 @@ var archiveExt = regexp.MustCompile(`(?i)\.(zip|tar\.gz|tgz)$`)
 
 func (e entryView) Archive() bool { return !e.Dir && !e.Link && archiveExt.MatchString(e.Name) }
 
+// BigFiles says whether the owner has to upload the whole game.
+func (r serverRow) BigFiles() bool { return r.Game.Source == proto.SourceGiants }
+
 func joinDir(dir, name string) string {
 	return strings.TrimPrefix(path.Join("/", dir, name), "/")
 }
@@ -70,6 +73,8 @@ func (w *Web) fileAction(r *http.Request, v serverRow, dir string) error {
 			return err
 		}
 		req.To = joinDir(path.Dir(req.Path), name)
+	case "fetch":
+		req.Path, req.To = dir, strings.TrimSpace(r.PostFormValue("url"))
 	case "unpack":
 		req.To = dir
 		if r.PostFormValue("folder") != "" {
@@ -128,6 +133,9 @@ func (w *Web) uploadFile(rw http.ResponseWriter, r *http.Request, s *session) {
 	if w.moves.active(v.ID) {
 		http.Error(rw, errMoving.Error(), http.StatusConflict)
 		return
+	}
+	if !v.BigFiles() {
+		r.Body = http.MaxBytesReader(rw, r.Body, proto.MaxUpload)
 	}
 	_ = http.NewResponseController(rw).SetReadDeadline(time.Time{}) // large files take longer
 	dir := r.URL.Query().Get("dir")

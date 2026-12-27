@@ -39,6 +39,8 @@ var platforms = []Template{
 	teamspeak("ts3", "TeamSpeak 3", proto.SourceTeamSpeak,
 		"./ts3server default_voice_port={PORT} filetransfer_port={FILEPORT} filetransfer_ip=0.0.0.0 query_port={QUERYPORT} query_protocols=raw license_accepted=1 serveradmin_password={SECRET}",
 		tcp("QUERYPORT", "ServerQuery-Port", 10011), "logs"),
+	farming("ls22", "Landwirtschafts-Simulator 22", "22", "2022", 10822),
+	farming("ls25", "Landwirtschafts-Simulator 25", "25", "2025", 10823),
 	teamspeak("ts6", "TeamSpeak 6 (Beta)", proto.SourceTeamSpeak6,
 		"./tsserver --accept-license --default-voice-port {PORT} --filetransfer-port {FILEPORT} --query-ssh-enable --query-ssh-port {QUERYPORT} --query-ssh-allow-guest=0 --query-admin-password {SECRET}",
 		tcp("QUERYPORT", "ServerQuery-Port (SSH)", 10022), "logs"),
@@ -121,6 +123,24 @@ var platforms = []Template{
 		},
 		Note: "Der Besitzer braucht ein Hytale-Konto mit dem Spiel. Beim ersten Start in der Konsole /auth login device eingeben, die angezeigte Adresse öffnen und sich anmelden, danach /update setup. Das lädt das Spiel. Steht der Server danach, ihn noch einmal starten. Updates lädt später /update download, danach /update apply --confirm.",
 	},
+}
+
+// farming is a Farming Simulator. The owner uploads the game and enters the key.
+func farming(id, name, short, year string, port int) Template {
+	return Template{
+		ID: id, Name: name, Short: short, Color: "#5b7f2b", Source: proto.SourceGiants,
+		Ports:      []PortDef{udp("PORT", "Spielport, auch TCP", port), tcp("WEBPORT", "Weboberfläche des Spiels", port+100), tcp("TLSPORT", "Weboberfläche mit HTTPS", port+200)},
+		DefaultRAM: 8192, DiskGB: 120, Screen: true, NeedsSecret: true,
+		Command:      "/bin/sh gsw-start.sh " + year + " -port {PORT} -web {WEBPORT} -tls {TLSPORT} -slots {SLOTS} -user admin -password {SECRET} -key auto",
+		DefaultSlots: 16,
+		Packages:     "sudo apt install xvfb 7zip libfontconfig1",
+		Fields: []Field{
+			arg("-user", "Benutzername der Weboberfläche des Spiels"),
+			arg("-password", "Passwort der Weboberfläche (8 bis 16 Zeichen)"),
+			{Key: "-key", Label: "Produktschlüssel", Format: Arg, Options: []string{"auto|Beim ersten Start abfragen", "immer|Beim nächsten Start neu abfragen", "nie|Nicht abfragen"}},
+		},
+		Note: "Der Besitzer braucht eine eigene Lizenz von GIANTS für den Server, die Steam-Version geht nicht. Er lädt den Installer in den Ordner ls-installer und gibt den Key im Reiter „Bildschirm“ ein. Höchstens 16 Spieler. Servername, Karte und Mods stellst du in der Weboberfläche des Spiels ein, ihr Port steht im Startbefehl hinter -web.",
+	}
 }
 
 func teamspeak(id, name, source, command string, query PortDef, logs string) Template {

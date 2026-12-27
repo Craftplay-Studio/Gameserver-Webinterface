@@ -168,6 +168,8 @@ func (w *Web) Handler() http.Handler {
 		m.HandleFunc("GET "+p+"/server/{id}", w.auth(area, w.serverPage))
 		m.HandleFunc("POST "+p+"/server/{id}/{action}", w.auth(area, w.serverAction))
 		m.HandleFunc("GET "+p+"/server/{id}/log", w.auth(area, w.serverLog))
+		m.HandleFunc("GET "+p+"/server/{id}/screen", w.auth(area, w.serverScreen))
+		m.HandleFunc("POST "+p+"/server/{id}/screen", w.auth(area, w.screenInput))
 		m.HandleFunc("GET "+p+"/server/{id}/usage", w.auth(area, w.serverUsage))
 		m.HandleFunc("GET "+p+"/server/{id}/download", w.auth(area, w.downloadFile))
 		m.HandleFunc("POST "+p+"/server/{id}/upload", w.auth(area, w.uploadFile))
@@ -225,7 +227,7 @@ func (w *Web) Handler() http.Handler {
 		}
 		limit := int64(2 << 20)
 		if strings.HasSuffix(r.URL.Path, "/upload") && strings.Contains(r.URL.Path, "/server/") {
-			limit = proto.MaxUpload // the handler checks the session before reading
+			limit = proto.MaxInstaller // the handler checks the session and sets a lower limit
 		}
 		r.Body = http.MaxBytesReader(rw, r.Body, limit)
 		h.ServeHTTP(rw, r)

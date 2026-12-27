@@ -36,7 +36,7 @@ func TestWine(t *testing.T) {
 	}
 	tw := tar.NewWriter(x)
 	for name, body := range map[string]string{"wine": fakeWine, "wineserver": "#!/bin/sh\necho \"$WINEPREFIX $*\" > \"$HOME/killed\"\n"} {
-		_ = tw.WriteHeader(&tar.Header{Name: wineFolder + "/bin/" + name, Mode: 0o755, Size: int64(len(body)), Typeflag: tar.TypeReg})
+		_ = tw.WriteHeader(&tar.Header{Name: wineProton.folder() + "/bin/" + name, Mode: 0o755, Size: int64(len(body)), Typeflag: tar.TypeReg})
 		_, _ = tw.Write([]byte(body))
 	}
 	tw.Close()
@@ -47,9 +47,9 @@ func TestWine(t *testing.T) {
 		_, _ = w.Write(archive.Bytes())
 	}))
 	defer srv.Close()
-	oldURL, oldSum := wineURL, wineSHA256
-	defer func() { wineURL, wineSHA256 = oldURL, oldSum }()
-	wineURL = srv.URL
+	oldURL, old := wineReleases, wineProton
+	defer func() { wineReleases, wineProton = oldURL, old }()
+	wineReleases = srv.URL + "/"
 
 	home := t.TempDir()
 	runner := NewProcess()
@@ -58,20 +58,20 @@ func TestWine(t *testing.T) {
 		t.Fatal(err)
 	}
 	quiet := func(string, int) {}
-	if err := a.ensureWine(quiet); err == nil || !strings.Contains(err.Error(), "Prüfsumme") {
+	if err := a.ensureWine(wineProton, quiet); err == nil || !strings.Contains(err.Error(), "Prüfsumme") {
 		t.Fatal("a changed download was accepted:", err)
 	}
 	sum := sha256.Sum256(archive.Bytes())
-	wineSHA256 = hex.EncodeToString(sum[:])
+	wineProton.sha256 = hex.EncodeToString(sum[:])
 	for range 2 {
-		if err := a.ensureWine(quiet); err != nil {
+		if err := a.ensureWine(wineProton, quiet); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if hits != 2 {
 		t.Error("Wine was loaded", hits, "times")
 	}
-	if left, _ := os.ReadDir(filepath.Dir(a.wineDir())); len(left) != 1 {
+	if left, _ := os.ReadDir(filepath.Dir(a.wineDir(wineProton))); len(left) != 1 {
 		t.Error("temporary files are left:", left)
 	}
 
@@ -86,7 +86,7 @@ func TestWine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{a.wineBinary(), dir + "/Server.exe", "Map?SessionName=Mein Server", "-Name=Mein_Server", "-name", "Mein Server",
+	want := []string{a.wineBinary(wineProton), dir + "/Server.exe", "Map?SessionName=Mein Server", "-Name=Mein_Server", "-name", "Mein Server",
 		"-dir", "Z:" + strings.ReplaceAll(dir, "/", `\`) + `\save`}
 	if !slices.Equal(l.Argv, want) {
 		t.Errorf("got  %q\nwant %q", l.Argv, want)
@@ -140,11 +140,11 @@ func TestWineBackup(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n := dirSize(dir); n != 30 {
+	if n := dirSize(dir, skipBackup); n != 30 {
 		t.Error("size", n)
 	}
 	var out bytes.Buffer
-	if err := pack(&out, dir, 30, func(int) {}); err != nil {
+	if err := pack(&out, dir, 30, skipBackup, func(int) {}); err != nil {
 		t.Fatal(err)
 	}
 	back := t.TempDir()

@@ -113,6 +113,8 @@ func (a *Agent) Handler() http.Handler {
 	m.HandleFunc("POST /v1/servers/{id}/stop", a.withID(a.stop))
 	m.HandleFunc("DELETE /v1/servers/{id}", a.withID(a.delete))
 	m.HandleFunc("GET /v1/servers/{id}/log", a.withID(a.log))
+	m.HandleFunc("GET /v1/servers/{id}/screen", a.withID(a.screen))
+	m.HandleFunc("POST /v1/servers/{id}/screen", a.withID(a.screen))
 	m.HandleFunc("POST /v1/servers/{id}/command", a.withID(a.command))
 	m.HandleFunc("GET /v1/servers/{id}/backups", a.withID(a.backups))
 	m.HandleFunc("POST /v1/servers/{id}/backups", a.withID(a.backup))
@@ -150,7 +152,7 @@ func (a *Agent) Handler() http.Handler {
 		}
 		limit := int64(4 << 20)
 		if r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/content") { // uploads take longer
-			limit = proto.MaxUpload
+			limit = proto.MaxInstaller // the master sets a lower limit
 			if strings.HasSuffix(r.URL.Path, "/move/content") || strings.Contains(r.URL.Path, "/backups/") {
 				limit = math.MaxInt64 // a server moves here
 			}
@@ -365,7 +367,7 @@ func (a *Agent) doInstall(id int64, req proto.InstallRequest, j *job) error {
 		return os.WriteFile(a.marker(id), []byte(req.Source), 0o600)
 	}
 	if req.Wine {
-		if err := a.ensureWine(func(msg string, p int) { a.report(j, msg, p) }); err != nil {
+		if err := a.ensureWine(wineProton, func(msg string, p int) { a.report(j, msg, p) }); err != nil {
 			return err
 		}
 	}
@@ -512,6 +514,9 @@ func (a *Agent) launch(id int64, req proto.StartRequest) (Launch, error) {
 			return l, err
 		}
 		l.Env = append(l.Env, v)
+	}
+	if req.Screen {
+		return a.screenLaunch(id, l), nil
 	}
 	if req.Wine {
 		return a.wineLaunch(id, l)
