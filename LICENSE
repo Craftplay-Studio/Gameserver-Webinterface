@@ -1,0 +1,81 @@
+Lizenz für das Gameserver-Webinterface
+Copyright (c) 2026 Wullverin / Craftplay-Studio. Alle Rechte vorbehalten.
+
+Der deutsche Text gilt. Die englische Fassung darunter ist eine Übersetzung.
+
+1. Erlaubt
+   Du darfst den Quellcode ansehen und das Programm unverändert auf deinen
+   eigenen oder gemieteten Rechnern installieren und benutzen. Einstellungen,
+   Spielvorlagen und eigene Bilder, die du über die Oberfläche des Programms
+   anlegst, gelten nicht als Veränderung.
+
+2. Nur mit vorheriger schriftlicher Zustimmung des Rechteinhabers erlaubt
+   a) den Code oder Teile davon zu verändern, zu bearbeiten oder in andere
+      Programme zu übernehmen,
+   b) das Programm oder den Code weiterzugeben, zu veröffentlichen, zu
+      vermieten oder zu verkaufen.
+
+3. Verboten
+   Niemand darf das Programm oder den Code als sein eigenes Werk oder Eigentum
+   ausgeben. Hinweise auf den Urheber und diese Lizenz dürfen nicht entfernt
+   oder verändert werden.
+
+4. Zustimmung
+   Anfragen gehen über
+   https://github.com/Craftplay-Studio/Gameserver-Webinterface/issues
+   Ohne ausdrückliche Zustimmung gilt eine Anfrage als abgelehnt.
+
+5. Verstöße
+   Wer gegen diese Bedingungen verstößt, verliert die Rechte aus Punkt 1.
+
+6. Teile von anderen
+   Teile, die von anderen stammen, bleiben unter deren eigenen Bedingungen.
+   Das sind vor allem die verwendeten Bibliotheken, die Schrift Red Hat und die
+   Beispielkonfigurationen der Spiele. Sie stehen in README.md und
+   THIRD-PARTY-LICENSES.txt.
+   Zwingende gesetzliche Rechte und die Rechte, die GitHub seinen Nutzern in
+   seinen Nutzungsbedingungen einräumt, bleiben unberührt.
+
+7. Haftung
+   Das Programm wird ohne Gewährleistung bereitgestellt. Soweit gesetzlich
+   zulässig, haftet der Rechteinhaber nicht für Schäden aus der Nutzung.
+
+------------------------------------------------------------------------------
+
+License for Gameserver-Webinterface
+Copyright (c) 2026 Wullverin / Craftplay-Studio. All rights reserved.
+
+The German text above is binding. This is a translation.
+
+1. Permitted
+   You may view the source code, and install and use the program unmodified on
+   machines you own or rent. Settings, game templates and pictures that you
+   create through the program's own interface are not modifications.
+
+2. Permitted only with the prior written consent of the copyright holder
+   a) to modify or adapt the code or parts of it, or to use it in other
+      programs,
+   b) to distribute, publish, rent out or sell the program or the code.
+
+3. Prohibited
+   Nobody may present the program or the code as their own work or property.
+   Copyright notices and this license must not be removed or changed.
+
+4. Consent
+   Send requests to
+   https://github.com/Craftplay-Studio/Gameserver-Webinterface/issues
+   Without explicit consent, a request counts as refused.
+
+5. Violations
+   Anyone who violates these terms loses the rights granted in section 1.
+
+6. Parts by others
+   Parts by others stay under their own terms. These are mainly the libraries,
+   the Red Hat typeface and the sample configurations of the games. They are
+   listed in README.md and THIRD-PARTY-LICENSES.txt.
+   Mandatory statutory rights, and the rights that GitHub grants its users in
+   its terms of service, are not affected.
+
+7. Liability
+   The program is provided without warranty. To the extent permitted by law,
+   the copyright holder is not liable for damages arising from its use.

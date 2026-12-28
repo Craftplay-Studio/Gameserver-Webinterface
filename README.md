@@ -9,6 +9,12 @@ Ein Master mit Weboberfläche steuert beliebig viele Slaves, auf denen Steam- un
 
 Installation: [docs/INSTALL.md](docs/INSTALL.md). Konzept: [docs/Konzept.pdf](docs/Konzept.pdf).
 
+## Lizenz
+
+Du darfst den Code ansehen und das Programm unverändert benutzen. Verändern, Weitergeben und Verkaufen geht nur mit
+Zustimmung, und niemand darf es als sein eigenes Werk ausgeben. Es gilt der Text in [LICENSE](LICENSE). Teile von anderen
+stehen in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
+
 ## Bauen und testen (Linux, Go 1.27)
 
     go test ./...

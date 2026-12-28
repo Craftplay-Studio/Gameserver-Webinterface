@@ -7,11 +7,14 @@ VERSION="${1:-0.22.0}"
 ARCH=amd64
 rm -rf dist
 mkdir -p dist
+packaging/licenses.sh
 
 build() {
 	name=$1 depends=$2 recommends=$3 description=$4
 	root="dist/$name"
-	mkdir -p "$root/DEBIAN" "$root/usr/bin"
+	mkdir -p "$root/DEBIAN" "$root/usr/bin" "$root/usr/share/doc/$name"
+	cp LICENSE "$root/usr/share/doc/$name/copyright"
+	cp THIRD-PARTY-LICENSES.txt "$root/usr/share/doc/$name/"
 	CGO_ENABLED=0 GOOS=linux GOARCH=$ARCH go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "$root/usr/bin/$name" "./cmd/$name"
 	cat >"$root/DEBIAN/control" <<CONTROL
 Package: $name
@@ -40,6 +43,6 @@ mkdir -p "$dir"
 for name in gsw-master gsw-slave; do
 	CGO_ENABLED=0 GOOS=linux GOARCH=$ARCH go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "$dir/$name" "./cmd/$name"
 done
-cp docs/INSTALL.md "$dir/"
+cp docs/INSTALL.md LICENSE THIRD-PARTY-LICENSES.txt "$dir/"
 tar -C dist --owner=0 --group=0 -czf "dist/gsw-${VERSION}-linux-amd64.tar.gz" "gsw-$VERSION"
 rm -rf "$dir"
