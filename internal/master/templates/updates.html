@@ -17,7 +17,7 @@
 </div>
 <h2>Zugang zu GitHub</h2>
 <form method="post" action="/admin/updates/token" class="box">
-  <p class="sub">Solange das Repository privat ist, braucht der Master einen Zugriffsschlüssel, der nur lesen darf. {{if .D.Token}}<span class="st ok">Gespeichert</span>{{else}}<span class="st">Keiner gespeichert</span>{{end}}</p>
+  <p class="sub">Nur nötig, wenn das Repository privat ist. Dann braucht der Master einen Zugriffsschlüssel, der nur lesen darf. {{if .D.Token}}<span class="st ok">Gespeichert</span>{{else}}<span class="st">Keiner gespeichert</span>{{end}}</p>
   <ol class="sub">
     <li>Auf GitHub <a href="https://github.com/settings/personal-access-tokens/new?name=Gameserver-Webinterface&amp;target_name=Craftplay-Studio&amp;contents=read&amp;expires_in=none" target="_blank" rel="noopener">einen neuen Schlüssel anlegen</a>. Name und Leserecht sind schon ausgefüllt.</li>
     <li>Bei „Repository access“ „Only select repositories“ und dann Gameserver-Webinterface wählen.</li>

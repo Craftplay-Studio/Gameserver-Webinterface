@@ -176,10 +176,8 @@ Konsole `gsw-slave` nicht, einmal ab- und wieder anmelden oder `~/.local/bin/gsw
 
 Ab Version 0.22.0 aktualisieren sich Master und Slaves über die Releases auf GitHub.
 
-**Einmalig: Zugang einrichten.** Das Repository ist privat, deshalb braucht der Master einen Zugriffsschlüssel, der nur
-lesen darf. Unter „Einstellungen“ → „Updates“ führt ein Link zu GitHub, wo Name und Leserecht schon ausgefüllt sind. Dort
-„Only select repositories“ und Gameserver-Webinterface wählen, „Generate token“ klicken und den Schlüssel im Webinterface
-speichern. Er liegt verschlüsselt auf dem Master. Verlangt GitHub ein Ablaufdatum, meldet die Seite später, wenn er abgelaufen ist.
+Das Repository ist öffentlich, deshalb musst du nichts einrichten. Stellst du es auf privat, braucht der Master einen
+Zugriffsschlüssel, der nur lesen darf. Wie du ihn anlegst, steht dann unter „Einstellungen“ → „Updates“.
 
 **Eine neue Version veröffentlichen:**
 
