@@ -72,6 +72,10 @@ func (t Template) Crowd() Crowd {
 		return Crowd{List: "playing", Kick: "kick {NAME}", Ban: "ban {NAME}", Say: "say {TEXT}", parse: terrariaPlayers, name: lineName}
 	case "vintage":
 		return Crowd{List: "/list clients", Kick: "/kick {NAME}", Say: "/announce {TEXT}", parse: vintagePlayers, name: plainName}
+	case "cod4":
+		return Crowd{List: "status", Kick: "clientkick {ID}", Ban: "banClient {ID}", Unban: "unban {STEAM}", Say: "say {TEXT}", parse: cod4Players}
+	case "codwaw":
+		return Crowd{List: "status", Kick: "clientkick {ID}", Say: "say {TEXT}", parse: wawPlayers}
 	case "fivem", "redm":
 		return Crowd{Kick: "clientkick {ID} Kick", Say: "say {TEXT}"}
 	}
@@ -280,6 +284,33 @@ func vintagePlayers(lines []string) []proto.Player {
 	for _, l := range lines {
 		if m := vintageLine.FindStringSubmatch(l); m != nil {
 			out = append(out, proto.Player{Name: m[1]})
+		}
+	}
+	return out
+}
+
+// num score ping guid name lastmsg address qport rate. CoD4x writes a player ID
+// and a Steam ID instead of the guid. A ^7 ends the name and its colors.
+var (
+	cod4Line = regexp.MustCompile(`^\s*(\d+)\s+-?\d+\s+(\d+|[A-Z]{4})\s+(\S+)\s+\S+\s+(\S.*)\^7\s+-?\d+\s+\S+\s+-?\d+\s+\d+\s*$`)
+	wawLine  = regexp.MustCompile(`^\s*(\d+)\s+-?\d+\s+(\d+|[A-Z]{4})\s+(\S+)\s+(\S.*)\^7(?:\s+-?\d+){1,2}\s+\S+\s+-?\d+\s+\d+\s*$`)
+)
+
+var quakeColor = regexp.MustCompile(`\^\d`)
+
+func cod4Players(lines []string) []proto.Player { return codPlayers(cod4Line, lines) }
+func wawPlayers(lines []string) []proto.Player  { return codPlayers(wawLine, lines) }
+
+func codPlayers(line *regexp.Regexp, lines []string) []proto.Player {
+	var out []proto.Player
+	for _, l := range lines {
+		if m := line.FindStringSubmatch(l); m != nil {
+			p := proto.Player{ID: m[1], Name: quakeColor.ReplaceAllString(m[4], "")}
+			p.Ping, _ = strconv.Atoi(m[2])
+			if len(m[3]) > 1 {
+				p.Steam = m[3]
+			}
+			out = append(out, p)
 		}
 	}
 	return out

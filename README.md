@@ -1,7 +1,7 @@
 # Gameserver-Webinterface
 
 Verwalte deine Gameserver im Browser: anlegen, starten, einstellen, sichern und mit deinen Leuten teilen. Es gibt
-158 fertige Vorlagen, dazu kannst du jeden anderen Steam-Server über seine App-ID anlegen.
+160 fertige Vorlagen, dazu kannst du jeden anderen Steam-Server über seine App-ID anlegen.
 
 Das Programm besteht aus zwei Teilen:
 
@@ -130,7 +130,7 @@ Die RAM-Werte sind die Vorgaben des Assistenten und lassen sich ändern. „–�
 - **Spiel nicht dabei?** Mit „Eigene App-ID“ legst du jeden Steam-Server an, auch Windows-Server.
 
 <details>
-<summary><b>Alle 158 Vorlagen anzeigen</b></summary>
+<summary><b>Alle 160 Vorlagen anzeigen</b></summary>
 
 | Spiel | RAM | Platz | Hinweis |
 | --- | --- | --- | --- |
@@ -155,6 +155,8 @@ Die RAM-Werte sind die Vorgaben des Assistenten und lassen sich ändern. „–�
 | Blade Symphony | 2 GB | – | Steam-Zugang nötig |
 | BrainBread 2 | 2 GB | – | zusätzliche Pakete |
 | BrainBread | 2 GB | – | – |
+| Call of Duty 4: Modern Warfare | 2 GB | ca. 4 GB | eigenes Spiel nötig |
+| Call of Duty: World at War | 2 GB | ca. 9 GB | eigenes Spiel nötig |
 | Chivalry: Medieval Warfare | 4 GB | – | – |
 | Codename CURE | 2 GB | – | – |
 | Colony Survival | 4 GB | – | – |
@@ -306,6 +308,7 @@ Minecraft Bedrock, TeamSpeak 3 und TeamSpeak 6 geprüft, FiveM nur bis zur Prüf
 Bei Factorio und Vintage Story sind Installation, Start und Stopp mit den echten Servern geprüft, aber ohne Spieler und ohne
 Anmeldung beim Hersteller. Hytale ist nur bis zur Anmeldung geprüft, BeamMP nur bis zur Prüfung des AuthKeys.
 Beide Trackmania-Server, tModLoader, Luanti und Multi Theft Auto sind mit den echten Servern über das Webinterface geprüft, Trackmania nur im lokalen Netz ohne Server-Login und ohne Spieler: Das Aussehen von Buttons, Fenstern und Banner ist noch nicht im Spiel selbst angesehen worden.
+Call of Duty 4 und World at War sind mit den echten Servern über das Webinterface geprüft, aber ohne Spieler und World at War nur im lokalen Netz.
 Von open.mp ist der echte Server gestartet worden, Path of Titans ist nur bis zur Prüfung des Tokens geprüft.
 Romestead, VEIN, Nightingale, Smalland, ASKA und Sunkenland folgen den Anleitungen und sind noch nicht mit den echten Servern geprüft.
 Der Landwirtschafts-Simulator ist nur mit einem Ersatzprogramm und einem echten Inno-Setup-Installer geprüft, noch nicht mit dem Spiel. CurseForge ist nur gegen einen nachgebauten Dienst getestet. Die übrigen Vorlagen folgen den Startparametern von LinuxGSM.
@@ -401,4 +404,4 @@ von Steam oder vom Hersteller. Die Schrift ist [Red Hat Display und Text](https:
 Bauen und testen (Linux, Go 1.27):
 
     go test ./...
-    packaging/build-deb.sh 0.26.0     # erzeugt dist/*.deb und dist/*.tar.gz
+    packaging/build-deb.sh 0.27.0     # erzeugt dist/*.deb und dist/*.tar.gz

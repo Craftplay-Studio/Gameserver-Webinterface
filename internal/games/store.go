@@ -26,6 +26,8 @@ var storeApps = map[string]int{
 	"ce":           440900,  // Conan Exiles
 	"ck":           1621690, // Core Keeper
 	"cmw":          219640,  // Chivalry: Medieval Warfare
+	"cod4":         7940,    // Call of Duty 4: Modern Warfare
+	"codwaw":       10090,   // Call of Duty: World at War
 	"col":          366090,  // Colony Survival
 	"cs":           10,      // Counter-Strike 1.6
 	"cs2":          730,     // Counter-Strike 2

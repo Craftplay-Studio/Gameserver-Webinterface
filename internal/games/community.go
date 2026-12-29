@@ -162,6 +162,8 @@ func community() []Template {
 				}
 				t.Note = "Der Port für die Serverliste ist immer der Spielport plus 123. Ressourcen kommen in den Ordner mods/deathmatch/resources. Welche beim Start laufen, steht in der mtaserver.conf. Ein Admin-Konto legst du in der Konsole mit addaccount Name Passwort an und trägst es in der acl.xml in der Gruppe Admin ein."
 			}),
+		callOfDuty("cod4", "Call of Duty 4: Modern Warfare", "C4", proto.SourceCoD4),
+		callOfDuty("codwaw", "Call of Duty: World at War", "WW", proto.SourceCoDWaW),
 		maker("titans", "Path of Titans", "PT", proto.SourceTitans, 50, []PortDef{udp("PORT", "Spielport, die vier folgenden gehören dazu, auch TCP", 7777)},
 			`/bin/sh gsw-start.sh -token fehlt -name "{NAME}" -map Island -slots {SLOTS} -port {PORT} -database Local`, func(t *Template) {
 				file := "server/PathOfTitans/Saved/Config/LinuxServer/Game.ini"
@@ -171,4 +173,35 @@ func community() []Template {
 				t.Note = "Der Besitzer braucht ein Alderon-Konto mit dem Spiel. Vor dem ersten Start erstellt er unter alderongames.com/oauth/hosting-token einen Token und trägt ihn in den Einstellungen ein. Beim Start lädt der Server das Spiel und seine Updates selbst. Höchstens 200 Spieler. Passwort und weitere Regeln stehen in der Game.ini."
 			}),
 	}
+}
+
+// callOfDuty is a server from the time before Steam had servers. CoD4x replaces
+// the server of Call of Duty 4.
+func callOfDuty(id, name, short, source string) Template {
+	const file = "main/server.cfg"
+	program, first, team := "./cod4x18_dedrun", "mp_crossfire", "war"
+	if id == "codwaw" {
+		program, first, team = "./codwaw_lnxded", "mp_castle", "tdm"
+	}
+	return maker(id, name, short, source, 20, []PortDef{game(28960)}, program+` +set fs_homepath "{DIR}" +set sv_punkbuster 0 +set dedicated 2 +set net_port {PORT} +set sv_maxclients 20 +exec server.cfg +map `+first, func(t *Template) {
+		t.Color, t.DiskGB, t.Own, t.NeedsSecret, t.Stop = "#4a5232", 4, true, true, "quit"
+		t.SlotFlag, t.Query, t.QueryKind = "sv_maxclients", "PORT", "quake"
+		t.Env = []string{"TERM=dumb"} // no line editing in the console
+		t.config(file, settings.Cfg, id+".cfg")
+		t.Fields = []Field{
+			in(settings.Cfg, file, "sv_hostname", "Servername im Spiel"), in(settings.Cfg, file, "g_password", "Server-Passwort"),
+			{Key: "g_gametype", Label: "Spielart", Format: settings.Cfg, File: file, Options: []string{team + "|Team-Deathmatch", "dm|Jeder gegen jeden", "sd|Suchen und Zerstören", "dom|Herrschaft", "koth|Hauptquartier", "sab|Sabotage"}},
+			in(settings.Cfg, file, "sv_mapRotation", "Karten der Reihe nach"),
+			arg("+map", "Startkarte"),
+		}
+		if id == "cod4" {
+			t.Fields = append(t.Fields, in(settings.Cfg, file, "sv_authtoken", "Token für die Serverliste von CoD4x"),
+				Field{Key: "sv_authorizemode", Label: "Nur gekaufte Spiele zulassen", Format: settings.Cfg, File: file, Options: []string{"1|Ja", "-1|Nein"}})
+			t.Note = "Der Server läuft mit CoD4x, das der Spieler beim ersten Beitritt automatisch bekommt. In der Serverliste steht er erst mit einem kostenlosen Token von cod4master.cod4x.ovh, ohne Token geht der Beitritt über die Adresse. Mods kommen in den Ordner Mods, eigene Karten in usermaps."
+		} else {
+			t.DiskGB = 9
+			t.Fields = append(t.Fields, Field{Key: "dedicated", Label: "Reichweite", Format: Arg, Options: []string{"2|Internet", "1|Lokales Netz"}})
+			t.Note = "Der Server hat Version 1.7, die Spieler brauchen dieselbe. Das Entpacken kann eine Viertelstunde dauern. Steht beim Start „Dedicated server authentication failure“ in der Konsole, ist der Anmeldedienst von Activision nicht erreichbar. Dann hilft die Reichweite „Lokales Netz“. Der Beitritt geht über die Konsole des Spiels mit connect ADRESSE:PORT."
+		}
+	})
 }

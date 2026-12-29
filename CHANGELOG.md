@@ -1,5 +1,11 @@
 # Neues in jeder Version
 
+## 0.27.0
+
+- Neue Vorlagen: Call of Duty 4: Modern Warfare (mit CoD4x) und Call of Duty: World at War, mit Spielerzahl, Spielerliste und Kicken.
+
+Bitte zuerst den Master und danach die Slaves aktualisieren.
+
 ## 0.26.0
 
 - Ein Slave nimmt jetzt mehr Server auf, als gleichzeitig in seinen Arbeitsspeicher passen. Nur ein einzelner Server darf nicht größer sein als das Limit des Slaves. Laufen zu viele zugleich, warnt das Webinterface beim Starten.

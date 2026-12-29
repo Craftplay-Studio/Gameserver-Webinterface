@@ -35,6 +35,15 @@ hostname: x
 		{"minecraft", "[12:00:00] [Server thread/INFO]: There are 0 of a max of 20 players online: ", nil},
 		{"factorio", "/players online\nOnline players (1):\n  Nico (online)", []proto.Player{{Name: "Nico"}}},
 		{"terraria", ": Olga P (1.2.3.4:5555)\n1 player connected.", []proto.Player{{Name: "Olga P"}}},
+		{"cod4", `status
+num score ping playerid            steamid           name                             lastmsg address                                              qport rate
+--- ----- ---- ------------------- ----------------- -------------------------------- ------- ---------------------------------------------------- ----- -----
+  0     0    0 0                   0                 bot0^7                                   0 bot                                                  48881 100000
+  1    15   48 2310346613000000001 76561198000000001 ^1Anna 7^7                              50 1.2.3.4:28960                                        38711 25000`, []proto.Player{{ID: "1", Steam: "2310346613000000001", Name: "Anna 7", Ping: 48}, {ID: "0", Name: "bot0"}}},
+		{"codwaw", `map: mp_airfield
+num score ping guid   name            lastmsg address               qport rate
+--- ----- ---- ---------- --------------- ------- --------------------- ------ -----
+  2     5   45 1234567890 Ben 3^7                 0 1.2.3.4:28960         12345 25000`, []proto.Player{{ID: "2", Steam: "1234567890", Name: "Ben 3", Ping: 45}}},
 		{"vintage", "[Server Notification] List of online Players\n[1] Paul [::ffff:1.2.3.4]:5555", []proto.Player{{Name: "Paul"}}},
 	} {
 		g, _ := ByID(c.game)

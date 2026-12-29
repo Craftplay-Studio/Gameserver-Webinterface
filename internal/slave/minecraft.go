@@ -2,6 +2,7 @@ package slave
 
 import (
 	"context"
+	"crypto/md5"
 	"crypto/sha1"
 	"crypto/sha256"
 	"encoding/binary"
@@ -56,6 +57,7 @@ type download struct {
 	Size int64  `json:"size"`
 	SHA1 string `json:"sha1"`
 	sha2 string
+	md5  string // where the maker publishes nothing better
 	// unchecked is for official sources that publish no hash.
 	unchecked bool
 }
@@ -146,6 +148,8 @@ func fetch(ctx context.Context, root *os.Root, d download, name string, mode os.
 	want := d.SHA1
 	if d.sha2 != "" {
 		sum, want = sha256.New(), d.sha2
+	} else if d.md5 != "" {
+		sum, want = md5.New(), d.md5
 	}
 	if want == "" && !d.unchecked {
 		return errors.New("für " + name + " fehlt die Prüfsumme")

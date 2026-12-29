@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -47,6 +48,7 @@ type platform struct {
 	keep   []string // files of the customer that an update must not replace
 	clear  string   // folder that belongs only to the program
 	binary string   // zip archives lose the mode
+	space  int64    // free disk that the archive and its content need, 0 for 2 GB
 	finish func(ctx context.Context, a *Agent, root *os.Root, say func(string, ...any)) error
 }
 
@@ -66,6 +68,8 @@ var platforms = map[string]platform{
 	proto.SourceOpenMP:     {find: findOpenMP, kind: "tar.gz", strip: true, keep: []string{"config.json", "bans.json"}},
 	proto.SourceLuanti:     {find: findLuanti, kind: "tar.gz", strip: true, clear: "builtin", finish: addLuantiGame},
 	proto.SourceMTA:        {find: findMTA, kind: "tar.gz", strip: true, finish: addMTAData},
+	proto.SourceCoD4:       {find: findLinuxGSM("CallOfDuty4", 3<<30), kind: "tar.xz", space: 7 << 30},
+	proto.SourceCoDWaW:     {find: findLinuxGSM("CallOfDutyWorldAtWar", 6200<<20), kind: "tar.xz", space: 16 << 30},
 	proto.SourceTitans:     {find: findTitans, kind: "file", binary: "AlderonGamesCmd-Linux", finish: addTitansStart},
 	proto.SourceHytale:     {find: findHytale, kind: "file", binary: "HytaleServer.jar", finish: addHytaleStart},
 }
@@ -158,7 +162,7 @@ func (a *Agent) installPlatform(id int64, req proto.InstallRequest, j *job) erro
 	if req.Version != "" && !mcVersion.MatchString(req.Version) {
 		return errors.New("ungültige Version")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Hour)
 	defer cancel()
 	logf, err := openLog(filepath.Join(a.logDir(id), "install.log"))
 	if err != nil {
@@ -186,7 +190,7 @@ func (a *Agent) unpackPlatform(ctx context.Context, id int64, p platform, req pr
 		return err
 	}
 	dir := a.serverDir(id)
-	if err := checkSpace(dir, 2<<30); err != nil {
+	if err := checkSpace(dir, max(p.space, 2<<30)); err != nil {
 		return err
 	}
 	root, err := os.OpenRoot(dir)
@@ -295,11 +299,7 @@ func (p platform) unpack(f *os.File, dir string, root *os.Root) error {
 	case "tar.bz2":
 		return extract(bzip2.NewReader(bufio.NewReader(f)), dir, p.strip)
 	}
-	r, err := xz.NewReader(bufio.NewReader(f))
-	if err != nil {
-		return err
-	}
-	return extract(r, dir, p.strip)
+	return extractXZ(f, dir, p.strip)
 }
 
 // mergeInit puts the values of the template into files the archive brought.
@@ -398,4 +398,35 @@ func pingFiveM(port int, timeout time.Duration) (players, slots int, err error) 
 	}
 	slots, _ = strconv.Atoi(strings.Trim(string(s.Max), `"`))
 	return s.Clients, slots, nil
+}
+
+// extractXZ uses the program xz where there is one. It is much faster than the
+// library, which matters for the games of several GB.
+func extractXZ(f *os.File, dir string, strip bool) error {
+	bin, err := exec.LookPath("xz")
+	if err != nil {
+		r, err := xz.NewReader(bufio.NewReader(f))
+		if err != nil {
+			return err
+		}
+		return extract(r, dir, strip)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, "-dc", "-T0")
+	cmd.Stdin = f
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	err = extract(out, dir, strip)
+	if err == nil {
+		_, err = io.Copy(io.Discard, out) // what follows the last file
+	} else {
+		cancel()
+	}
+	return errors.Join(err, cmd.Wait())
 }

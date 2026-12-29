@@ -177,6 +177,8 @@ const (
 	SourceTitans     = "titans"
 	SourceTrackmania = "trackmania"
 	SourceForever    = "tmforever" // Nations Forever and United Forever
+	SourceCoD4       = "cod4"
+	SourceCoDWaW     = "codwaw"
 )
 
 // ModpackRequest installs a Minecraft modpack, or removes it again.
@@ -235,7 +237,7 @@ type StartRequest struct {
 	Set []Setting `json:"set,omitempty"`
 	// QueryPort answers Steam server queries, 0 = none.
 	QueryPort int `json:"queryPort,omitempty"`
-	// QueryKind is "" for Steam, "minecraft", "bedrock", "fivem" or "trackmania".
+	// QueryKind is "" for Steam, "minecraft", "bedrock", "fivem", "trackmania" or "quake".
 	QueryKind string `json:"queryKind,omitempty"`
 	// QueryPassword is for games that count their players only for the admin.
 	QueryPassword string `json:"queryPassword,omitempty"`

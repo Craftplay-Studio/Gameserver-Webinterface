@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/proto"
@@ -67,6 +68,45 @@ func a2s(addr string, timeout time.Duration) (int, int, error) {
 		}
 	}
 	return 0, 0, errors.New("keine Antwort")
+}
+
+// --- Quake 3 and its relatives, like the older Call of Duty ---
+
+func quakePlayers(port int, timeout time.Duration) (players, slots int, ok bool) {
+	for _, host := range localAddresses() {
+		c, err := net.DialTimeout("udp", net.JoinHostPort(host, strconv.Itoa(port)), timeout)
+		if err != nil {
+			continue
+		}
+		_ = c.SetDeadline(time.Now().Add(timeout))
+		buf, n := make([]byte, 16384), 0
+		if _, err = c.Write([]byte("\xff\xff\xff\xffgetstatus")); err == nil {
+			n, err = c.Read(buf)
+		}
+		c.Close()
+		if err == nil {
+			if p, m, good := parseQuake(string(buf[:n])); good {
+				return p, m, true
+			}
+		}
+	}
+	return 0, 0, false
+}
+
+// parseQuake reads \key\value pairs and behind them a line for each player.
+func parseQuake(s string) (players, slots int, ok bool) {
+	head, rest, _ := strings.Cut(s, "\n")
+	if head != "\xff\xff\xff\xffstatusResponse" {
+		return 0, 0, false
+	}
+	info, list, _ := strings.Cut(rest, "\n")
+	f := strings.Split(strings.TrimPrefix(info, "\\"), "\\")
+	for i := 0; i+1 < len(f); i += 2 {
+		if strings.EqualFold(f[i], "sv_maxclients") {
+			slots, _ = strconv.Atoi(f[i+1])
+		}
+	}
+	return strings.Count(strings.TrimRight(list, "\n\x00")+"\n", "\"\n"), slots, true
 }
 
 // parseInfo reads players and slots behind name, map, folder, game and app ID.

@@ -40,7 +40,7 @@ type Template struct {
 	SlotSetting  *PortSetting // or the line of a configuration file
 	Query        string       // port variable that answers Steam server queries
 	QueryOffset  int
-	QueryKind    string // "" for Steam, "minecraft", "bedrock", "fivem" or "trackmania"
+	QueryKind    string // "" for Steam, "minecraft", "bedrock", "fivem", "trackmania" or "quake"
 	Cluster      bool   // servers can be connected, with the options of ARK
 	RCON         string // how the remote console is switched on: "source", "ark", "rust", "palworld", "zomboid", "trackmania"
 
@@ -63,6 +63,7 @@ type Template struct {
 	Screen   bool   // the customer sees and uses the windows of the program
 	Stop     string // console command that ends the server, "" for a signal
 	EULA     string // address of terms the administrator has to accept
+	Own      bool   // the administrator has to own the game
 	Packages string // packages the server needs on the slave, with the names of Ubuntu 24.04
 	Forms    []Form // files whose other values also appear in the settings form
 }

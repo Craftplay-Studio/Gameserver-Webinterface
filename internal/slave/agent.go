@@ -266,6 +266,8 @@ func (a *Agent) status(id int64) proto.ServerStatus {
 				s.Players, s.Slots, _ = pingFiveM(port, 500*time.Millisecond)
 			case kind == "trackmania":
 				s.Players, s.Slots, _ = a.trackPlayers(id, port, password)
+			case kind == "quake":
+				s.Players, s.Slots, _ = quakePlayers(port, 300*time.Millisecond)
 			default:
 				s.Players, s.Slots, _ = queryPlayers(port, 300*time.Millisecond)
 			}
