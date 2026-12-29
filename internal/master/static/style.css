@@ -190,3 +190,4 @@ header nav,.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}header na
 .pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .kv2{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0 0 18px}.kv2 dt{color:var(--mut)}.kv2 dd{margin:0;min-width:0;overflow-wrap:anywhere}
 #sftp{grid-column:1/-1}
+#sftp details{margin-bottom:12px}

@@ -3,9 +3,6 @@ package slave
 import (
 	"crypto/ed25519"
 	"crypto/rand"
-	"crypto/sha256"
-	"crypto/subtle"
-	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -111,7 +108,7 @@ func (a *Agent) setSFTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, err.Error())
 		return
 	}
-	reply(w, proto.SFTPState{Fingerprint: ssh.FingerprintSHA256(k.PublicKey())})
+	reply(w, proto.SFTPState{Fingerprint: ssh.FingerprintSHA256(k.PublicKey()), Own: true})
 }
 
 func (a *Agent) applySFTP(c proto.SFTP) error {
@@ -239,17 +236,22 @@ func (s *sftpServer) failed(from netip.Prefix) {
 	}
 }
 
-// login checks a password. It is random and long, so a plain hash is enough.
+// noSFTPUser keeps the time of a login the same for unknown names.
+var noSFTPUser = proto.HashSFTP("dummy-password")
+
+// sftpChecks limits how much of the CPU wrong passwords can use.
+var sftpChecks = make(chan struct{}, 2)
+
 func (s *sftpServer) login(user, password string) (string, bool) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	name, want := "", strings.Repeat("0", 2*sha256.Size)
+	name, hash := "", noSFTPUser
 	if u := findUser(s.users, user); u != nil {
-		name, want = u.Name, u.Hash
+		name, hash = u.Name, u.Hash
 	}
-	sum := sha256.Sum256([]byte(password))
-	ok := subtle.ConstantTimeCompare([]byte(hex.EncodeToString(sum[:])), []byte(want)) == 1
-	return name, ok && name != ""
+	s.mu.Unlock()
+	sftpChecks <- struct{}{}
+	defer func() { <-sftpChecks }()
+	return name, proto.CheckSFTP(hash, password) && name != ""
 }
 
 func (a *Agent) serveSFTP(l net.Listener, signer ssh.Signer) {

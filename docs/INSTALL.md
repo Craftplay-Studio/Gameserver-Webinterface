@@ -1,7 +1,7 @@
 # Installation auf Ubuntu 24.04
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.23.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.23.1-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
@@ -18,8 +18,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.23.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.23.0-linux-amd64.tar.gz && cd gsw-0.23.0
+    scp gsw-0.23.1-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.23.1-linux-amd64.tar.gz && cd gsw-0.23.1
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -182,9 +182,9 @@ Zugriffsschlüssel, der nur lesen darf. Wie du ihn anlegst, steht dann unter „
 **Eine neue Version veröffentlichen:**
 
 1. Auf GitHub im Repository rechts auf „Releases“ und dann auf „Draft a new release“ klicken.
-2. Bei „Tag“ die Version als neuen Tag anlegen, zum Beispiel `v0.23.0`.
+2. Bei „Tag“ die Version als neuen Tag anlegen, zum Beispiel `v0.23.1`.
 3. In die Beschreibung schreiben, was neu ist. Der Text steht dann auch im Webinterface.
-4. Die Datei `gsw-0.23.0-linux-amd64.tar.gz` anhängen. Der Name muss so bleiben, daraus liest der Master die Version.
+4. Die Datei `gsw-0.23.1-linux-amd64.tar.gz` anhängen. Der Name muss so bleiben, daraus liest der Master die Version.
 5. „Publish release“ klicken. Entwürfe und „Pre-releases“ zählen nicht.
 
 **Installieren:** Der Master sieht alle 6 Stunden nach, „Jetzt nachsehen“ geht sofort. Zuerst unter „Updates“ den Master
@@ -206,7 +206,7 @@ ein Update im Webinterface ab, solange er installiert oder sichert. Auf der Kons
 
 **Von einer Version vor 0.20.0** geht es noch einmal auf dem alten Weg:
 
-    tar xzf gsw-0.23.0-linux-amd64.tar.gz && cd gsw-0.23.0
+    tar xzf gsw-0.23.1-linux-amd64.tar.gz && cd gsw-0.23.1
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 
@@ -228,8 +228,8 @@ aus, bis du ihn einschaltest:
 2. Unter „Einstellungen“ → „Slaves“ den Slave bearbeiten und bei „Port für SFTP“ zum Beispiel 2022 eintragen.
 3. Beim Server unter „Verwaltung“ dem User das Recht „Dateien“ geben. Auch der Besitzer hat es nicht von selbst, weil er
    damit eigene Programme hochladen kann. Gib es nur Leuten, denen du vertraust.
-4. Der User klickt unter „Mein Konto“ auf „SFTP-Zugang einschalten“ und bekommt Adresse, Port, Benutzernamen und ein
-   eigenes Passwort. In FileZilla wählt er als Protokoll „SFTP“.
+4. Der User vergibt unter „Mein Konto“ im Kasten „SFTP-Zugang“ ein eigenes SFTP-Passwort und klickt auf „SFTP-Zugang
+   einschalten“. Danach stehen dort Adresse, Port und Benutzername. In FileZilla wählt er als Protokoll „SFTP“.
 
 Jeder User sieht nur die Ordner seiner Server, Administratoren sehen alle Server des Slaves. Nimmst du jemandem ein Recht weg,
 trennt der Slave dessen Verbindung innerhalb weniger Sekunden. Ist der Slave gerade nicht erreichbar, passiert das, sobald er

@@ -1,17 +1,19 @@
 package master
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"net"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/proto"
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 )
@@ -91,25 +93,40 @@ func TestSFTPAccess(t *testing.T) {
 	_ = store.SetPerm(lena, 1001, &Perm{Manager: true})
 	_ = store.SetPerm(lena, 1002, &Perm{Files: true}) // only the editor for settings
 
-	_, _, b = user.post("/password/sftp", "old", "falsch")
-	want(t, b, "Das bisherige Passwort ist falsch.")
-	password := func(b *browser, path string) string {
-		_, _, body := b.post(path, "old", "correct-horse-1")
-		m := regexp.MustCompile(`value="([A-Z2-7]{26})"`).FindStringSubmatch(body)
-		if m == nil {
-			t.Fatal(body)
-		}
-		return m[1]
+	pw, chef := "lena-sftp-pw", "chef-sftp-pw"
+	for _, c := range [][3]string{
+		{"kurz", "correct-horse-1", "mindestens 10 Zeichen"},
+		{pw, "falsch", "Das Passwort für das Webinterface ist falsch."},
+		{"correct-horse-1", "correct-horse-1", "ein anderes Passwort als für das Webinterface"},
+	} {
+		_, _, b = user.post("/password/sftp", "new", c[0], "repeat", c[0], "old", c[1])
+		_, box, _ := strings.Cut(b, `id="sftp"`)
+		want(t, box, c[2])
+		want(t, box, "SFTP-Zugang einschalten")
 	}
-	pw := password(user, "/password/sftp")
-	chef := password(admin, "/admin/password/sftp")
+	_, _, b = user.post("/password/sftp", "new", pw, "repeat", pw, "old", "correct-horse-1")
+	want(t, b, "Dein SFTP-Zugang ist eingeschaltet.")
+	_, _, b = admin.post("/admin/password/sftp", "new", chef, "repeat", chef, "old", "correct-horse-1")
+	want(t, b, "Dein SFTP-Zugang ist eingeschaltet.")
 	web.syncSFTP()
 	_, _, b = user.get("/password")
 	for _, s := range []string{"panel.example.de</dd>", free, "SHA256:", "Valguero"} { // the slave is 127.0.0.1
 		want(t, b, s)
 	}
 	if strings.Contains(b, pw) || strings.Contains(b, "The Island") {
-		t.Error("shows the password again or a server without the right")
+		t.Error("shows the password or a server without the right")
+	}
+	const old = "braucht erst ein Update"
+	web.sftp.mu.Lock()
+	sent := web.sftp.sent[1]
+	sent.state.Own = false
+	web.sftp.sent[1] = sent
+	web.sftp.mu.Unlock()
+	_, _, b = user.get("/password")
+	want(t, b, old)
+	web.syncSFTP() // the slave was updated
+	if _, _, b = user.get("/password"); strings.Contains(b, old) {
+		t.Error("still asks for the update")
 	}
 	addr := net.JoinHostPort(host, free)
 	check := func(user, pw, want string) {
@@ -122,6 +139,13 @@ func TestSFTPAccess(t *testing.T) {
 	check("lena", pw, "Valguero (1001)")
 	check("lena", "correct-horse-1", "")
 	check("chef", chef, "Fremd (1003)|The Island (1002)|Valguero (1001)")
+
+	// The random passwords of 0.23.0 still work.
+	sum := sha256.Sum256([]byte("ALT"))
+	_ = store.SetSFTP(lena, hex.EncodeToString(sum[:]))
+	web.syncSFTP()
+	check("lena", "ALT", "Valguero (1001)")
+	_ = store.SetSFTP(lena, proto.HashSFTP(pw))
 
 	_ = store.SetPerm(lena, 1001, nil)
 	web.syncSFTP()

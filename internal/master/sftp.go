@@ -1,9 +1,7 @@
 package master
 
 import (
-	"crypto/rand"
 	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,8 +18,8 @@ import (
 )
 
 // Every user can have one SFTP access. Its password is separate from the one
-// for this interface, always random and shown once. The slaves do the work, so
-// the master tells them who may reach which servers.
+// for this interface. The slaves do the work, so the master tells them who may
+// reach which servers.
 
 const sftpRepeat = 5 * time.Minute // in case a slave was set up again
 
@@ -75,7 +73,8 @@ func (w *Web) syncSFTP() {
 		w.sftp.mu.Unlock()
 		same := known && last.digest == sha256.Sum256(b)
 		// Slaves before 0.23.0 do not know this, which is fine while it is off.
-		if same && time.Since(last.at) < sftpRepeat && (!last.failed || c.Port == 0) {
+		// One that is too old for own passwords is asked again soon.
+		if same && time.Since(last.at) < sftpRepeat && (!last.failed && last.state.Own || c.Port == 0) {
 			continue
 		}
 		wg.Go(func() { _ = w.sendSFTP(sl, c) })
@@ -148,14 +147,18 @@ type sftpPlace struct {
 	Slave, Host string
 	Port        int
 	Fingerprint string
+	Old         bool // the slave does not know the kind of password yet
 	Servers     []string
 }
 
+// sftpNote is the result of the form.
+type sftpNote struct{ OK, Err string }
+
 type sftpData struct {
-	On       bool
-	Password string // only right after it was created
-	Places   []sftpPlace
-	Off      bool // no slave offers SFTP
+	sftpNote
+	On     bool
+	Places []sftpPlace
+	Off    bool // no slave offers SFTP
 }
 
 func (w *Web) sftpData(u User) (sftpData, error) {
@@ -175,8 +178,9 @@ func (w *Web) sftpData(u User) (sftpData, error) {
 		d.Off = false
 		p := sftpPlace{Slave: sl.Name, Host: w.publicHost(sl), Port: sl.SFTPPort}
 		w.sftp.mu.Lock()
-		p.Fingerprint = w.sftp.sent[sl.ID].state.Fingerprint
+		state := w.sftp.sent[sl.ID].state
 		w.sftp.mu.Unlock()
+		p.Fingerprint, p.Old = state.Fingerprint, state.Fingerprint != "" && !state.Own
 		for _, v := range servers {
 			if v.SlaveID == sl.ID && w.store.mayFiles(u, v.ID) {
 				p.Servers = append(p.Servers, v.Name)
@@ -210,19 +214,32 @@ func (w *Web) changeSFTP(rw http.ResponseWriter, r *http.Request, s *session) {
 		w.redirect(rw, r, s, ownPath(s), "Der SFTP-Zugang ist abgeschaltet.", err)
 		return
 	}
-	err := w.confirmPassword(r, s)
-	pw := rand.Text()
+	// The messages are in the box, because the browser scrolls down to it.
+	pw := r.PostFormValue("new")
+	err := checkNewPassword(pw, r.PostFormValue("repeat"))
 	if err == nil {
-		sum := sha256.Sum256([]byte(pw))
-		s.user.SFTP = hex.EncodeToString(sum[:])
-		err = w.store.SetSFTP(s.user.ID, s.user.SFTP)
+		if err = w.confirmPassword(r, s); errors.Is(err, errWrongPassword) {
+			err = errors.New("Das Passwort für das Webinterface ist falsch. Gib unten das ein, mit dem du dich hier anmeldest.")
+		}
+	}
+	if err == nil && CheckPassword(s.user.PwHash, pw) {
+		err = errors.New("Nimm für SFTP bitte ein anderes Passwort als für das Webinterface.")
 	}
 	if err != nil {
-		w.showOwn(rw, s, page{Err: err.Error()}, false)
+		w.showOwn(rw, s, page{}, false, sftpNote{Err: err.Error()})
 		return
 	}
-	w.store.Audit(s.who(), "neues SFTP-Passwort erzeugt")
-	w.showOwn(rw, s, page{OK: "Dein SFTP-Zugang ist bereit. Kopiere jetzt das Passwort, es wird nur dieses eine Mal angezeigt."}, false, pw)
+	msg := "Dein SFTP-Zugang ist eingeschaltet."
+	if s.user.SFTP != "" {
+		msg = "Dein SFTP-Passwort ist geändert."
+	}
+	s.user.SFTP = proto.HashSFTP(pw)
+	if err := w.store.SetSFTP(s.user.ID, s.user.SFTP); err != nil {
+		w.showOwn(rw, s, page{}, false, sftpNote{Err: err.Error()})
+		return
+	}
+	w.store.Audit(s.who(), "SFTP-Passwort festgelegt")
+	w.showOwn(rw, s, page{}, false, sftpNote{OK: msg})
 }
 
 // sftpOff lets an administrator end the access of a user.

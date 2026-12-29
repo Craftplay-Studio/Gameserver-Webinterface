@@ -24,15 +24,15 @@ func ownPath(s *session) string {
 	return "/password"
 }
 
-func (w *Web) showOwn(rw http.ResponseWriter, s *session, p page, setup bool, sftpPassword ...string) {
+func (w *Web) showOwn(rw http.ResponseWriter, s *session, p page, setup bool, note ...sftpNote) {
 	d := ownData{HasTOTP: s.user.TOTP != nil, Email: s.user.Email}
 	var err error
 	if d.SFTP, err = w.sftpData(s.user); err != nil {
 		fatal(rw, err)
 		return
 	}
-	if len(sftpPassword) > 0 {
-		d.SFTP.Password = sftpPassword[0]
+	if len(note) > 0 {
+		d.SFTP.sftpNote = note[0]
 	}
 	if setup {
 		e, err := w.enrollData(s.user)
@@ -50,6 +50,8 @@ func (w *Web) passwordForm(rw http.ResponseWriter, r *http.Request, s *session) 
 	w.showOwn(rw, s, page{}, r.URL.Query().Has("app") && !s.user.MustChange)
 }
 
+var errWrongPassword = errors.New("Das bisherige Passwort ist falsch.")
+
 // confirmPassword protects changes to the own account, for example when
 // somebody left the browser open.
 func (w *Web) confirmPassword(r *http.Request, s *session) error {
@@ -59,7 +61,7 @@ func (w *Web) confirmPassword(r *http.Request, s *session) error {
 	}
 	if !CheckPassword(s.user.PwHash, r.PostFormValue("old")) {
 		w.limit.add(k)
-		return errors.New("Das bisherige Passwort ist falsch.")
+		return errWrongPassword
 	}
 	return nil
 }

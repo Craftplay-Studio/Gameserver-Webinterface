@@ -134,7 +134,7 @@ func Latest(ctx context.Context, token string) (*Release, error) {
 		return &Release{Version: m[1], Notes: string(notes[:min(len(notes), maxNotes)]), Published: in.Published,
 			file: a.Name, url: a.URL, size: a.Size, sha256: sum}, nil
 	}
-	return nil, fmt.Errorf("Im Release „%s“ fehlt die Datei gsw-VERSION-linux-amd64.tar.gz.", in.Tag)
+	return nil, fmt.Errorf("Im Release „%s“ fehlt die Datei gsw-%s-linux-amd64.tar.gz.", in.Tag, strings.TrimPrefix(in.Tag, "v"))
 }
 
 // File is the name of the archive.
