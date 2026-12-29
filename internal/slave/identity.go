@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/key"
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/safefile"
 )
 
 // Identity loads the slave's secret and certificate and creates them on first
@@ -36,7 +37,7 @@ func Identity(state string, renew bool) (key.Key, tls.Certificate, error) {
 			path string
 			data []byte
 		}{{certFile, c}, {keyFile, p}, {secretFile, secret}} {
-			if err := os.WriteFile(f.path, f.data, 0o600); err != nil {
+			if err := safefile.Write(f.path, f.data, 0o600); err != nil {
 				return k, none, err
 			}
 		}

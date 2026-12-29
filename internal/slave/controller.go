@@ -327,12 +327,17 @@ func (a *Agent) createDatabase(ctx context.Context, id int64, root *os.Root, c *
 	defer logf.Close()
 	if c.postgres {
 		argv, env := a.postgresArgs(id)
-		key := filepath.Join(a.logDir(id), "start.key")
-		if err := os.WriteFile(key, []byte(password+"\n"), 0o600); err != nil {
+		// Not in a folder of the game server: it could lay a link there and make
+		// the slave overwrite its own key.
+		key, err := os.CreateTemp(a.cfg.State, "db-*.key")
+		if err != nil {
 			return err
 		}
-		defer os.Remove(key)
-		if err := command(ctx, a.serverDir(id), env, logf, filepath.Dir(argv[0])+"/initdb", "-D", argv[2], "-U", databaseUser, "--pwfile="+key,
+		defer os.Remove(key.Name())
+		if _, err := key.WriteString(password + "\n"); errors.Join(err, key.Close()) != nil {
+			return errors.New("das Passwort der Datenbank ließ sich nicht schreiben")
+		}
+		if err := command(ctx, a.serverDir(id), env, logf, filepath.Dir(argv[0])+"/initdb", "-D", argv[2], "-U", databaseUser, "--pwfile="+key.Name(),
 			"-A", "scram-sha-256", "-E", "UTF8", "--locale=C", "--no-instructions"); err != nil {
 			return err
 		}

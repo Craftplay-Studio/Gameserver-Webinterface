@@ -76,7 +76,7 @@ func publicTransport() *http.Transport {
 		if err != nil {
 			return err
 		}
-		if ip = ip.Unmap(); !allowPrivate && (!ip.IsGlobalUnicast() || ip.IsPrivate()) {
+		if !allowPrivate && !isPublic(ip) {
 			return errors.New("Adressen im eigenen Netz sind nicht erlaubt")
 		}
 		return nil
@@ -86,6 +86,16 @@ func publicTransport() *http.Transport {
 }
 
 var allowPrivate bool // for tests
+
+// innerNets are not covered by IsPrivate: networks of providers and VPNs, and
+// IPv6 addresses that stand for an IPv4 address.
+var innerNets = []netip.Prefix{netip.MustParsePrefix("100.64.0.0/10"), netip.MustParsePrefix("192.0.0.0/24"), netip.MustParsePrefix("198.18.0.0/15"),
+	netip.MustParsePrefix("0.0.0.0/8"), netip.MustParsePrefix("240.0.0.0/4"), netip.MustParsePrefix("64:ff9b::/96"), netip.MustParsePrefix("64:ff9b:1::/48"), netip.MustParsePrefix("2002::/16")}
+
+func isPublic(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	return ip.IsGlobalUnicast() && !ip.IsPrivate() && !slices.ContainsFunc(innerNets, func(p netip.Prefix) bool { return p.Contains(ip) })
+}
 
 func get(ctx context.Context, address string) (*http.Response, error) {
 	return getWith(ctx, downloads, address)

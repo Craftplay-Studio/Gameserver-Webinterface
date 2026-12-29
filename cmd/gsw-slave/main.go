@@ -170,7 +170,7 @@ func showKey(args []string) error {
 	}
 	if *renew {
 		for _, n := range []string{"secret", "cert.pem", "key.pem"} {
-			if err := os.Chown(filepath.Join(cfg.State, n), int(st.Uid), int(st.Gid)); err != nil {
+			if err := os.Lchown(filepath.Join(cfg.State, n), int(st.Uid), int(st.Gid)); err != nil {
 				return err
 			}
 		}

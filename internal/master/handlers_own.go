@@ -56,13 +56,13 @@ var errWrongPassword = errors.New("Das bisherige Passwort ist falsch.")
 // somebody left the browser open.
 func (w *Web) confirmPassword(r *http.Request, s *session) error {
 	k := "pw|" + s.user.Name
-	if w.limit.blocked(k, 5) {
+	if !w.limit.try(k, 5) {
 		return errors.New("Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.")
 	}
 	if !CheckPassword(s.user.PwHash, r.PostFormValue("old")) {
-		w.limit.add(k)
 		return errWrongPassword
 	}
+	w.limit.reset(k)
 	return nil
 }
 
@@ -134,7 +134,7 @@ func (w *Web) enrollData(u User) (enrollData, error) {
 func (w *Web) setTOTP(u User, secret []byte, step int64) error {
 	_, err := w.store.db.Exec("UPDATE users SET totp=?, totp_step=? WHERE id=?", secret, step, u.ID)
 	if err == nil {
-		_, err = w.store.db.Exec("DELETE FROM settings WHERE k=?", "totp-pending-"+u.Name)
+		_, err = w.store.db.Exec("DELETE FROM settings WHERE k=?", pendingKey(u.ID))
 	}
 	return err
 }
@@ -151,10 +151,9 @@ func (w *Web) changeTOTP(rw http.ResponseWriter, r *http.Request, s *session) {
 	if err == nil {
 		var ok bool
 		k := "2fa|" + s.user.Name
-		if w.limit.blocked(k, 10) {
+		if !w.limit.try(k, 10) {
 			err = errors.New("Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.")
 		} else if step, ok = checkTOTP(secret, r.PostFormValue("code"), 0, time.Now()); !ok {
-			w.limit.add(k)
 			err = errors.New("Der Code passt nicht. Stimmt die Uhrzeit auf Server und Handy?")
 		}
 	}

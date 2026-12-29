@@ -142,7 +142,8 @@ func (a *Agent) unpackZip(id int64, root *os.Root, f *os.File, size int64, to st
 		case x.Mode().IsRegular():
 			var in io.ReadCloser
 			if in, err = x.Open(); err == nil {
-				err = placeFile(root, name, x.Mode(), io.TeeReader(in, count))
+				// Not more than announced, the free space was checked for that.
+				err = placeFile(root, name, x.Mode(), io.TeeReader(io.LimitReader(in, int64(x.UncompressedSize64)), count))
 				in.Close()
 			}
 		}

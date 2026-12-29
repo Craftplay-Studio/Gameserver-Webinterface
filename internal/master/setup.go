@@ -18,6 +18,7 @@ import (
 
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/key"
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/release"
+	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/safefile"
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/slave"
 )
 
@@ -192,7 +193,7 @@ func writeCert(c setupConfig, uid, gid int) error {
 			return err
 		}
 		_ = os.Remove(dst) // it could be a link of the service user
-		if err := os.WriteFile(dst, b, 0o600); err != nil {
+		if err := safefile.Write(dst, b, 0o600); err != nil {
 			return err
 		}
 		if err := os.Lchown(dst, uid, gid); err != nil {
@@ -332,7 +333,7 @@ func Setup(in io.Reader, out io.Writer) error {
 		if err := os.MkdirAll(pt.data+"/tls", 0o700); err != nil {
 			return err
 		}
-		if err := errors.Join(os.WriteFile(c.CertFile, certPEM, 0o600), os.WriteFile(c.KeyFile, keyPEM, 0o600)); err != nil {
+		if err := errors.Join(safefile.Write(c.CertFile, certPEM, 0o600), safefile.Write(c.KeyFile, keyPEM, 0o600)); err != nil {
 			return err
 		}
 	}

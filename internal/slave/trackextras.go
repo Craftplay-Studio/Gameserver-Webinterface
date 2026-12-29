@@ -104,7 +104,6 @@ var (
 	trackWord    = regexp.MustCompile(`^[\p{L}\p{N}_-]{1,30}$`)
 	trackLogin   = regexp.MustCompile(`^[A-Za-z0-9._@-]{1,60}$`)
 	trackHost    = regexp.MustCompile(`^[A-Za-z0-9.:-]{1,253}$`)
-	trackEnvs    = []string{"Stadium", "Speed", "Alpine", "Bay", "Coast", "Island", "Rally"}
 )
 
 func trackLink(s string) bool {

@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"fmt"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -28,7 +29,7 @@ const (
 func HashPassword(pw string) string {
 	salt := make([]byte, 16)
 	rand.Read(salt)
-	h := argon2.IDKey([]byte(pw), salt, argonTime, argonMem, 1, 32)
+	h := argon(pw, salt, 32)
 	return base64.RawStdEncoding.EncodeToString(salt) + "$" + base64.RawStdEncoding.EncodeToString(h)
 }
 
@@ -39,7 +40,7 @@ func CheckPassword(stored, pw string) bool {
 	if !ok || err1 != nil || err2 != nil {
 		return false
 	}
-	got := argon2.IDKey([]byte(pw), salt, argonTime, argonMem, 1, uint32(len(want)))
+	got := argon(pw, salt, uint32(len(want)))
 	return subtle.ConstantTimeCompare(got, want) == 1
 }
 
@@ -119,23 +120,57 @@ func (l *limiter) recent(k string) []time.Time {
 	return keep
 }
 
-func (l *limiter) blocked(k string, max int) bool {
+// try counts an attempt and reports whether it is still allowed.
+func (l *limiter) try(k string, max int) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return len(l.recent(k)) >= max
-}
-
-func (l *limiter) add(k string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	if len(l.recent(k)) >= max {
+		return false
+	}
 	if l.fails == nil {
 		l.fails = map[string][]time.Time{}
 	}
-	l.fails[k] = append(l.recent(k), time.Now())
+	if len(l.fails) > 10000 {
+		for old := range l.fails {
+			l.recent(old) // forgets those that are over
+		}
+	}
+	l.fails[k] = append(l.fails[k], time.Now())
+	return true
+}
+
+// undo takes back the last attempt, which was a good one.
+func (l *limiter) undo(k string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if n := len(l.fails[k]); n > 1 {
+		l.fails[k] = l.fails[k][:n-1]
+	} else {
+		delete(l.fails, k)
+	}
 }
 
 func (l *limiter) reset(k string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	delete(l.fails, k)
+}
+
+// source is the address that is slowed down. One customer has a whole /64 in IPv6.
+func source(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if err != nil || a.Unmap().Is4() {
+		return ip
+	}
+	p, _ := a.WithZone("").Prefix(64)
+	return p.String()
+}
+
+// hashing limits the memory that many logins at once can use, 19 MB each.
+var hashing = make(chan struct{}, 4)
+
+func argon(pw string, salt []byte, size uint32) []byte {
+	hashing <- struct{}{}
+	defer func() { <-hashing }()
+	return argon2.IDKey([]byte(pw), salt, argonTime, argonMem, 1, size)
 }

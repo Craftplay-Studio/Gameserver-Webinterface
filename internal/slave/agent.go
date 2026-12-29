@@ -68,7 +68,8 @@ func NewAgent(cfg Config, token string, r Runner, version string) (*Agent, error
 	a.recoverRestores()
 	a.dropArrivals()
 	left, _ := filepath.Glob(filepath.Join(cfg.State, "steam-*.txt")) // may hold a password
-	for _, f := range left {
+	keys, _ := filepath.Glob(filepath.Join(cfg.State, "db-*.key"))
+	for _, f := range append(left, keys...) {
 		_ = os.Remove(f)
 	}
 	return a, nil

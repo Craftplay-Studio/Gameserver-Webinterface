@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"math"
 	"net/http"
 	"os"
@@ -266,12 +267,64 @@ func (a *Agent) steamRun(dir string, login *proto.SteamLogin, windows bool, comm
 	if err := a.ensureSteamCMD(); err != nil {
 		return err
 	}
+	if err := dropOuterLinks(dir); err != nil {
+		return err
+	}
 	status("Wird heruntergeladen", 0)
 	err := a.runSteamCMD(dir, login, windows, commands, success, logPath, status)
 	if err != nil && login == nil {
 		err = a.runSteamCMD(dir, login, windows, commands, success, logPath, status)
 	}
 	return err
+}
+
+// dropOuterLinks removes links that lead out of the server folder. SteamCMD
+// runs outside of the sandbox and follows them, so a game server could make it
+// write into the folder of another one. The server does not run meanwhile.
+func dropOuterLinks(dir string) error {
+	dir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return fs.WalkDir(root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if p == winePrefix && d.IsDir() {
+			return fs.SkipDir // Wine needs its links, and links into it are followed here
+		}
+		if d.Type()&fs.ModeSymlink == 0 {
+			return nil
+		}
+		target, err := root.Readlink(p)
+		if err != nil || staysInside(dir, p, target) {
+			return err
+		}
+		return root.Remove(p)
+	})
+}
+
+func staysInside(dir, link, target string) bool {
+	inside := func(p string) bool { return p == dir || strings.HasPrefix(p, dir+"/") }
+	if real, err := filepath.EvalSymlinks(filepath.Join(dir, link)); err == nil {
+		return inside(real)
+	}
+	// It leads to nothing yet, but writing would create the file.
+	if !filepath.IsAbs(target) {
+		target = filepath.Dir(filepath.Join(dir, link)) + "/" + target
+	}
+	// Cut by hand, because filepath.Dir would resolve ".." without the links.
+	at := strings.LastIndex(strings.TrimRight(target, "/"), "/")
+	parent, err := filepath.EvalSymlinks(target[:at+1])
+	if err != nil { // not even its folder exists
+		return inside(filepath.Clean(target))
+	}
+	return inside(parent) && filepath.Base(target) != ".."
 }
 
 // copySteamClient puts steamclient.so where game servers look for it, 32 and

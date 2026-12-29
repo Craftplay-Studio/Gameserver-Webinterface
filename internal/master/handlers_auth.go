@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -29,11 +30,12 @@ func (w *Web) login(area string) http.HandlerFunc {
 		name := strings.TrimSpace(r.PostFormValue("name"))
 		pw := r.PostFormValue("password")
 		ip := clientIP(r)
-		k := ip + "|" + strings.ToLower(name)
+		k := source(ip) + "|" + strings.ToLower(name)
 		deny := func(msg string) {
 			w.render(rw, nil, "login", page{Title: "Anmelden", Area: area, Err: msg, D: loginData{Name: name}})
 		}
-		if w.limit.blocked(k, 5) || w.limit.blocked(ip, 30) {
+		// Counted before the check, or many attempts at once would all pass.
+		if len(name) > 100 || !w.limit.try(source(ip), 30) || !w.limit.try(k, 5) {
 			deny("Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.")
 			return
 		}
@@ -61,12 +63,11 @@ func (w *Web) login(area string) http.HandlerFunc {
 			target = areaEnroll
 		}
 		if !ok {
-			w.limit.add(k)
-			w.limit.add(ip)
 			deny(failed)
 			return
 		}
 		w.limit.reset(k)
+		w.limit.undo(source(ip))
 		if target != areaEnroll {
 			if _, err := w.store.db.Exec("UPDATE users SET last_login=?, totp_step=MAX(totp_step,?) WHERE id=?",
 				time.Now().Unix(), step, u.ID); err != nil {
@@ -104,9 +105,11 @@ func (w *Web) enrollSession(rw http.ResponseWriter, r *http.Request) *session {
 	return s
 }
 
+func pendingKey(id int64) string { return "totp-pending-" + strconv.FormatInt(id, 10) }
+
 // pendingSecret is kept until the first code was entered correctly.
 func (w *Web) pendingSecret(u User) (string, error) {
-	key := "totp-pending-" + u.Name
+	key := pendingKey(u.ID)
 	if b := w.store.Setting(key); b != nil {
 		return w.store.Open(b)
 	}
@@ -135,7 +138,7 @@ func (w *Web) enroll(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	k := "2fa|" + s.user.Name
-	if w.limit.blocked(k, 10) {
+	if !w.limit.try(k, 10) {
 		w.showEnroll(rw, s, "Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.")
 		return
 	}
@@ -146,7 +149,6 @@ func (w *Web) enroll(rw http.ResponseWriter, r *http.Request) {
 	}
 	step, ok := checkTOTP(secret, r.PostFormValue("code"), 0, time.Now())
 	if !ok {
-		w.limit.add(k)
 		w.showEnroll(rw, s, "Der Code passt nicht. Stimmt die Uhrzeit auf Server und Handy?")
 		return
 	}
@@ -200,9 +202,8 @@ func (w *Web) forgotForm(area string) http.HandlerFunc {
 
 func (w *Web) forgot(area string) http.HandlerFunc {
 	return func(rw http.ResponseWriter, r *http.Request) {
-		ip := "forgot|" + clientIP(r)
-		if !w.limit.blocked(ip, 5) {
-			w.limit.add(ip)
+		ip := "forgot|" + source(clientIP(r))
+		if w.limit.try(ip, 5) {
 			// In the background, so the answer takes the same time either way.
 			go w.sendReset(strings.TrimSpace(r.PostFormValue("name")), area)
 		}
@@ -225,10 +226,9 @@ func (w *Web) sendReset(name, area string) {
 		return
 	}
 	for _, u := range users {
-		if w.limit.blocked("mail|"+u.Name, 3) {
+		if !w.limit.try("mail|"+u.Name, 3) {
 			continue
 		}
-		w.limit.add("mail|" + u.Name)
 		tok, hash := newToken()
 		_, _ = w.store.db.Exec("DELETE FROM resets WHERE user_id=? OR expires<?", u.ID, time.Now().Unix())
 		if _, err := w.store.db.Exec("INSERT INTO resets(token,user_id,expires) VALUES(?,?,?)",
