@@ -78,9 +78,7 @@ func (g *gbx) call(method string, args ...any) (any, error) {
 	}
 	b.WriteString("</params></methodCall>")
 
-	if g.keep {
-		_ = g.conn.SetDeadline(time.Now().Add(gbxPatience))
-	}
+	_ = g.conn.SetDeadline(time.Now().Add(gbxPatience))
 	g.handle++
 	msg := binary.LittleEndian.AppendUint32(nil, uint32(b.Len()))
 	msg = binary.LittleEndian.AppendUint32(msg, g.handle)

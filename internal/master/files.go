@@ -1,6 +1,7 @@
 package master
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -193,10 +194,18 @@ func (w *Web) uploadFile(rw http.ResponseWriter, r *http.Request, s *session) {
 		err = errors.New("Bitte eine Datei wählen.")
 	}
 	if maps {
-		if err == nil && v.Running() {
-			_, err = w.track(v, proto.TrackAction{Action: "add", Files: added})
+		msg := ""
+		if count > 0 { // also when a later file failed
+			state, failed := w.track(v, proto.TrackAction{Action: "add", Files: added[:count]})
+			if failed == nil {
+				msg, failed = addedTracks(count, state.Skipped)
+			}
+			if failed != nil {
+				failed = fmt.Errorf("Hochgeladen, aber nicht in der Liste: %w", failed)
+			}
+			err = cmp.Or(err, failed)
 		}
-		w.redirect(rw, r, s, base+"?tab=maps", fmt.Sprintf("%d Map(s) hochgeladen und in die Liste aufgenommen.", count), err)
+		w.redirect(rw, r, s, base+"?tab=maps", msg, err)
 		return
 	}
 	if media {

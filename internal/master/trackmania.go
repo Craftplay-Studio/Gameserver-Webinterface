@@ -33,6 +33,7 @@ type trackView struct {
 	Query      string
 	Hits       []trackHit
 	Failed     string
+	Closed     string // why nothing can be changed now
 }
 
 // trackSite is Trackmania Exchange, one site for each game.
@@ -92,10 +93,10 @@ func (w *Web) trackPage(v serverRow, q url.Values) (d trackView, err error) {
 	if len(d.Query) > 80 {
 		d.Query = ""
 	}
-	if !v.Running() {
-		return d, nil
-	}
 	if d.TrackState, err = w.track(v, proto.TrackAction{}); err != nil {
+		if !v.Running() {
+			d.Closed, err = err.Error(), nil // not installed or not started yet
+		}
 		return d, err
 	}
 	for _, m := range d.Maps {
@@ -127,10 +128,28 @@ func (trackView) Folder(file string) string {
 	return ""
 }
 
-func (w *Web) trackChange(r *http.Request, v serverRow) (string, error) {
-	if !v.Running() {
-		return "", errors.New("Der Server läuft nicht.")
+// addedTracks says what became of new maps.
+func addedTracks(n int, skipped []string) (string, error) {
+	left := ""
+	if len(skipped) > 0 {
+		left = strings.Join(skipped[:min(len(skipped), 8)], "; ")
+		if more := len(skipped) - 8; more > 0 {
+			left += fmt.Sprintf("; und %d weitere", more)
+		}
 	}
+	n -= len(skipped)
+	switch {
+	case n <= 0:
+		return "", errors.New("Nichts hinzugefügt. " + left + ".")
+	case left != "":
+		return fmt.Sprintf("%d Map(s) hinzugefügt. Nicht hinzugefügt: %s.", n, left), nil
+	case n == 1:
+		return "Die Map ist in der Liste.", nil
+	}
+	return fmt.Sprintf("%d Maps sind in der Liste.", n), nil
+}
+
+func (w *Web) trackChange(r *http.Request, v serverRow) (string, error) {
 	a := proto.TrackAction{Action: r.PostFormValue("do"), Files: r.PostForm["map"], Login: r.PostFormValue("login"), Mode: r.PostFormValue("mode")}
 	msg := ""
 	switch a.Action {
@@ -141,7 +160,7 @@ func (w *Web) trackChange(r *http.Request, v serverRow) (string, error) {
 	case "kick":
 		msg = "Der Spieler wurde vom Server entfernt."
 	case "add":
-		msg = "Die Map ist in der Liste."
+		msg = "Die Auswahl ist in der Liste."
 		if x := r.PostFormValue("exchange"); x != "" {
 			// The address of a map ends with its number.
 			n, err := strconv.Atoi(path.Base(strings.TrimRight(strings.TrimSpace(x), "/")))
@@ -149,6 +168,20 @@ func (w *Web) trackChange(r *http.Request, v serverRow) (string, error) {
 				return "", errors.New("Bitte die Nummer oder den Link einer Map von Trackmania Exchange angeben.")
 			}
 			a.Exchange = n
+		} else if r.PostFormValue("all") != "" {
+			s, err := w.track(v, proto.TrackAction{})
+			if err != nil {
+				return "", err
+			}
+			a.Files = nil
+			for _, f := range s.Others {
+				if strings.HasPrefix(f, proto.TrackFolder+"/") {
+					a.Files = append(a.Files, f)
+				}
+			}
+			if len(a.Files) == 0 {
+				return "Alle hochgeladenen Maps sind schon in der Liste.", nil
+			}
 		} else if len(a.Files) == 0 {
 			return "", errors.New("Bitte mindestens eine Map ankreuzen.")
 		}
@@ -159,9 +192,14 @@ func (w *Web) trackChange(r *http.Request, v serverRow) (string, error) {
 		}
 	case "mode":
 		msg = "Der Modus gilt ab der nächsten Map."
+		if !v.Running() {
+			msg = "Der Modus gilt ab dem nächsten Start."
+		}
 	case "values":
 		msg = "Die Regeln sind gespeichert."
-		if v.Game.Source == proto.SourceForever {
+		if !v.Running() {
+			msg += " Sie gelten ab dem nächsten Start."
+		} else if v.Game.Source == proto.SourceForever {
 			msg += " Sie gelten ab der nächsten Map."
 		}
 		a.Values = map[string]string{}
@@ -173,8 +211,11 @@ func (w *Web) trackChange(r *http.Request, v serverRow) (string, error) {
 	default:
 		return "", errors.New("Diese Aktion gibt es nicht.")
 	}
-	_, err := w.track(v, a)
-	if err == nil && a.Action == "mode" && r.PostFormValue("now") != "" {
+	s, err := w.track(v, a)
+	if err == nil && a.Action == "add" {
+		return addedTracks(max(1, len(a.Files)), s.Skipped)
+	}
+	if err == nil && v.Running() && a.Action == "mode" && r.PostFormValue("now") != "" {
 		msg = "Der Modus wird gewechselt, das dauert bis zu einer Minute."
 		_, err = w.track(v, proto.TrackAction{Action: "next"})
 	}

@@ -369,7 +369,8 @@ type TrackState struct {
 	Values  []TrackValue  `json:"values"`
 	Maps    []TrackMap    `json:"maps"`
 	Players []TrackPlayer `json:"players"`
-	Others  []string      `json:"others"` // maps on the disk that are not played
+	Others  []string      `json:"others"`            // maps on the disk that are not played
+	Skipped []string      `json:"skipped,omitempty"` // maps that could not be added, with the reason
 }
 
 type TrackMode struct {

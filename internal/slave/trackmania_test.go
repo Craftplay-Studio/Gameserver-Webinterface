@@ -90,15 +90,20 @@ func TestTrackmania(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	st, err := s.state()
+	folder, err := os.OpenRoot(tracks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer folder.Close()
+	st, err := s.state(folder)
 	if err != nil || st.Current != "Eigene/A.Challenge.Gbx" || st.Maps[0].Name != "A & B" || st.Players[0].Name != "E$va" || st.Mode != "1" || st.Values[0].Value != "300" {
 		t.Errorf("state %+v %v", st, err)
 	}
-	if o := otherTracks(tracks, st.Maps); fmt.Sprint(o) != "[B.Challenge.Gbx]" {
+	if o := st.Others; fmt.Sprint(o) != "[B.Challenge.Gbx]" {
 		t.Error("others", o)
 	}
 	*calls = nil
-	if err := s.change(a, 1, proto.TrackAction{Action: "values", Values: map[string]string{"TimeAttackLimit": "90"}}); err != nil {
+	if _, err := s.change(a, 1, proto.TrackAction{Action: "values", Values: map[string]string{"TimeAttackLimit": "90"}}); err != nil {
 		t.Error(err)
 	}
 	if all := strings.Join(*calls, ""); !strings.Contains(all, "90000") || !strings.Contains(all, "MatchSettings/gsw.txt") {
@@ -109,9 +114,19 @@ func TestTrackmania(t *testing.T) {
 	}
 	for _, bad := range []proto.TrackAction{{Action: "add", Files: []string{"../../x.Gbx"}}, {Action: "add", Files: []string{"x.txt"}}, {Action: "mode", Mode: "9"},
 		{Action: "values", Values: map[string]string{"TimeAttackLimit": "-1"}}, {Action: "remove", Files: []string{"Eigene/A.Challenge.Gbx"}}, {Action: "restart"}, {Action: "x"}} {
-		if s.change(a, 1, bad) == nil {
+		if _, err := s.change(a, 1, bad); err == nil {
 			t.Error("accepted", bad)
 		}
+	}
+	// A refused map does not stop the others.
+	fail, calls2 := fakeForever(t, map[string]string{"Authenticate": yes, "SaveMatchSettings": "<int>2</int>", "GetNextGameInfo": infos})
+	s2, err := dialTrack(fail, "secret", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	if skipped, err := s2.change(a, 1, proto.TrackAction{Action: "add", Files: []string{"x.Challenge.Gbx", "y.Challenge.Gbx"}}); len(skipped) != 2 || err != nil || !strings.Contains(strings.Join(*calls2, ""), "SaveMatch") {
+		t.Error("skipped", skipped, err)
 	}
 	if players, slots, err := a.trackPlayers(1, port, "secret"); players != 1 || slots != 20 || err != nil {
 		t.Error("players", players, slots, err)
@@ -138,5 +153,65 @@ func TestTrackmania(t *testing.T) {
 	}
 	if _, err := a.loadTrack(t.Context(), 1, proto.SourceForever, 6); err == nil {
 		t.Error("a page was taken for a map")
+	}
+}
+
+func TestTrackPlaylist(t *testing.T) {
+	a, err := NewAgent(Config{Home: t.TempDir(), State: t.TempDir()}, "x", NewProcess(), "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ source, element, info, rule string }{
+		{proto.SourceForever, "challenge", "<game_mode>1</game_mode><timeattack_limit>300000</timeattack_limit>", "TimeAttackLimit"},
+		{proto.SourceTrackmania, "map", "<script_name>Trackmania/TM_TimeAttack_Online.Script.txt</script_name>", "S_TimeLimit"},
+	} {
+		id := int64(len(c.element))
+		tracks := filepath.Join(a.serverDir(id), proto.TrackMaps(c.source))
+		_ = os.MkdirAll(tracks+"/MatchSettings", 0o750)
+		_ = os.MkdirAll(tracks+"/Eigene", 0o750)
+		mapFile := func(name, uid string) {
+			_ = os.WriteFile(tracks+"/Eigene/"+name, []byte("GBX\x06\x00<header type=\""+c.element+"\"><ident uid=\""+uid+"\" name=\"$f00N "+uid+"\" author=\"eva\"/><times gold=\"5\"/></header>\x00"), 0o600)
+		}
+		mapFile("a & b.Gbx", "u1")
+		mapFile("copy.Gbx", "u0")
+		mapFile("c.Gbx", "u2")
+		_ = os.WriteFile(tracks+"/Eigene/bad.Gbx", []byte("x"), 0o600)
+		_ = os.WriteFile(tracks+"/"+trackList, []byte("<playlist>\n\t<gameinfos>"+c.info+"</gameinfos>\n\t<mode_script_settings>\n\t\t<!-- Default : <setting name=\"S_TimeLimit\" type=\"integer\" value=\"300\"/> -->\n\t</mode_script_settings>\n\t<"+
+			c.element+">\n\t\t<file>Old\\o.Gbx</file>\n\t\t<ident>u0</ident>\n\t</"+c.element+">\n</playlist>\n"), 0o600)
+		do := func(action proto.TrackAction) (proto.TrackState, []string, error) {
+			p, err := a.openPlaylist(id, c.source)
+			if err != nil || p.ready() != nil {
+				t.Fatal(err)
+			}
+			defer p.root.Close()
+			skipped, err := p.change(action)
+			return p.state(), skipped, err
+		}
+		s, _, err := do(proto.TrackAction{})
+		if err != nil || len(s.Maps) != 1 || s.Maps[0].File != "Old/o.Gbx" || len(s.Values) != 1 || s.Values[0].Value != "300" || len(s.Others) != 3 {
+			t.Errorf("%s %+v %v", c.source, s, err)
+		}
+		s, skipped, err := do(proto.TrackAction{Action: "add", Files: []string{"Eigene/bad.Gbx", "Eigene/copy.Gbx", "Eigene/a & b.Gbx", "Eigene/c.Gbx", "Eigene/c.Gbx"}})
+		if err != nil || len(skipped) != 3 || len(s.Maps) != 3 || s.Maps[1].File != "Eigene/a & b.Gbx" || s.Maps[1].Name != "N u1" || s.Maps[1].Gold != 5 {
+			t.Errorf("%s add %+v %v %v", c.source, s, skipped, err)
+		}
+		if s, _, err = do(proto.TrackAction{Action: "remove", Files: []string{"Old/o.Gbx", "Eigene/a & b.Gbx"}}); err != nil || len(s.Maps) != 1 {
+			t.Errorf("%s remove %+v %v", c.source, s, err)
+		}
+		if _, _, err = do(proto.TrackAction{Action: "remove", Files: []string{"Eigene/c.Gbx"}}); err == nil {
+			t.Error("the last map was removed")
+		}
+		if s, _, err = do(proto.TrackAction{Action: "values", Values: map[string]string{c.rule: "90"}}); err != nil || s.Values[0].Value != "90" {
+			t.Errorf("%s values %+v %v", c.source, s, err)
+		}
+		if _, _, err = do(proto.TrackAction{Action: "values", Values: map[string]string{c.rule: "x"}}); err == nil {
+			t.Error("accepted x")
+		}
+		if s, _, err = do(proto.TrackAction{Action: "mode", Mode: s.Modes[2].ID}); err != nil || s.Mode != s.Modes[2].ID {
+			t.Errorf("%s mode %+v %v", c.source, s, err)
+		}
+		if _, _, err = do(proto.TrackAction{Action: "kick", Login: "eva"}); err == nil {
+			t.Error("kick without a game")
+		}
 	}
 }

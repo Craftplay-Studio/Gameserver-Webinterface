@@ -214,20 +214,20 @@
 {{end}}
 
 {{if eq .D.Tab "maps"}}{{with .D.Track}}
-{{if not $.D.Running}}<div class="box">Maps und Modi lassen sich ändern, solange der Server läuft. Eigene Maps kannst du auch jetzt schon hochladen.</div>{{end}}
+{{if .Closed}}<div class="box">{{.Closed}}</div>{{else if not $.D.Running}}<div class="box">Der Server ist aus. Änderungen gelten ab dem nächsten Start.</div>{{end}}
 {{if .Maps}}
-<div class="box row">
+{{if $.D.Running}}<div class="box row">
   <div><div class="hint">Aktuelle Map</div><b>{{if .CurrentMap.Name}}{{.CurrentMap.Name}}{{else}}Wird gerade geladen{{end}}</b>{{if .CurrentMap.Author}} <span class="hint">von {{.CurrentMap.Author}}</span>{{end}}
     <div class="hint">Modus {{.ModeName}}{{if .NextMode}}, ab der nächsten Map {{.NextMode}}{{end}}</div></div>
   <span class="right"></span>
   <form class="inline" method="post" action="{{$base}}/track"><button name="do" value="restart">Map neu starten</button> <button class="p" name="do" value="next">Nächste Map</button></form>
-</div>
+</div>{{end}}
 <div class="cols">
 <form method="post" action="{{$base}}/track" class="box">
   <h2>Modus</h2>
   <input type="hidden" name="do" value="mode">
   <p><select name="mode" aria-label="Modus">{{range .Modes}}<option value="{{.ID}}" {{if eq .ID $.D.Track.Next}}selected{{end}}>{{.Name}}</option>{{end}}</select></p>
-  <p class="row"><button class="p" name="now" value="1">Sofort wechseln</button> <button>Ab der nächsten Map</button></p>
+  <p class="row">{{if $.D.Running}}<button class="p" name="now" value="1">Sofort wechseln</button> <button>Ab der nächsten Map</button>{{else}}<button class="p">Modus speichern</button>{{end}}</p>
 </form>
 <form method="post" action="{{$base}}/track" class="box">
   <h2>Regeln für {{if and .NextMode (eq $.D.Game.Source "tmforever")}}{{.NextMode}}{{else}}{{.ModeName}}{{end}}</h2>
@@ -244,17 +244,17 @@
 <table>
   <tr><th></th><th>Map</th><th>Autor</th><th>Goldzeit</th><th></th></tr>
   {{range $i, $m := .Maps}}<tr><td><input type="checkbox" name="map" value="{{.File}}" id="map{{$i}}" aria-label="{{.Name}} auswählen"></td><td><label class="inline" for="map{{$i}}">{{.Name}}</label> {{if eq .File $.D.Track.CurrentMap.File}}<span class="st ok">Läuft</span>{{end}}<div class="hint">{{$.D.Track.Folder .File}}</div></td><td>{{.Author}}</td><td class="mono">{{lap .Gold}}</td>
-    <td class="acts"><button form="play{{$i}}">Jetzt spielen</button></td></tr>{{end}}
+    <td class="acts">{{if $.D.Running}}<button form="play{{$i}}">Jetzt spielen</button>{{end}}</td></tr>{{end}}
 </table>
 </div>
 <p><button class="r" name="do" value="remove">Ausgewählte aus der Liste nehmen</button></p>
 </form>
-{{range $i, $m := .Maps}}<form id="play{{$i}}" method="post" action="{{$base}}/track"><input type="hidden" name="do" value="play"><input type="hidden" name="map" value="{{.File}}"></form>{{end}}
+{{if $.D.Running}}{{range $i, $m := .Maps}}<form id="play{{$i}}" method="post" action="{{$base}}/track"><input type="hidden" name="do" value="play"><input type="hidden" name="map" value="{{.File}}"></form>{{end}}{{end}}
 {{end}}
 
 <h2>Maps hinzufügen</h2>
 <form method="post" action="{{$base}}/upload?maps=1" enctype="multipart/form-data" class="box row">
-  <input type="file" name="files" multiple required accept=".gbx,.Gbx" aria-label="Maps" style="flex:1;width:auto"><button class="p">Hochladen und spielen</button>
+  <input type="file" name="files" multiple required accept=".gbx,.Gbx" aria-label="Maps" style="flex:1;width:auto"><button class="p">Hochladen und hinzufügen</button>
   <span class="hint" style="flex-basis:100%">Du kannst mehrere Maps auf einmal wählen. Sie liegen danach im Ordner „Eigene“.</span>
 </form>
 {{if .Maps}}
@@ -278,17 +278,17 @@
 <details><summary>Weitere Maps auf dem Server ({{len .Others}})</summary>
 <form method="post" action="{{$base}}/track" class="box"><input type="hidden" name="do" value="add">
   {{range .Others}}<label class="inline"><input type="checkbox" name="map" value="{{.}}">{{.}}</label><br>{{end}}
-  <p><button class="p">Ausgewählte hinzufügen</button></p></form>
+  <p><button class="p">Ausgewählte hinzufügen</button> <button name="all" value="1">Alle aus „Eigene“ hinzufügen</button></p></form>
 </details>{{end}}
 
-<h2>Spieler</h2>
+{{if $.D.Running}}<h2>Spieler</h2>
 <div class="box flush">
 <table>
   <tr><th>Name</th><th>Login</th><th></th></tr>
   {{range .Players}}<tr><td>{{.Name}}</td><td class="mono">{{.Login}}</td><td class="acts"><form method="post" action="{{$base}}/track"><input type="hidden" name="do" value="kick"><input type="hidden" name="login" value="{{.Login}}"><button class="r">Kicken</button></form></td></tr>
   {{else}}<tr><td colspan="3">Gerade ist niemand auf dem Server.</td></tr>{{end}}
 </table>
-</div>
+</div>{{end}}
 {{end}}
 {{end}}{{end}}
 

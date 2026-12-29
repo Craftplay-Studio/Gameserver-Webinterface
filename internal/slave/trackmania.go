@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"net/http"
 	"os"
 	"path"
@@ -142,6 +141,17 @@ type foreverValue struct {
 	seconds             bool
 }
 
+func (v foreverValue) parse(s string) (int, error) {
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	if err != nil || n < 0 || n > 1000000 {
+		return 0, fmt.Errorf("%s: bitte eine Zahl ab 0 angeben", v.label)
+	}
+	if v.seconds {
+		n *= 1000
+	}
+	return n, nil
+}
+
 var foreverValues = []foreverValue{
 	{"TimeAttackLimit", "timeattack_limit", "Zeitlimit pro Map in Sekunden", "1", true},
 	{"RoundsPointsLimit", "rounds_pointslimit", "Punkte bis zum Sieg", "0", false},
@@ -203,8 +213,10 @@ func typed(value string, old any) (any, error) {
 	return v, nil
 }
 
-func (t *trackServer) maps() ([]proto.TrackMap, error) {
+// maps also returns the numbers that the game gives to maps.
+func (t *trackServer) maps() ([]proto.TrackMap, map[string]bool, error) {
 	var out []proto.TrackMap
+	uids := map[string]bool{}
 	for len(out) < 5000 {
 		r, err := t.do("GetMapList", 200, len(out))
 		if err != nil {
@@ -212,11 +224,12 @@ func (t *trackServer) maps() ([]proto.TrackMap, error) {
 			if len(out) > 0 && errors.As(err, &game) { // behind the end of the list
 				break
 			}
-			return nil, err
+			return nil, nil, err
 		}
 		list, _ := r.([]any)
 		for _, x := range list {
 			m := asMap(x)
+			uids[text(m["UId"])] = true
 			gold, _ := m["GoldTime"].(int)
 			author := text(m["Author"])
 			if len(author) == 22 && !t.forever { // the number of an account
@@ -229,7 +242,7 @@ func (t *trackServer) maps() ([]proto.TrackMap, error) {
 			break
 		}
 	}
-	return out, nil
+	return out, uids, nil
 }
 
 func (t *trackServer) players() ([]proto.TrackPlayer, error) {
@@ -253,12 +266,13 @@ func (t *trackServer) players() ([]proto.TrackPlayer, error) {
 	return out, nil
 }
 
-func (t *trackServer) state() (proto.TrackState, error) {
+func (t *trackServer) state(folder *os.Root) (proto.TrackState, error) {
 	var s proto.TrackState
-	var err error
-	if s.Maps, err = t.maps(); err != nil {
+	have, uids, err := t.maps()
+	if err != nil {
 		return s, err
 	}
+	s.Maps, s.Others = have, otherTracks(folder, have, uids)
 	if s.Players, err = t.players(); err != nil {
 		return s, err
 	}
@@ -324,8 +338,13 @@ func (t *trackServer) state() (proto.TrackState, error) {
 		desc = strings.TrimFunc(desc, func(r rune) bool { return r < 32 || r >= 0x80 && r < 0xa0 })
 		s.Values = append(s.Values, proto.TrackValue{Key: key, Label: cmp.Or(trackLabels[key], desc, key), Value: plainValue(value), Bool: isBool})
 	}
-	// The most important rules come first.
-	slices.SortStableFunc(s.Values, func(a, b proto.TrackValue) int {
+	sortTrackValues(s.Values)
+	return s, nil
+}
+
+// sortTrackValues puts the most important rules first.
+func sortTrackValues(values []proto.TrackValue) {
+	slices.SortStableFunc(values, func(a, b proto.TrackValue) int {
 		first := func(v proto.TrackValue) int {
 			if i := slices.Index([]string{"S_TimeLimit", "S_PointsLimit", "S_RoundsPerMap"}, v.Key); i >= 0 {
 				return i
@@ -334,7 +353,6 @@ func (t *trackServer) state() (proto.TrackState, error) {
 		}
 		return first(a) - first(b)
 	})
-	return s, nil
 }
 
 // cleanTrack accepts only names of maps inside the folder of all maps.
@@ -346,7 +364,51 @@ func cleanTrack(name string) (string, error) {
 	return p, nil
 }
 
-func (t *trackServer) change(a *Agent, id int64, req proto.TrackAction) error {
+// trackProblems translates why the game refuses a map.
+var trackProblems = []struct{ says, means string }{
+	{"already added", errKnownTrack.Error()},
+	{"lightmap", "ist veraltet, das Spiel nimmt sie erst, wenn sie im Map-Editor neu berechnet und gespeichert ist"},
+	{"unknown", "ist keine Map für dieses Spiel oder beschädigt"},
+	{"corrupted", "ist beschädigt oder keine Map"},
+	{"size exceeds", "ist zu groß oder für ein anderes Trackmania"},
+	{"not found", "wird vom Spiel nicht gefunden"},
+}
+
+func trackProblem(err error) string {
+	for _, p := range trackProblems {
+		if strings.Contains(strings.ToLower(err.Error()), p.says) {
+			return p.means
+		}
+	}
+	return err.Error()
+}
+
+// change also returns the maps that the game refused, with the reason.
+func (t *trackServer) change(a *Agent, id int64, req proto.TrackAction) (skipped []string, err error) {
+	if req.Action != "add" {
+		return nil, t.apply(a, id, req)
+	}
+	end := time.Now().Add(time.Minute)
+	for i, f := range req.Files {
+		if time.Now().After(end) {
+			skipped = append(skipped, fmt.Sprintf("%d weitere Maps: das dauert zu lange, bitte noch einmal hinzufügen", len(req.Files)-i))
+			break
+		}
+		if f, err = cleanTrack(f); err != nil {
+			return nil, err
+		}
+		if _, err := t.do("AddMap", f); err != nil {
+			var game gbxError
+			if !errors.As(err, &game) {
+				return nil, err
+			}
+			skipped = append(skipped, path.Base(f)+": "+trackProblem(err))
+		}
+	}
+	return skipped, t.save(a, id)
+}
+
+func (t *trackServer) apply(a *Agent, id int64, req proto.TrackAction) error {
 	var err error
 	switch req.Action {
 	case "next":
@@ -381,17 +443,8 @@ func (t *trackServer) change(a *Agent, id int64, req proto.TrackAction) error {
 			_, err = t.do("NextMap")
 		}
 		return err
-	case "add":
-		for _, f := range req.Files {
-			if f, err = cleanTrack(f); err != nil {
-				return err
-			}
-			if _, err := t.do("AddMap", f); err != nil {
-				return fmt.Errorf("%s: %w", path.Base(f), err)
-			}
-		}
 	case "remove":
-		have, err := t.maps()
+		have, _, err := t.maps()
 		if err != nil {
 			return err
 		}
@@ -454,12 +507,9 @@ func (t *trackServer) setValues(values map[string]string) error {
 				if !sent {
 					continue
 				}
-				n, err := strconv.Atoi(strings.TrimSpace(s))
-				if err != nil || n < 0 || n > 1000000 {
-					return fmt.Errorf("%s: bitte eine Zahl ab 0 angeben", v.label)
-				}
-				if v.seconds {
-					n *= 1000
+				n, err := v.parse(s)
+				if err != nil {
+					return err
 				}
 				m[v.key] = n
 			}
@@ -576,32 +626,13 @@ func (a *Agent) loadTrack(ctx context.Context, id int64, source string, number i
 	return proto.TrackFolder + "/" + name, root.Rename(tmp, folder+"/"+name)
 }
 
-// otherTracks lists the maps on the disk that are not in the list of the server.
-func otherTracks(dir string, have []proto.TrackMap) []string {
-	known := map[string]bool{}
-	for _, m := range have {
-		known[strings.ToLower(m.File)] = true
-	}
-	var out []string
-	_ = fs.WalkDir(os.DirFS(dir), ".", func(p string, d fs.DirEntry, err error) error {
-		if err == nil && d.Type().IsRegular() && strings.EqualFold(path.Ext(p), trackSuffix) && !known[strings.ToLower(p)] {
-			out = append(out, p)
-		}
-		if len(out) >= 1000 {
-			return fs.SkipAll
-		}
-		return nil
-	})
-	return out
-}
-
 func (a *Agent) trackmania(w http.ResponseWriter, r *http.Request, id int64) {
 	var req proto.TrackAction
 	if !decode(w, r, &req) {
 		return
 	}
-	if a.busy(id) || a.runner.State(id) != proto.StateRunning {
-		fail(w, http.StatusConflict, "Der Server läuft nicht")
+	if a.busy(id) {
+		fail(w, http.StatusConflict, "Der Server ist gerade beschäftigt")
 		return
 	}
 	if req.Exchange > 0 && req.Action == "add" {
@@ -614,24 +645,46 @@ func (a *Agent) trackmania(w http.ResponseWriter, r *http.Request, id int64) {
 		}
 		req.Files = []string{name}
 	}
+	list, err := a.openPlaylist(id, req.Source)
+	if err != nil {
+		fail(w, http.StatusConflict, err.Error())
+		return
+	}
+	defer list.root.Close()
+	if a.runner.State(id) != proto.StateRunning {
+		if err := list.ready(); err != nil {
+			fail(w, http.StatusConflict, err.Error())
+			return
+		}
+		skipped, err := list.change(req)
+		if err != nil {
+			fail(w, http.StatusConflict, err.Error())
+			return
+		}
+		s := list.state()
+		s.Skipped = skipped
+		reply(w, s)
+		return
+	}
 	t, err := dialTrack(a.trackPort(id, req.Port), req.Password, req.Source == proto.SourceForever)
 	if err != nil {
 		fail(w, http.StatusConflict, err.Error())
 		return
 	}
 	defer t.Close()
+	var skipped []string
 	if req.Action != "" {
-		if err := t.change(a, id, req); err != nil {
+		if skipped, err = t.change(a, id, req); err != nil {
 			fail(w, http.StatusConflict, err.Error())
 			return
 		}
 	}
-	s, err := t.state()
+	s, err := t.state(list.root)
 	if err != nil {
 		fail(w, http.StatusConflict, err.Error())
 		return
 	}
-	s.Others = otherTracks(filepath.Join(a.serverDir(id), proto.TrackMaps(req.Source)), s.Maps)
+	s.Skipped = skipped
 	reply(w, s)
 }
 

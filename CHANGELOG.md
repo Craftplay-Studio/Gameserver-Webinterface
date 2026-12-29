@@ -3,6 +3,8 @@
 ## 0.28.0
 
 - Neue Vorlagen: Battlefield 1942, Battlefield Vietnam und Battlefield 2, mit Spielerzahl und Einstellungen. Battlefield 2 meldet sich bei BF2Hub und hat eine Konsole, eine Spielerliste und Kicken.
+- Trackmania: Maps, Modus und Regeln lassen sich jetzt auch ändern, während der Server aus ist.
+- Behoben: Bei Trackmania brach eine einzige abgelehnte Map das Hinzufügen der ganzen Auswahl ab. Jetzt kommen alle anderen in die Liste, und das Webinterface nennt jede abgelehnte Map mit dem Grund. Auch bei ausgeschaltetem Server hochgeladene Maps landen jetzt wirklich in der Liste.
 - Behoben: Die Vorlage für Wreckfest 2 ließ sich nicht fertig installieren, und bei Unturned und Hytale ließ sich je eine Datei nicht im Config-Editor öffnen.
 
 Bitte zuerst den Master und danach die Slaves aktualisieren.
