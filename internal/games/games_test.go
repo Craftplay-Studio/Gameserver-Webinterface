@@ -13,3 +13,13 @@ func TestCatalogAndTemplates(t *testing.T) {
 		}
 	}
 }
+
+func TestPackagesForDebian(t *testing.T) {
+	g := Template{Packages: "sudo apt install libcurl4t64 libicu74"}
+	for system, want := range map[string]string{"": g.Packages, "Ubuntu 24.04.3 LTS": g.Packages,
+		"Debian GNU/Linux 12 (bookworm)": "sudo apt install libcurl4 libicu72", "Debian GNU/Linux 13 (trixie)": "sudo apt install libcurl4t64 libicu76"} {
+		if got := g.PackagesFor(system); got != want {
+			t.Error(system, got)
+		}
+	}
+}

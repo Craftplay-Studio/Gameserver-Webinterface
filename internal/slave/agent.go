@@ -3,6 +3,7 @@ package slave
 
 import (
 	"bufio"
+	"cmp"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -222,14 +223,16 @@ func (a *Agent) info(w http.ResponseWriter, _ *http.Request) {
 	reply(w, i)
 }
 
-func osName() string {
+func osName() string { return cmp.Or(osRelease("PRETTY_NAME"), "Linux") }
+
+func osRelease(key string) string {
 	b, _ := os.ReadFile("/etc/os-release")
 	for _, l := range strings.Split(string(b), "\n") {
-		if v, ok := strings.CutPrefix(l, "PRETTY_NAME="); ok {
+		if v, ok := strings.CutPrefix(l, key+"="); ok {
 			return strings.Trim(v, `"`)
 		}
 	}
-	return "Linux"
+	return ""
 }
 
 func memTotalMB() int {

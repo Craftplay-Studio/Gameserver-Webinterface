@@ -1,7 +1,7 @@
-# Installation auf Ubuntu 24.04
+# Installation auf Ubuntu 24.04 und Debian 12 oder 13
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.25.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.25.1-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
@@ -9,6 +9,7 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 ### Einmalig mit root (pro Rechner)
 
     sudo apt install lib32gcc-s1 lib32stdc++6 lib32z1 libatomic1 libfontconfig1 libpulse0 libicu74
+    # Debian 13: libicu76 statt libicu74, dazu dbus-user-session. Debian 12: libicu72
     sudo loginctl enable-linger DEINUSER     # Dienste laufen ohne Anmeldung und nach Neustarts
     sudo ufw allow 8443/tcp                  # Master, falls ufw aktiv ist
     sudo ufw allow from MASTER-IP to any port 9440 proto tcp   # Slave
@@ -18,8 +19,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.25.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.25.0-linux-amd64.tar.gz && cd gsw-0.25.0
+    scp gsw-0.25.1-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.25.1-linux-amd64.tar.gz && cd gsw-0.25.1
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -80,7 +81,7 @@ bereitstellen“ aus und trägt statt Schritt 3 und 4 bei „Zusätzliche Anweis
 Das Webinterface öffnest du dann ohne Port, zum Beispiel `https://panel.example.de/admin/login`.
 
 **Abschottung der Gameserver:** Ubuntu 24.04 verbietet normalen Usern von Haus aus die
-Technik dafür. `gsw-slave setup` prüft das und meldet es. Ohne Abschottung kann ein Gameserver
+Technik dafür, Debian erlaubt sie. `gsw-slave setup` prüft das und meldet es. Ohne Abschottung kann ein Gameserver
 (zum Beispiel eine bösartige Mod) die Dateien der anderen Server, den Key und auf dem
 Master-Rechner auch die Datenbank lesen. Erlauben kannst du sie einmalig mit root:
 
@@ -91,7 +92,7 @@ Das lockert diesen Schutz für alle Programme auf dem Rechner. Danach `gsw-slave
 
 ## B. Systemweite Installation mit root
 
-Alternativ als Ubuntu-Pakete. Die Abschottung geht dann ohne die Lockerung oben.
+Alternativ als Pakete für Ubuntu und Debian. Die Abschottung geht dann ohne die Lockerung oben.
 Der Slave und die Gameserver laufen auch hier unter einem normalen User, nie als root.
 
 ### 1. Zertifikat (auf dem Master)
@@ -107,10 +108,10 @@ Zertifikat und der Browser warnt.
 
 ### 2. Master
 
-    scp gsw-master_0.22.0_amd64.deb root@MASTER-IP:/root/
+    scp gsw-master_0.25.1_amd64.deb root@MASTER-IP:/root/
     ssh root@MASTER-IP
     ss -tlnp | grep ':8443'          # keine Ausgabe = Port ist frei
-    apt install ./gsw-master_0.22.0_amd64.deb
+    apt install ./gsw-master_0.25.1_amd64.deb
     gsw-master setup
     ufw allow 8443/tcp               # nur falls ufw aktiv ist
 
@@ -119,9 +120,9 @@ Port oder Zertifikat änderst du später durch erneutes `gsw-master setup`.
 
 ### 3. Slave (auf jedem Gameserver-Rechner, auch der Master-Rechner ist möglich)
 
-    scp gsw-slave_0.22.0_amd64.deb root@SLAVE-IP:/root/
+    scp gsw-slave_0.25.1_amd64.deb root@SLAVE-IP:/root/
     ssh root@SLAVE-IP
-    apt install ./gsw-slave_0.22.0_amd64.deb
+    apt install ./gsw-slave_0.25.1_amd64.deb
     gsw-slave setup                  # oder: gsw-slave setup --user NAME --listen :9440
 
 `setup` legt den User an (Standard `gameserver`), richtet die Dienste ein und zeigt
@@ -205,7 +206,7 @@ Zugriffsschlüssel, der nur lesen darf. Wie du ihn anlegst, steht dann unter „
 Die Version steht in `packaging/build-deb.sh`, die Beschreibung in `CHANGELOG.md`. Sie erscheint auch im Webinterface. Gibt es
 das Release schon, bricht der Ablauf ab und ändert nichts.
 
-Von Hand geht es weiterhin mit „Draft a new release“: Tag `v0.25.0`, dazu die Datei `gsw-0.25.0-linux-amd64.tar.gz` unter genau
+Von Hand geht es weiterhin mit „Draft a new release“: Tag `v0.25.1`, dazu die Datei `gsw-0.25.1-linux-amd64.tar.gz` unter genau
 diesem Namen. Entwürfe und „Pre-releases“ zählen nicht.
 
 **Installieren:** Der Master sieht alle 6 Stunden nach, „Jetzt nachsehen“ geht sofort. Zuerst unter „Updates“ den Master
@@ -227,7 +228,7 @@ ein Update im Webinterface ab, solange er installiert oder sichert. Auf der Kons
 
 **Von einer Version vor 0.20.0** geht es noch einmal auf dem alten Weg:
 
-    tar xzf gsw-0.25.0-linux-amd64.tar.gz && cd gsw-0.25.0
+    tar xzf gsw-0.25.1-linux-amd64.tar.gz && cd gsw-0.25.1
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 
@@ -303,7 +304,7 @@ jeder Slave eine eigene Verbindung.
 
 ## Spiele, Einstellungen, Minecraft
 
-- **Zusätzliche Pakete:** Manche Spiele brauchen Ubuntu-Pakete auf dem Slave. Der Assistent zeigt den
+- **Zusätzliche Pakete:** Manche Spiele brauchen weitere Pakete auf dem Slave. Der Assistent zeigt den
   Befehl dazu an. Er wird einmal mit root ausgeführt. Pakete mit `:i386` brauchen vorher
   `sudo dpkg --add-architecture i386 && sudo apt update`.
 - **Servername:** Der Name beim Anlegen gilt nur im Webinterface, du änderst ihn unter „Verwaltung“. Der
@@ -379,7 +380,7 @@ Der Slave lädt diese Server direkt beim Hersteller. Ein Steam-Zugang ist nicht 
 - **Webserver**: Bilder, Musik und die öffentliche Seite liefert der Slave aus. Er startet den Webserver beim ersten Speichern von selbst
   und nimmt den ersten freien Port ab 8090. Der Port steht unter „Extras“ und **muss in der Firewall für TCP offen sein**. Er gilt für alle
   Trackmania-Server des Slaves und bleibt gleich. Ausgegeben werden nur Bilder, Musik und ZIP aus dem Ordner `gsw-web` der Server.
-- **Controller**: Für Nations Forever gibt es Trakman und XAseco (einer läuft, umschalten geht jederzeit), für Trackmania (2020) PyPlanet.
+- **Controller** (Ubuntu 24.04 oder Debian 13, dort einmalig `apt install ubuntu-keyring`): Für Nations Forever gibt es Trakman und XAseco (einer läuft, umschalten geht jederzeit), für Trackmania (2020) PyPlanet.
   Der Slave lädt die Programme samt PostgreSQL, MariaDB, PHP, Node.js und Python in den Ordner `tools` seines Datenordners, ohne root und ohne
   etwas am System zu ändern. Das braucht auf dem Slave einmalig bis zu 1 GB Platz. Jeder Server hat seine eigene Datenbank in seinem Ordner `controller`, sie ist in Backups
   und Umzügen enthalten und hat keinen offenen Port. Ein Controller braucht mit Datenbank etwa 100 bis 250 MB RAM, gib dem Server also mindestens 1 GB.
@@ -453,7 +454,7 @@ bebilderte Anleitung für ihn ist `docs/Landwirtschafts-Simulator.pdf`.
 - **Umzug** (Reiter „Verwaltung“, ab zwei Slaves): kopiert den Server über den Master auf den anderen Slave,
   auf Wunsch mit Backups. Ein Umzug läuft zur Zeit. Der Server ist gestoppt, während seine Dateien
   kopiert werden, und der alte Stand wird erst danach gelöscht. Geht etwas schief, bleibt der Server, wo er war.
-- Vorher am neuen Slave die Ports freigeben und die Ubuntu-Pakete installieren, die das Spiel braucht. Die
+- Vorher am neuen Slave die Ports freigeben und die Pakete installieren, die das Spiel braucht. Die
   Spieler brauchen die neue Adresse. Der Verlauf der Auslastung zieht nicht mit um.
 - Wird der Master während eines Umzugs neu gestartet, bricht der Umzug ab. Der Server bleibt dann gestoppt
   auf dem alten Slave und lässt sich dort wieder starten.

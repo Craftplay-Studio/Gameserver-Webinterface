@@ -1,6 +1,7 @@
 package slave
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -85,11 +86,16 @@ func probeSandbox(home, state string) bool {
 // MissingLibraries lists packages SteamCMD and the game servers need.
 func MissingLibraries() []string {
 	var missing []string
-	for _, p := range []string{"lib32gcc-s1", "lib32stdc++6", "lib32z1", "libatomic1", "libpulse0", "libicu74"} {
+	for _, p := range []string{"lib32gcc-s1", "lib32stdc++6", "lib32z1", "libatomic1", "libpulse0"} {
 		out, err := exec.Command("dpkg-query", "-W", "-f=${Status}", p).Output()
 		if err != nil || !strings.Contains(string(out), "install ok installed") {
 			missing = append(missing, p)
 		}
+	}
+	// The number in the name differs from system to system, .NET takes any.
+	if found, _ := filepath.Glob("/usr/lib/x86_64-linux-gnu/libicuuc.so.*"); len(found) == 0 {
+		icu := map[string]string{"12": "libicu72", "13": "libicu76"}[osRelease("VERSION_ID")]
+		missing = append(missing, cmp.Or(icu, "libicu74"))
 	}
 	return missing
 }

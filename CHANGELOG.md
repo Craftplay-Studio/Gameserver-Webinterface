@@ -1,5 +1,10 @@
 # Neues in jeder Version
 
+## 0.25.1
+
+- Läuft jetzt auch auf Debian 12 und 13. Der Assistent zeigt die Pakete mit den Namen, die auf dem System des Slaves gelten.
+- Neue README mit Voraussetzungen, Installation Schritt für Schritt, allen Spielen und dem Weg zum Landwirtschafts-Simulator.
+
 ## 0.25.0
 
 - Eigener Name, eigenes Logo und eigene Farbe unter „Einstellungen“ → „Aussehen“. Das gilt auch für die Anmeldung, E-Mails und das Symbol im Browser-Tab.

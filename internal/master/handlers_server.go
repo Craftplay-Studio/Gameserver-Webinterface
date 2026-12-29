@@ -403,6 +403,15 @@ type wizardData struct {
 	Accounts []SteamAccount // without passwords
 }
 
+// Packages is the command for the chosen slave, before that for the first one.
+func (d wizardData) Packages() string {
+	system := d.Slave.Info.OS
+	if system == "" && len(d.Slaves) > 0 {
+		system = d.Slaves[0].Info.OS
+	}
+	return d.Game.PackagesFor(system)
+}
+
 // chosenGame resolves the game picked in the wizard.
 func chosenGame(get func(string) string) (games.Template, int, bool) {
 	t, ok := games.ByID(get("game"))
@@ -525,7 +534,7 @@ func choosePorts(get func(string) string, game games.Template, sl Slave, taken m
 func (w *Web) wizardBase() (wizardData, error) {
 	d := wizardData{Step: 1, Games: games.Templates}
 	var err error
-	if d.Slaves, err = w.slaveRows(false); err != nil {
+	if d.Slaves, err = w.slaveRows(true); err != nil {
 		return d, err
 	}
 	if d.Users, err = w.store.Users(); err != nil {

@@ -29,7 +29,7 @@
   </div>
   {{if .D.Game.Wine}}<p class="hint">Diesen Server gibt es nur für Windows. Er läuft auf dem Slave über Wine, das die erste Installation einmalig mitlädt (68 MB, entpackt 700 MB).</p>{{end}}
   {{if .D.Game.Note}}<p class="hint">{{.D.Game.Note}}</p>{{end}}
-  {{template "packages" .D.Game}}
+  {{template "packages" .D}}
   <div class="row"><a class="btn" href="/admin/servers/new">Zurück</a><span class="right"></span><button class="p">Weiter</button></div>
 </form>
 {{end}}
@@ -64,10 +64,10 @@
     {{range .D.Game.Ports}}<tr><td>{{.Label}}</td><td class="mono">{{index $.D.Ports .Var}}</td></tr>{{end}}
   </table>
   <p class="hint">Der Ordner ergibt sich aus der Server-ID. Vergiss nicht, die Ports in der Firewall des Slaves freizugeben.</p>
-  {{template "packages" .D.Game}}
+  {{template "packages" .D}}
   {{if .D.Game.EULA}}<p><label class="inline"><input type="checkbox" name="eula" value="1" required><span>Ich akzeptiere die <a href="{{.D.Game.EULA}}" target="_blank" rel="noopener">Lizenzbedingungen des Herstellers</a>.</span></label></p>{{end}}
   <div class="row"><a class="btn" href="/admin/servers/new">Abbrechen</a><span class="right"></span><button class="p">Jetzt installieren</button></div>
 </form>
 {{end}}
 {{end}}
-{{define "packages"}}{{if .Packages}}<div class="msg warn">Dieses Spiel braucht auf dem Slave zusätzliche Ubuntu-Pakete. Einmalig als Administrator ausführen:<br><span class="mono">{{.Packages}}</span></div>{{end}}{{end}}
+{{define "packages"}}{{if .Packages}}<div class="msg warn">Dieses Spiel braucht auf dem Slave zusätzliche Pakete. Einmalig als Administrator ausführen:<br><span class="mono">{{.Packages}}</span></div>{{end}}{{end}}

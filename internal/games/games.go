@@ -63,7 +63,7 @@ type Template struct {
 	Screen   bool   // the customer sees and uses the windows of the program
 	Stop     string // console command that ends the server, "" for a signal
 	EULA     string // address of terms the administrator has to accept
-	Packages string // Ubuntu packages the server needs on the slave
+	Packages string // packages the server needs on the slave, with the names of Ubuntu 24.04
 	Forms    []Form // files whose other values also appear in the settings form
 }
 
@@ -238,4 +238,15 @@ func Catalog() []Entry {
 		out = append(out, Entry{r[0], id, r[2] == "1"})
 	}
 	return out
+}
+
+// PackagesFor is the command for the system of a slave, as /etc/os-release names it.
+func (t Template) PackagesFor(system string) string {
+	switch {
+	case strings.Contains(system, "Debian GNU/Linux 12"):
+		return strings.NewReplacer("libicu74", "libicu72", "libcurl4t64", "libcurl4").Replace(t.Packages)
+	case strings.Contains(system, "Debian GNU/Linux 13"):
+		return strings.ReplaceAll(t.Packages, "libicu74", "libicu76")
+	}
+	return t.Packages
 }

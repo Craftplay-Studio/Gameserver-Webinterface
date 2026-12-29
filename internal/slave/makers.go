@@ -31,7 +31,11 @@ func findBeamMP(_ context.Context, version string) (string, download, error) {
 		name = strings.TrimPrefix(version, "v")
 		where = "download/v" + name
 	}
-	return name, download{URL: beamReleases + where + "/BeamMP-Server.ubuntu.24.04.x86_64", unchecked: true}, nil
+	system := "ubuntu.24.04"
+	if v := osRelease("VERSION_ID"); osRelease("ID") == "debian" && (v == "12" || v == "13") {
+		system = "debian." + v
+	}
+	return name, download{URL: beamReleases + where + "/BeamMP-Server." + system + ".x86_64", unchecked: true}, nil
 }
 
 func findFactorio(ctx context.Context, version string) (string, download, error) {

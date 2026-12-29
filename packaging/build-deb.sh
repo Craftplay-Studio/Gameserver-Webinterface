@@ -3,7 +3,7 @@
 # Usage: packaging/build-deb.sh [version]
 set -eu
 cd "$(dirname "$0")/.."
-VERSION="${1:-0.25.0}"
+VERSION="${1:-0.25.1}"
 ARCH=amd64
 rm -rf dist
 mkdir -p dist
@@ -35,7 +35,7 @@ CONTROL
 }
 
 build gsw-master "ca-certificates" "" "Gameserver-Webinterface: Master"
-build gsw-slave "ca-certificates, polkitd, lib32gcc-s1, lib32stdc++6, lib32z1, libatomic1, libpulse0, libicu74" "libfontconfig1" "Gameserver-Webinterface: Slave"
+build gsw-slave "ca-certificates, polkitd, lib32gcc-s1, lib32stdc++6, lib32z1, libatomic1, libpulse0, libicu74 | libicu76 | libicu72" "libfontconfig1" "Gameserver-Webinterface: Slave"
 
 # Archive for the installation as a normal user.
 dir="dist/gsw-$VERSION"

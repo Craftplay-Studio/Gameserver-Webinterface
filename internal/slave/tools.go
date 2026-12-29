@@ -131,7 +131,10 @@ var aptLine = regexp.MustCompile(`^'(\S+)' (\S+) \d+ SHA256:([0-9a-f]{64})$`)
 func ubuntuPackages(names ...string) func(context.Context, *Agent, string, io.Writer) error {
 	return func(ctx context.Context, _ *Agent, dir string, logf io.Writer) error {
 		if !newLibc() {
-			return errors.New("Dafür braucht der Slave Ubuntu 24.04 oder neuer")
+			return errors.New("Dafür braucht der Slave Ubuntu 24.04, Debian 13 oder neuer")
+		}
+		if _, err := os.Stat(ubuntuKeys); err != nil {
+			return errors.New("Auf dem Slave fehlt ein Paket. Einmalig als root: apt install ubuntu-keyring")
 		}
 		apt := filepath.Join(dir, "apt")
 		for _, d := range []string{"lists/partial", "cache/archives/partial", "debs"} {
