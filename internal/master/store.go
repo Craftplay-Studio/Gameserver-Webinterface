@@ -60,6 +60,13 @@ CREATE TABLE IF NOT EXISTS schedules(
   id INTEGER PRIMARY KEY AUTOINCREMENT, server_id INTEGER NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
   action TEXT NOT NULL, minute INTEGER NOT NULL, days INTEGER NOT NULL, keep INTEGER NOT NULL,
   last_day TEXT NOT NULL DEFAULT '', last_result TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS restarts(
+  server_id INTEGER PRIMARY KEY REFERENCES servers(id) ON DELETE CASCADE,
+  at INTEGER NOT NULL, by TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS bans(
+  server_id INTEGER NOT NULL REFERENCES servers(id) ON DELETE CASCADE, key TEXT NOT NULL,
+  player TEXT NOT NULL, steam TEXT NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL, by TEXT NOT NULL,
+  PRIMARY KEY(server_id, key));
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS audit(ts INTEGER NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL);
 -- server IDs start at 1001 and are never reused
@@ -185,6 +192,9 @@ func OpenStore(dir string) (*Store, error) {
 		return nil, err
 	}
 	if err := addColumn(db, "slaves", "sftp_port", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return nil, err
+	}
+	if err := addColumn(db, "schedules", "warn", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return nil, err
 	}
 	if err := addGameName(db); err != nil {

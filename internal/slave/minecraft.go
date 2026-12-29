@@ -475,11 +475,23 @@ func (r byteReader) ReadByte() (byte, error) {
 	return b[0], err
 }
 
-// pingMinecraft asks for the players like the server list of the game does.
+type minecraftStatus struct {
+	Players struct {
+		Online, Max int
+		Sample      []struct{ Name string } // up to twelve
+	}
+}
+
 func pingMinecraft(port int, timeout time.Duration) (players, slots int, err error) {
+	s, err := askMinecraft(port, timeout)
+	return s.Players.Online, s.Players.Max, err
+}
+
+// askMinecraft asks like the server list of the game does.
+func askMinecraft(port int, timeout time.Duration) (s minecraftStatus, err error) {
 	c, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), timeout)
 	if err != nil {
-		return 0, 0, err
+		return s, err
 	}
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(timeout))
@@ -487,27 +499,21 @@ func pingMinecraft(port int, timeout time.Duration) (players, slots int, err err
 	hello = append(append(hello, varint(9)...), "127.0.0.1"...)
 	hello = append(binary.BigEndian.AppendUint16(hello, uint16(port)), 1) // status
 	if _, err := c.Write(append(packet(hello), packet([]byte{0})...)); err != nil {
-		return 0, 0, err
+		return s, err
 	}
 	r := byteReader{io.LimitReader(c, 1<<20)}
 	for range 2 { // packet length, packet ID
 		if _, err := binary.ReadUvarint(r); err != nil {
-			return 0, 0, err
+			return s, err
 		}
 	}
 	n, err := binary.ReadUvarint(r)
 	if err != nil || n > 1<<20 {
-		return 0, 0, errors.New("unerwartete Antwort")
+		return s, errors.New("unerwartete Antwort")
 	}
 	b := make([]byte, n)
 	if _, err := io.ReadFull(r, b); err != nil {
-		return 0, 0, err
+		return s, err
 	}
-	var s struct {
-		Players struct{ Online, Max int }
-	}
-	if err := json.Unmarshal(b, &s); err != nil {
-		return 0, 0, err
-	}
-	return s.Players.Online, s.Players.Max, nil
+	return s, json.Unmarshal(b, &s)
 }

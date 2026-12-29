@@ -407,8 +407,10 @@ func allowed(action string, p Perm, admin bool) bool {
 		return p.Start
 	case "command":
 		return p.StartCmd
-	case "console":
+	case "console", "player":
 		return p.Console
+	case "plan":
+		return p.Start
 	case "settings":
 		return p.Settings
 	case "file":
@@ -570,6 +572,12 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 		if err != nil {
 			back += "?tab=modpacks"
 		}
+	case "player":
+		back += "?tab=players"
+		msg, err = w.changePlayer(r, v, s.who())
+	case "plan":
+		back += "?tab=players"
+		msg, err = w.planRestart(r, v, s.who())
 	case "track":
 		back += "?tab=maps"
 		if v.Game.RCON != "trackmania" {

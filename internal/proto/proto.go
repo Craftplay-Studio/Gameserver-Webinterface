@@ -306,6 +306,22 @@ type Console struct {
 	RCON *RCON  `json:"rcon,omitempty"` // nil: type it into the terminal
 }
 
+// Player is somebody on a game server. ID is what the commands of the game need,
+// empty if that is the name.
+type Player struct {
+	ID      string `json:"id,omitempty"`
+	Steam   string `json:"steam,omitempty"` // for bans, where ID is only the number of this visit
+	Name    string `json:"name"`
+	Ping    int    `json:"ping,omitempty"`
+	Seconds int    `json:"seconds,omitempty"` // since the player joined
+}
+
+// PlayerList can hold fewer names than Online, some games do not tell all.
+type PlayerList struct {
+	Online  int      `json:"online"`
+	Players []Player `json:"players"`
+}
+
 // TrackAction changes the maps and the mode of a Trackmania server. An empty
 // Action only asks for the state.
 type TrackAction struct {
@@ -318,6 +334,7 @@ type TrackAction struct {
 	Exchange int               `json:"exchange,omitempty"`
 	Login    string            `json:"login,omitempty"`
 	Mode     string            `json:"mode,omitempty"`
+	Text     string            `json:"text,omitempty"`
 	Values   map[string]string `json:"values,omitempty"`
 }
 

@@ -358,6 +358,16 @@ func (t *trackServer) change(a *Agent, id int64, req proto.TrackAction) error {
 	case "kick":
 		_, err = t.call("Kick", req.Login, "")
 		return err
+	case "ban": // also after a restart of the server
+		_, err = t.call("BanAndBlackList", req.Login, "", true)
+		return err
+	case "unban":
+		_, _ = t.call("UnBan", req.Login) // fails if only the lasting list knows the player
+		_, err = t.call("UnBlackList", req.Login)
+		return err
+	case "say":
+		_, err = t.call("ChatSendServerMessage", req.Text)
+		return err
 	case "play": // this map now
 		for _, f := range req.Files[:min(1, len(req.Files))] {
 			if f, err = cleanTrack(f); err != nil {

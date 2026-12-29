@@ -45,6 +45,7 @@ type Web struct {
 	flash map[string][2]string // session token hash -> {ok, error}
 
 	monitor monitorState
+	warned  warnedRestarts
 	moves   moveState
 
 	// send, workshop and post are replaced in tests.

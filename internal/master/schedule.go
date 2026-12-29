@@ -25,6 +25,7 @@ type scheduleView struct {
 	Keep     int
 	LastDay  string
 	Result   string
+	Warn     bool // the players are told before
 	Name     string
 	Time     string
 	DaysText string
@@ -54,7 +55,7 @@ func may(action string, v serverRow) bool {
 }
 
 func (s *Store) schedules(where string, args ...any) ([]scheduleView, error) {
-	rows, err := s.db.Query("SELECT id,server_id,action,minute,days,keep,last_day,last_result FROM schedules "+where+" ORDER BY minute,id", args...)
+	rows, err := s.db.Query("SELECT id,server_id,action,minute,days,keep,last_day,last_result,warn FROM schedules "+where+" ORDER BY minute,id", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +63,7 @@ func (s *Store) schedules(where string, args ...any) ([]scheduleView, error) {
 	var out []scheduleView
 	for rows.Next() {
 		var v scheduleView
-		if err := rows.Scan(&v.ID, &v.Server, &v.Action, &v.Minute, &v.Days, &v.Keep, &v.LastDay, &v.Result); err != nil {
+		if err := rows.Scan(&v.ID, &v.Server, &v.Action, &v.Minute, &v.Days, &v.Keep, &v.LastDay, &v.Result, &v.Warn); err != nil {
 			return nil, err
 		}
 		v.Name, v.Time = scheduleNames[v.Action], fmt.Sprintf("%02d:%02d", v.Minute/60, v.Minute%60)
@@ -118,8 +119,9 @@ func (w *Web) addSchedule(r *http.Request, v serverRow) error {
 	if minute := at.Hour()*60 + at.Minute(); minute <= now.Hour()*60+now.Minute() {
 		last = now.Format(time.DateOnly)
 	}
-	_, err = w.store.db.Exec("INSERT INTO schedules(server_id,action,minute,days,keep,last_day) VALUES(?,?,?,?,?,?)",
-		v.ID, action, at.Hour()*60+at.Minute(), days, keep, last)
+	warn := r.PostFormValue("warn") != "" && v.Game.Crowd().Say != ""
+	_, err = w.store.db.Exec("INSERT INTO schedules(server_id,action,minute,days,keep,last_day,warn) VALUES(?,?,?,?,?,?,?)",
+		v.ID, action, at.Hour()*60+at.Minute(), days, keep, last, warn)
 	return err
 }
 
@@ -216,6 +218,8 @@ func (w *Web) background() {
 	for n := 0; ; n++ {
 		now := <-tick.C
 		w.runSchedules(now)
+		w.warnSchedules(now)
+		w.runRestarts(now)
 		if n%3 == 0 {
 			w.watch()
 		}

@@ -129,6 +129,8 @@ func (a *Agent) Handler() http.Handler {
 	m.HandleFunc("GET /v1/servers/{id}/screen", a.withID(a.screen))
 	m.HandleFunc("POST /v1/servers/{id}/screen", a.withID(a.screen))
 	m.HandleFunc("POST /v1/servers/{id}/command", a.withID(a.command))
+	m.HandleFunc("POST /v1/servers/{id}/ask", a.withID(a.ask))
+	m.HandleFunc("GET /v1/servers/{id}/players", a.withID(a.players))
 	m.HandleFunc("GET /v1/servers/{id}/backups", a.withID(a.backups))
 	m.HandleFunc("POST /v1/servers/{id}/backups", a.withID(a.backup))
 	m.HandleFunc("GET /v1/servers/{id}/backups/{name}", a.withID(a.download))

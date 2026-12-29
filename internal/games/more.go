@@ -102,7 +102,7 @@ var more = []Template{
 		Console:      true,
 		DefaultSlots: 16, SlotFlag: "+maxplayers", Query: "PORT", RCON: "source",
 		Files:  []string{gmodCfg},
-		Init:   []proto.InitFile{{Path: gmodCfg, Content: "hostname \"{NAME}\"\n"}},
+		Init:   []proto.InitFile{{Path: gmodCfg, Content: engineCfg("source", "gmod")}},
 		Fields: append(sourceFields(gmodCfg), arg("+gamemode", "Spielmodus"), arg("+host_workshop_collection", "Workshop-Sammlung (ID)")),
 	},
 	{
@@ -134,7 +134,7 @@ var more = []Template{
 		Console:      true,
 		DefaultSlots: 24, SlotFlag: "+maxplayers", Query: "PORT", RCON: "source",
 		Files:  []string{tf2Cfg},
-		Init:   []proto.InitFile{{Path: tf2Cfg, Content: "hostname \"{NAME}\"\n"}},
+		Init:   []proto.InitFile{{Path: tf2Cfg, Content: engineCfg("source", "tf2")}},
 		Fields: sourceFields(tf2Cfg),
 	},
 	{
