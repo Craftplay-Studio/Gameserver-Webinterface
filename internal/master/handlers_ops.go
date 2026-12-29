@@ -524,6 +524,9 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 	case "start", "stop", "restart":
 		err = w.power(v, action)
 		msg = map[string]string{"start": "Der Server wurde gestartet.", "stop": "Der Server wurde gestoppt.", "restart": "Der Server wurde neu gestartet."}[action]
+		if err == nil && action != "stop" {
+			msg = strings.TrimSpace(msg + " " + w.ramNote(v.SlaveID))
+		}
 	case "console":
 		err = slaveCall(v.Slave, 15*time.Second, "POST", path+"/command",
 			proto.Console{Line: strings.TrimSpace(r.PostFormValue("line")), RCON: w.rcon(v)}, nil)

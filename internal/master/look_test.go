@@ -74,7 +74,8 @@ func crowdSlave(t *testing.T, store *Store, game string) (calls func() string) {
 	t.Helper()
 	var mu sync.Mutex
 	var log []string
-	st := []proto.ServerStatus{{ID: 1001, State: proto.StateRunning, Players: 1, Slots: 10, MemMB: 512}, {ID: 1002, State: proto.StateStopped}}
+	half := 50
+	st := []proto.ServerStatus{{ID: 1001, State: proto.StateRunning, Players: 1, Slots: 10, MemMB: 512, CPU: &half, Cores: 4}, {ID: 1002, State: proto.StateStopped}}
 	sl := httptest.NewTLSServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -83,7 +84,7 @@ func crowdSlave(t *testing.T, store *Store, game string) (calls func() string) {
 		case r.URL.Path == "/v1/servers":
 			out = st
 		case r.URL.Path == "/v1/info":
-			out = proto.Info{}
+			out = proto.Info{CPUs: 4, CPU: 95, MemTotalMB: 8192, MemUsedMB: 2048, DiskUsedGB: 100, DiskFreeGB: 300}
 		case strings.HasSuffix(r.URL.Path, "/ask"):
 			out = proto.Log{Lines: []string{"0. Rex <3, 76561198000000001"}}
 		case strings.HasSuffix(r.URL.Path, "/command"):
@@ -211,5 +212,55 @@ func TestPlayersPage(t *testing.T) {
 		if code, _, b := a.get(page + "?tab=" + tab); code != http.StatusOK || !strings.Contains(b, `class="tabs"`) {
 			t.Error(tab, code)
 		}
+	}
+}
+
+func TestLoad(t *testing.T) {
+	store, _ := OpenStore(t.TempDir())
+	defer store.Close()
+	web, _ := NewWeb(store, "https://x")
+	ts := httptest.NewTLSServer(web.Handler())
+	defer ts.Close()
+	a := adminBrowser(t, store, ts)
+	crowdSlave(t, store, "ark")
+	lena, _ := store.CreateUser("lena", "lena@example.de", "correct-horse-1", RoleUser, false)
+	_ = store.SetPerm(lena, 1001, &Perm{Start: true})
+	u := newBrowser(t, ts)
+	u.post("/login", "name", "lena", "password", "correct-horse-1")
+
+	_, _, b := a.get("/admin/live")
+	for _, s := range []string{`"95 % von 4 Kernen","percent":95,"hot":true`, "2,0 von 8,0 GB belegt", "100 GB belegt, 300 GB frei", "laufend 1 GB, gesamt 2 GB"} {
+		want(t, b, s)
+	}
+	for _, p := range []string{"/admin", "/admin/slaves"} {
+		_, _, b = a.get(p)
+		want(t, b, "2,0 von 8,0 GB belegt")
+	}
+	// Users see their server, not the machine.
+	_, _, b = u.get("/live")
+	want(t, b, "CPU 50 % · 0,5 von 1 GB")
+	if strings.Contains(b, "slaves") {
+		t.Error(b)
+	}
+	_, _, b = u.get("/server/1001")
+	want(t, b, "höchstens 1 GB")
+
+	// More may be assigned than there is. Only the start warns.
+	id, err := store.CreateServer(Server{SlaveID: 1, OwnerID: 1, Name: "Big", Game: "ark", RAMMB: 9000, Ports: map[string]int{"PORT": 7800}})
+	if err != nil || id == 0 {
+		t.Fatal(err)
+	}
+	if _, _, b = a.post("/admin/server/1001/start"); strings.Contains(b, "Achtung") {
+		t.Error("nothing else runs")
+	}
+	if _, err = store.db.Exec("UPDATE servers SET ram=9500 WHERE id=1001"); err != nil {
+		t.Fatal(err)
+	}
+	_, _, b = a.post("/admin/server/1001/start")
+	want(t, b, "Der Server wurde gestartet. Achtung")
+	want(t, b, "zusammen 9 GB")
+	old := slaveRow{Up: true, Info: proto.Info{Version: "0.25.1", MemTotalMB: 8192}}
+	if l := old.Load().Bars[0]; l.Text != "erst nach dem Update des Slaves" {
+		t.Error(l)
 	}
 }

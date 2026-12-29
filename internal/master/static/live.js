@@ -1,7 +1,7 @@
 // Keeps the state of the servers up to date without loading the page again.
 (function () {
   const list = document.getElementById('servers'), hero = document.querySelector('.hero[data-live]');
-  if (!list && !hero) return;
+  if (!list && !hero && !document.querySelector('.loads')) return;
   let timer;
 
   // --- the overview ---
@@ -65,12 +65,17 @@
         st.className = 'st w';
         st.textContent = action === 'stop' ? 'Stoppt …' : 'Startet …';
       }
-      let text = '';
+      let text = '', note = '';
       try {
         const r = await fetch(base + '/bulk', { method: 'POST', body, headers: { Accept: 'application/json' }, redirect: 'error' });
-        text = r.ok ? (await r.json()).error : 'Das hat nicht geklappt. Bitte die Seite neu laden.';
+        const a = r.ok ? await r.json() : { error: 'Das hat nicht geklappt. Bitte die Seite neu laden.' };
+        text = a.error; note = a.note || '';
       } catch (e) { text = 'Keine Verbindung zum Webinterface.'; }
-      if (text) { err.textContent = text; err.hidden = false; }
+      if (text || note) {
+        err.textContent = [text, note].filter(Boolean).join('\n');
+        err.className = 'msg pre ' + (text ? 'err' : 'warn');
+        err.hidden = false;
+      }
       for (const c of chosen) { delete c.dataset.wait; c.dataset.kind = ''; }
       poll();
     }
@@ -131,6 +136,12 @@
     const st = hero.querySelector('.st');
     st.className = 'st ' + s.class;
     st.textContent = s.text;
+    const now = document.getElementById('now');
+    if (now && (s.cpu !== '–' || s.kind !== 'running')) { // older slaves only know the last minute
+      now.dataset.fresh = '1';
+      now.querySelector('[data-v=cpu]').textContent = s.cpu;
+      now.querySelector('[data-v=mem]').textContent = s.mem;
+    }
     const count = document.querySelector('[data-players]');
     if (count) {
       count.textContent = s.count;
@@ -138,7 +149,26 @@
     }
   };
 
-  const mark = document.querySelector('.live'), src = list ? list.dataset.base + '/live' : hero.dataset.live;
+  // --- how busy the slaves are ---
+  function show(slaves) {
+    const loads = document.querySelector('.loads');
+    if (!loads) return;
+    for (const s of slaves) {
+      const box = loads.querySelector('[data-slave="' + s.id + '"]');
+      if (!box) continue;
+      const st = box.querySelector('.st');
+      st.className = 'st ' + (s.up ? 'ok' : 'bad');
+      st.textContent = s.up ? 'Verbunden' : 'Nicht erreichbar';
+      for (const b of s.bars) {
+        const row = box.querySelector('[data-k=' + b.key + ']');
+        row.classList.toggle('hot', b.hot);
+        row.querySelector('.hint').textContent = b.text;
+        row.querySelector('.bar i').style.width = b.percent + '%';
+      }
+    }
+  }
+
+  const mark = document.querySelector('.live'), src = list ? list.dataset.base + '/live' : hero ? hero.dataset.live : '/admin/live';
   if (mark) mark.hidden = false;
   async function poll() {
     clearTimeout(timer);
@@ -146,7 +176,9 @@
       try {
         const r = await fetch(src, { redirect: 'error', signal: AbortSignal.timeout(20000) });
         if (!r.ok) throw new Error(r.status);
-        update(await r.json());
+        const d = await r.json();
+        update(d);
+        if (d.slaves) show(d.slaves);
         if (mark) { mark.className = 'live'; mark.textContent = 'Live'; }
       } catch (e) {
         if (mark) { mark.className = 'live off'; mark.textContent = 'Keine Verbindung'; }

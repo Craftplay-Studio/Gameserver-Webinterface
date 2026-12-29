@@ -99,11 +99,6 @@ func (w *Web) saveSlave(rw http.ResponseWriter, r *http.Request, s *session) {
 		if _, err := key.Parse(sl.Key); err != nil {
 			return err
 		}
-		if used, err := w.store.UsedRAM(d.ID); err != nil {
-			return err
-		} else if d.ID != 0 && used > sl.MaxMB {
-			return errors.New("Die Server auf diesem Slave belegen schon mehr Arbeitsspeicher.")
-		}
 		var info proto.Info
 		if err := slaveCall(sl, 8*time.Second, "GET", "/v1/info", nil, &info); err != nil {
 			return err

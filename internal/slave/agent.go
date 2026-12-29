@@ -2,7 +2,6 @@
 package slave
 
 import (
-	"bufio"
 	"cmp"
 	"crypto/subtle"
 	"encoding/json"
@@ -19,7 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
+	"sync/atomic"
 	"time"
 
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/cmdline"
@@ -45,8 +44,10 @@ type Agent struct {
 	answers    map[int64][]string // remote console, newest last
 	playerLogs map[int64]*playerLog
 	usage      map[int64]*usage
-	steam      sync.Mutex // one SteamCMD at a time
-	wine       sync.Mutex // one download of Wine or other programs
+	cpus       map[int64]serverCPU
+	cpuLoad    atomic.Int32 // of the machine, in percent
+	steam      sync.Mutex   // one SteamCMD at a time
+	wine       sync.Mutex   // one download of Wine or other programs
 
 	tracks   map[int64]*trackSession // guarded by mu
 	records  map[int64]recordCache   // guarded by mu
@@ -57,7 +58,7 @@ type Agent struct {
 }
 
 func NewAgent(cfg Config, token string, r Runner, version string) (*Agent, error) {
-	a := &Agent{cfg: cfg, token: token, runner: r, Version: version, jobs: map[int64]*job{}, answers: map[int64][]string{}, playerLogs: map[int64]*playerLog{}, usage: map[int64]*usage{},
+	a := &Agent{cfg: cfg, token: token, runner: r, Version: version, jobs: map[int64]*job{}, answers: map[int64][]string{}, playerLogs: map[int64]*playerLog{}, usage: map[int64]*usage{}, cpus: map[int64]serverCPU{},
 		tracks: map[int64]*trackSession{}, records: map[int64]recordCache{},
 		sftp: sftpServer{conns: map[*sftpConn]bool{}, fails: map[netip.Prefix][]time.Time{}, pending: make(chan struct{}, sftpPending)}}
 	for _, d := range []string{a.serverRoot(), filepath.Join(cfg.Home, "backups"), filepath.Join(cfg.State, "run"),
@@ -210,13 +211,9 @@ func (a *Agent) withID(h func(http.ResponseWriter, *http.Request, int64)) http.H
 }
 
 func (a *Agent) info(w http.ResponseWriter, _ *http.Request) {
-	i := proto.Info{Sandbox: a.cfg.Runner != "systemd-user" || a.cfg.Sandbox, Version: a.Version, CPUs: runtime.NumCPU(), ServerRoot: a.serverRoot(), OS: osName()}
+	i := proto.Info{Sandbox: a.cfg.Runner != "systemd-user" || a.cfg.Sandbox, Version: a.Version, ServerRoot: a.serverRoot(), OS: osName()}
 	i.Hostname, _ = os.Hostname()
-	i.MemTotalMB = memTotalMB()
-	var st syscall.Statfs_t
-	if syscall.Statfs(a.serverRoot(), &st) == nil {
-		i.DiskFreeGB = int(st.Bavail * uint64(st.Bsize) >> 30)
-	}
+	a.load(&i)
 	i.SelfUpdate, i.Update = a.place().Possible(), a.place().State()
 	_, err := os.Stat(a.steamcmdPath())
 	i.SteamCMD = err == nil
@@ -233,22 +230,6 @@ func osRelease(key string) string {
 		}
 	}
 	return ""
-}
-
-func memTotalMB() int {
-	f, err := os.Open("/proc/meminfo")
-	if err != nil {
-		return 0
-	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		if fs := strings.Fields(sc.Text()); len(fs) > 1 && fs[0] == "MemTotal:" {
-			kb, _ := strconv.Atoi(fs[1])
-			return kb / 1024
-		}
-	}
-	return 0
 }
 
 func (a *Agent) status(id int64) proto.ServerStatus {
@@ -271,7 +252,9 @@ func (a *Agent) status(id int64) proto.ServerStatus {
 		s.State = a.runner.State(id)
 		switch s.State {
 		case proto.StateRunning:
-			_, s.MemMB = a.runner.Usage(id)
+			var used time.Duration
+			used, s.MemMB = a.runner.Usage(id)
+			s.CPU, s.Cores = a.cpuPercent(id, used, time.Now()), runtime.NumCPU()
 			port, kind, password := a.query(id)
 			switch {
 			case port <= 0:

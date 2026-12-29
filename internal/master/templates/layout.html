@@ -80,3 +80,11 @@
 <p class="sub" id="none" hidden>Kein Server passt zur Suche.</p>
 <div class="bulk" hidden><b></b><button type="button" class="p" value="start">Starten</button><button type="button" value="restart">Neu starten</button><button type="button" class="r" value="stop">Stoppen</button><button type="button" value="">Auswahl aufheben</button></div>
 <script src="/static/live.js"></script>{{end}}
+{{define "loads"}}<div class="cols loads">
+{{range .}}{{$l := .Load}}<div class="box" data-slave="{{.ID}}">
+    <div class="row"><strong>{{.Name}}</strong><span class="hint mono">{{.Host}}</span><span class="right"><span class="st {{if .Up}}ok{{else}}bad{{end}}">{{if .Up}}Verbunden{{else}}Nicht erreichbar{{end}}</span></span></div>
+    {{range $l.Bars}}<div class="load{{if .Hot}} hot{{end}}" data-k="{{.Key}}"><div class="kv"><span>{{.Label}}</span><span class="hint">{{.Text}}</span></div><div class="bar"><i style="width:{{.Percent}}%"></i></div></div>
+    {{end}}
+  </div>
+{{else}}<div class="box">Noch kein Slave eingetragen. <a href="/admin/slaves/new">Jetzt hinzufügen</a></div>{{end}}
+</div>{{end}}

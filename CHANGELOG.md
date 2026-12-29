@@ -1,5 +1,13 @@
 # Neues in jeder Version
 
+## 0.26.0
+
+- Ein Slave nimmt jetzt mehr Server auf, als gleichzeitig in seinen Arbeitsspeicher passen. Nur ein einzelner Server darf nicht größer sein als das Limit des Slaves. Laufen zu viele zugleich, warnt das Webinterface beim Starten.
+- Admins sehen in der Übersicht und unter „Einstellungen“ → „Slaves“ live CPU, verbauten und belegten RAM, Festplatte und den zugewiesenen RAM jedes Slaves.
+- User sehen auf der Karte und der Serverseite live CPU und RAM ihres Servers, dazu was ihm zugewiesen ist.
+
+Bitte zuerst den Master und danach die Slaves aktualisieren. Ein Slave zeigt seine Live-Werte erst nach seinem Update.
+
 ## 0.25.1
 
 - Läuft jetzt auch auf Debian 12 und 13. Der Assistent zeigt die Pakete mit den Namen, die auf dem System des Slaves gelten.

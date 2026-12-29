@@ -515,12 +515,6 @@ func (s *Store) Server(id int64) (Server, error) {
 	return Server{}, errors.Join(sql.ErrNoRows, err)
 }
 
-// UsedRAM is the memory already assigned to servers on a slave.
-func (s *Store) UsedRAM(slaveID int64) (n int, err error) {
-	err = s.db.QueryRow("SELECT COALESCE(SUM(ram),0) FROM servers WHERE slave_id=?", slaveID).Scan(&n)
-	return
-}
-
 func (s *Store) CreateServer(v Server) (int64, error) {
 	ports, _ := json.Marshal(v.Ports)
 	res, err := s.db.Exec("INSERT INTO servers(slave_id,owner_id,name,game,ram,command,ports,app_id,account_id,slots,version) VALUES(?,?,?,?,?,?,?,?,?,?,?)",

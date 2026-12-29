@@ -20,7 +20,7 @@
   <div class="cols">
     {{if .D.Game.Custom}}<div class="f"><label for="a">Steam-App-ID</label><input id="a" type="number" name="appid" min="1" value="{{if .D.AppID}}{{.D.AppID}}{{end}}" required></div>{{end}}
     {{if or .D.Game.Account .D.Game.Custom}}<div class="f"><label for="acc">Steam-Zugang</label><select id="acc" name="account">{{if not .D.Game.Account}}<option value="0">anonym</option>{{end}}{{range .D.Accounts}}<option value="{{.ID}}" {{if eq .ID $.D.Account}}selected{{end}}>{{.Label}}</option>{{end}}</select>{{if and .D.Game.Account (not .D.Accounts)}}<div class="hint">Dieses Spiel braucht einen Zugang. <a href="/admin/steam">Zuerst anlegen</a>.</div>{{end}}</div>{{end}}
-    <div class="f"><label for="s">Slave</label><select id="s" name="slave">{{range .D.Slaves}}<option value="{{.ID}}" {{if eq .ID $.D.Slave.ID}}selected{{end}}>{{.Name}} ({{gb .UsedMB}} von {{gb .MaxMB}} GB vergeben)</option>{{end}}</select></div>
+    <div class="f"><label for="s">Slave</label><select id="s" name="slave">{{range .D.Slaves}}<option value="{{.ID}}" {{if eq .ID $.D.Slave.ID}}selected{{end}}>{{.Name}} ({{gb .MaxMB}} GB RAM, {{gb .UsedMB}} GB vergeben)</option>{{end}}</select></div>
     {{if .D.Game.Source}}<div class="f"><label for="ver">Version</label><input id="ver" name="version" value="{{.D.Version}}" placeholder="neueste" maxlength="40" autocomplete="off"></div>{{end}}
     {{if .D.Game.HasSlots}}<div class="f"><label for="sl">Slots (maximale Spieler)</label><input id="sl" type="number" name="slots" min="1" max="1000" value="{{.D.Slots}}" required></div>{{end}}
     <div class="f"><label for="r">Arbeitsspeicher in GB</label><input id="r" type="number" name="ram" min="1" value="{{.D.RAMGB}}" required></div>

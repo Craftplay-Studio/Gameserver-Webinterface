@@ -127,11 +127,10 @@ func (w *Web) moveTarget(id int64, v serverRow) (Slave, error) {
 	if err != nil || id == v.SlaveID {
 		return to, errors.New("Bitte einen anderen Slave wählen.")
 	}
-	used, err := w.store.UsedRAM(id)
-	if err == nil && used+v.RAMMB > to.MaxMB {
-		err = fmt.Errorf("Auf %s sind nur noch %d GB frei, der Server braucht %d GB.", to.Name, max(0, to.MaxMB-used)/1024, v.RAMMB/1024)
+	if v.RAMMB > to.MaxMB {
+		return to, fmt.Errorf("Auf %s darf ein Server höchstens %d GB bekommen, dieser hat %d GB.", to.Name, to.MaxMB/1024, v.RAMMB/1024)
 	}
-	return to, err
+	return to, nil
 }
 
 func (w *Web) movePorts(get func(string) string, v serverRow, to Slave) (map[string]int, error) {

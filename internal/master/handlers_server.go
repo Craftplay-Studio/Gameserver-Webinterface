@@ -172,13 +172,12 @@ func (w *Web) myServers(rw http.ResponseWriter, _ *http.Request, s *session) {
 
 type slaveRow struct {
 	Slave
-	Up      bool
-	Servers int
-	UsedMB  int
-	Info    proto.Info
+	Up        bool
+	Servers   int
+	UsedMB    int // assigned to all servers
+	RunningMB int // assigned to the running ones
+	Info      proto.Info
 }
-
-func (r slaveRow) FreeMB() int { return max(0, r.MaxMB-r.UsedMB) }
 
 func (w *Web) slaveRows(info bool) ([]slaveRow, error) {
 	slaves, err := w.store.Slaves()
@@ -203,6 +202,13 @@ func (w *Web) slaveRows(info bool) ([]slaveRow, error) {
 			wg.Go(func() {
 				out[i].Up = slaveCall(sl, 4*time.Second, "GET", "/v1/info", nil, &out[i].Info) == nil
 			})
+		}
+	}
+	if info {
+		if st, _, err := w.liveStatuses(4 * time.Second); err == nil {
+			for i := range out {
+				out[i].count(servers, st)
+			}
 		}
 	}
 	wg.Wait()
@@ -485,8 +491,9 @@ func (w *Web) wizardValues(get func(string) string, d *wizardData) error {
 	if d.RAMGB < 1 || d.RAMGB > 1024 {
 		return errors.New("Bitte den Arbeitsspeicher in ganzen GB angeben.")
 	}
-	if free := d.Slave.MaxMB - d.Slave.UsedMB; d.RAMGB*1024 > free {
-		return fmt.Errorf("Auf %s sind nur noch %d GB frei.", d.Slave.Name, max(0, free)/1024)
+	// All servers together may get more, they rarely run at the same time.
+	if d.RAMGB*1024 > d.Slave.MaxMB {
+		return fmt.Errorf("Auf %s darf ein Server höchstens %d GB bekommen.", d.Slave.Name, d.Slave.MaxMB/1024)
 	}
 	return nil
 }

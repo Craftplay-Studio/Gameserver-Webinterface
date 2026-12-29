@@ -37,9 +37,13 @@
 <aside>
   <div class="box"><div class="row"><strong>Spieler</strong><span class="right" data-players>{{.D.PlayersText}}</span></div><div class="bar"><i style="width:{{pct .D.Status.Players .D.Status.Slots}}%"></i></div></div>
   <div class="box" id="now" data-src="{{$base}}/usage" data-ram="{{.D.RAMMB}}">
-    <div class="row"><strong>Prozessor</strong><span class="right" data-v="cpu">–</span></div><svg data-k="cpu" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true"></svg>
-    <div class="row"><strong>Arbeitsspeicher</strong><span class="right" data-v="mem">{{if .D.Status.MemMB}}{{gb1 .D.Status.MemMB}} von {{end}}{{gb .D.RAMMB}} GB</span></div><svg data-k="mem" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true"></svg>
-    <div class="hint">Letzte Stunde</div></div>
+    <div class="row"><strong>Prozessor</strong><span class="right" data-v="cpu">{{.D.CPUText}}</span></div><svg data-k="cpu" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div class="row"><strong>Arbeitsspeicher</strong><span class="right" data-v="mem">{{.D.MemText}}</span></div><svg data-k="mem" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div class="hint">Letzte Stunde. 100 % Prozessor sind ein ganzer Kern.</div></div>
+  <div class="box"><strong>Zugewiesen</strong>
+    <div class="kv"><span>Arbeitsspeicher</span><span class="hint">höchstens {{gb .D.RAMMB}} GB</span></div>
+    <div class="kv"><span>Prozessor</span><span class="hint">{{if .D.Status.Cores}}{{.D.Status.Cores}} Kerne, geteilt{{else}}alle Kerne, geteilt{{end}}</span></div>
+    {{if .D.Slots}}<div class="kv"><span>Slots</span><span class="hint">{{.D.Slots}}</span></div>{{end}}</div>
   {{if .D.Schedules}}<div class="box"><strong>Zeitplan</strong>{{range .D.Schedules}}<div class="kv"><span>{{.Name}}</span><span class="hint">{{.DaysText}}, {{.Time}}</span></div>{{end}}</div>{{end}}
 </aside></div>
 <script src="/static/now.js"></script>
@@ -625,7 +629,7 @@
 <h2>Auf einen anderen Slave umziehen</h2>
 <form method="post" action="{{$base}}/move" class="box">
   <div class="cols">
-    <div class="f"><label for="to">Neuer Slave</label><select id="to" name="slave" required>{{range .D.Targets}}<option value="{{.ID}}">{{.Name}} ({{.Host}}), {{gb .FreeMB}} GB frei</option>{{end}}</select></div>
+    <div class="f"><label for="to">Neuer Slave</label><select id="to" name="slave" required>{{range .D.Targets}}<option value="{{.ID}}">{{.Name}} ({{.Host}}), {{gb .MaxMB}} GB RAM, {{gb .UsedMB}} GB vergeben</option>{{end}}</select></div>
     {{$ports := .D.Ports}}{{$valheim := eq .D.Game.ID "valheim"}}
     {{range .D.Game.Ports}}{{if not (and $valheim (eq .Var "QUERYPORT"))}}<div class="f"><label for="mp-{{.Var}}">{{.Label}}</label><input id="mp-{{.Var}}" type="number" name="port_{{.Var}}" min="1024" max="65535" value="{{index $ports .Var}}" required></div>{{end}}{{end}}
   </div>

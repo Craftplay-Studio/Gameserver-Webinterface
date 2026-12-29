@@ -19,8 +19,11 @@ type Info struct {
 	Hostname   string `json:"hostname"`
 	OS         string `json:"os"`
 	CPUs       int    `json:"cpus"`
+	CPU        int    `json:"cpu"` // percent of all cores together
 	MemTotalMB int    `json:"memTotalMB"`
+	MemUsedMB  int    `json:"memUsedMB"`
 	DiskFreeGB int    `json:"diskFreeGB"`
+	DiskUsedGB int    `json:"diskUsedGB"`
 	ServerRoot string `json:"serverRoot"`
 	SteamCMD   bool   `json:"steamcmd"`
 	Sandbox    bool   `json:"sandbox"` // game servers are isolated from each other
@@ -49,6 +52,8 @@ type ServerStatus struct {
 	Progress int    `json:"progress"`         // 0-100 while a job runs
 	Message  string `json:"message"`
 	MemMB    int    `json:"memMB"`
+	CPU      *int   `json:"cpu,omitempty"`   // 100 = one core, nil = not known yet
+	Cores    int    `json:"cores,omitempty"` // of the machine
 	// Players and Slots come from the Steam server query; Slots 0 = unknown.
 	Players int `json:"players"`
 	Slots   int `json:"slots"`

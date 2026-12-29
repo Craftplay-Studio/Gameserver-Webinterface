@@ -15,7 +15,7 @@ Beide können auf demselben Rechner laufen.
 
 ## Funktionen
 
-- **Übersicht:** Status, Spieler und RAM aktualisieren sich von selbst. Suchen, filtern und mehrere Server auf einmal starten oder stoppen.
+- **Übersicht:** Status, Spieler, CPU und RAM aktualisieren sich von selbst. Admins sehen dort auch CPU, RAM und Festplatte jedes Slaves. Suchen, filtern und mehrere Server auf einmal starten oder stoppen.
 - **Server:** Live-Konsole mit Befehlen, Einstellungsformular, Config-Editor, eigener Startbefehl, Verlauf von CPU und RAM.
 - **Spieler:** sehen, wer online ist, und je nach Spiel kicken und bannen. Neustarts lassen sich im Spiel ankündigen.
 - **Mods:** Steam Workshop mit Suche, Modpacks für Minecraft (Modrinth, Feed the Beast, Technic, CurseForge), Maps, Extras und Controller für Trackmania.
@@ -113,7 +113,7 @@ Welche Ports ein Spiel braucht, zeigt der Assistent beim Anlegen des Servers.
 **8. Anmelden und Slave verbinden:**
 
 1. Öffne `https://DEINE-DOMAIN:8443/admin/login`. Lass den Code beim ersten Mal leer und scanne danach den QR-Code mit der App.
-2. Klick unter „Einstellungen“ → „Slaves“ auf „Slave hinzufügen“. Auf demselben Rechner ist die Adresse `127.0.0.1` und der Port `9440`. Trag dazu den Key ein und wie viel RAM die Gameserver höchstens bekommen.
+2. Klick unter „Einstellungen“ → „Slaves“ auf „Slave hinzufügen“. Auf demselben Rechner ist die Adresse `127.0.0.1` und der Port `9440`. Trag dazu den Key ein und wie viel RAM für Gameserver da ist. Zusammen dürfen die Server mehr zugewiesen bekommen, solange nicht alle gleichzeitig laufen.
 3. Trag unter „Einstellungen“ → „E-Mail-Server“ deinen SMTP-Zugang ein, damit „Passwort vergessen“ funktioniert.
 
 **9. Ersten Gameserver anlegen:** Klick auf „+ Server erstellen“, wähle Spiel, Slave, RAM und Ports. Danach installiert der Slave das Spiel, und du drückst „Starten“.
@@ -401,4 +401,4 @@ von Steam oder vom Hersteller. Die Schrift ist [Red Hat Display und Text](https:
 Bauen und testen (Linux, Go 1.27):
 
     go test ./...
-    packaging/build-deb.sh 0.25.1     # erzeugt dist/*.deb und dist/*.tar.gz
+    packaging/build-deb.sh 0.26.0     # erzeugt dist/*.deb und dist/*.tar.gz

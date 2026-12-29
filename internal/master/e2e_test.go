@@ -189,7 +189,7 @@ func TestWholeFlow(t *testing.T) {
 	// Wizard.
 	q := url.Values{"game": {"valheim"}, "step": {"3"}, "slave": {sid}, "ram": {"32"}, "name": {`Mid"gard; rm -rf`}, "owner": {lid}}
 	_, _, body = admin.get("/admin/servers/new?" + q.Encode())
-	want(t, body, "sind nur noch 16 GB frei")
+	want(t, body, "darf ein Server höchstens 16 GB bekommen")
 	q.Set("ram", "4")
 	_, _, body = admin.get("/admin/servers/new?" + q.Encode())
 	want(t, body, `name="port_PORT"`)

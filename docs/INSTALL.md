@@ -1,7 +1,7 @@
 # Installation auf Ubuntu 24.04 und Debian 12 oder 13
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.25.1-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.26.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
@@ -19,8 +19,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.25.1-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.25.1-linux-amd64.tar.gz && cd gsw-0.25.1
+    scp gsw-0.26.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.26.0-linux-amd64.tar.gz && cd gsw-0.26.0
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -108,10 +108,10 @@ Zertifikat und der Browser warnt.
 
 ### 2. Master
 
-    scp gsw-master_0.25.1_amd64.deb root@MASTER-IP:/root/
+    scp gsw-master_0.26.0_amd64.deb root@MASTER-IP:/root/
     ssh root@MASTER-IP
     ss -tlnp | grep ':8443'          # keine Ausgabe = Port ist frei
-    apt install ./gsw-master_0.25.1_amd64.deb
+    apt install ./gsw-master_0.26.0_amd64.deb
     gsw-master setup
     ufw allow 8443/tcp               # nur falls ufw aktiv ist
 
@@ -120,9 +120,9 @@ Port oder Zertifikat änderst du später durch erneutes `gsw-master setup`.
 
 ### 3. Slave (auf jedem Gameserver-Rechner, auch der Master-Rechner ist möglich)
 
-    scp gsw-slave_0.25.1_amd64.deb root@SLAVE-IP:/root/
+    scp gsw-slave_0.26.0_amd64.deb root@SLAVE-IP:/root/
     ssh root@SLAVE-IP
-    apt install ./gsw-slave_0.25.1_amd64.deb
+    apt install ./gsw-slave_0.26.0_amd64.deb
     gsw-slave setup                  # oder: gsw-slave setup --user NAME --listen :9440
 
 `setup` legt den User an (Standard `gameserver`), richtet die Dienste ein und zeigt
@@ -206,7 +206,7 @@ Zugriffsschlüssel, der nur lesen darf. Wie du ihn anlegst, steht dann unter „
 Die Version steht in `packaging/build-deb.sh`, die Beschreibung in `CHANGELOG.md`. Sie erscheint auch im Webinterface. Gibt es
 das Release schon, bricht der Ablauf ab und ändert nichts.
 
-Von Hand geht es weiterhin mit „Draft a new release“: Tag `v0.25.1`, dazu die Datei `gsw-0.25.1-linux-amd64.tar.gz` unter genau
+Von Hand geht es weiterhin mit „Draft a new release“: Tag `v0.26.0`, dazu die Datei `gsw-0.26.0-linux-amd64.tar.gz` unter genau
 diesem Namen. Entwürfe und „Pre-releases“ zählen nicht.
 
 **Installieren:** Der Master sieht alle 6 Stunden nach, „Jetzt nachsehen“ geht sofort. Zuerst unter „Updates“ den Master
@@ -228,7 +228,7 @@ ein Update im Webinterface ab, solange er installiert oder sichert. Auf der Kons
 
 **Von einer Version vor 0.20.0** geht es noch einmal auf dem alten Weg:
 
-    tar xzf gsw-0.25.1-linux-amd64.tar.gz && cd gsw-0.25.1
+    tar xzf gsw-0.26.0-linux-amd64.tar.gz && cd gsw-0.26.0
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 
@@ -449,6 +449,10 @@ bebilderte Anleitung für ihn ist `docs/Landwirtschafts-Simulator.pdf`.
 
 ## Auslastung und Umzug
 
+- **Live:** Die Übersicht zeigt Admins für jeden Slave CPU, RAM und Festplatte. Die Seite eines Servers zeigt allen, die ihn sehen
+  dürfen, seine CPU (100 % sind ein Kern), seinen RAM und was ihm zugewiesen ist.
+- **Mehr zuweisen als da ist:** Die Server eines Slaves dürfen zusammen mehr RAM bekommen, als er hat. Laufen zu viele gleichzeitig,
+  warnt das Webinterface beim Starten, verhindert den Start aber nicht. Wird der RAM wirklich knapp, beendet Linux einzelne Server.
 - **Auslastung** (Reiter am Server): CPU und RAM der letzten Stunde bis sieben Tage. Der Slave misst einmal
   pro Minute. 100 % CPU sind ein ganzer Kern. Startet der Slave neu, können bis zu zehn Minuten fehlen.
 - **Umzug** (Reiter „Verwaltung“, ab zwei Slaves): kopiert den Server über den Master auf den anderen Slave,

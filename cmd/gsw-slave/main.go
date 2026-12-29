@@ -213,6 +213,7 @@ func serve(args []string) error {
 	}
 	go agent.Resume()
 	go agent.WatchUsage()
+	go agent.WatchLoad()
 	go agent.WatchTracks()
 	agent.ResumeWeb()
 	agent.ResumeSFTP()

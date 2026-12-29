@@ -35,7 +35,7 @@
       draw('cpu', all, u.step, Math.max(100, u.maxCPU));
       draw('mem', all, u.step, Math.max(ram, u.maxMem));
       const last = all[all.length - 1];
-      if (last && Date.now() / 1000 - last.t < 180) {
+      if (last && !box.dataset.fresh && Date.now() / 1000 - last.t < 180) {
         box.querySelector('[data-v=cpu]').textContent = num(last.cpu, 0) + ' %';
         box.querySelector('[data-v=mem]').textContent = num(last.mem / 1024, 1) + ' von ' + num(ram / 1024, ram % 1024 ? 1 : 0) + ' GB';
       }
