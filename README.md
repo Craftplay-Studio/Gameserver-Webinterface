@@ -61,6 +61,4 @@ das Entpacken der ARK-Mods folgt [ARK Server Tools](https://github.com/arkmanage
 
 Der Spielekatalog und die Startparameter stammen aus den Konfigurationen von
 [LinuxGSM](https://github.com/GameServerManagers/LinuxGSM) (MIT-Lizenz, Daniel Gibbs).
-Die Beispielkonfigurationen in `internal/games/configs` kommen aus
-[Game-Server-Configs](https://github.com/GameServerManagers/Game-Server-Configs). Dieses
-Repository nennt keine Lizenz.
+Die Beispielkonfigurationen in `internal/games/configs` sind eigene.

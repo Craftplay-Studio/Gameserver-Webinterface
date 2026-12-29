@@ -9,8 +9,9 @@ import (
 )
 
 // The templates in this file follow the start parameters of LinuxGSM. The files
-// in configs are the sample configurations LinuxGSM installs, with placeholders
-// for the name and the passwords.
+// in configs are our own short sample configurations, with placeholders for the
+// name and the passwords. source.cfg and goldsrc.cfg serve all games of these
+// engines, extra holds what a single one of them needs on top.
 
 //go:embed configs
 var configFiles embed.FS
@@ -25,6 +26,15 @@ func sample(name string) string {
 
 func initial(path, name string) proto.InitFile {
 	return proto.InitFile{Path: path, Content: sample(name)}
+}
+
+// engineCfg is the server.cfg of a Source or GoldSrc game.
+func engineCfg(engine, id string) string {
+	text := sample(engine + ".cfg")
+	if more, err := configFiles.ReadFile("configs/extra/" + id + ".cfg"); err == nil {
+		text += "\n" + string(more)
+	}
+	return text
 }
 
 func udp(name, label string, port int) PortDef { return PortDef{name, label + " (UDP)", "udp", port} }
@@ -53,11 +63,7 @@ func source(id, name string, app int, dir, level string, slots int, change func(
 	t.Command = "./srcds_run -game " + dir + " -console -norestart -strictportbind -port {PORT} +map " + level + " +servercfgfile server.cfg -maxplayers 16"
 	t.SlotFlag, t.RCON = "-maxplayers", "source"
 	t.Env = []string{"LD_LIBRARY_PATH={DIR}:{DIR}/bin"}
-	if _, err := configFiles.Open("configs/" + id + ".cfg"); err == nil {
-		t.Init = []proto.InitFile{initial(cfg, id+".cfg")}
-	} else {
-		t.Init = []proto.InitFile{{Path: cfg, Content: "hostname \"{NAME}\"\nrcon_password \"{SECRET}\"\nsv_password \"\"\n"}}
-	}
+	t.Init = []proto.InitFile{{Path: cfg, Content: engineCfg("source", id)}}
 	t.Files = []string{cfg}
 	t.Forms = []Form{{File: cfg, Format: settings.Cfg}}
 	t.Fields = append(sourceFields(cfg), sourceRules(cfg)...)
@@ -76,7 +82,7 @@ func goldsrc(id, name string, app int, mod, dir, level string, slots int, change
 	t.Command = "./hlds_run -game " + dir + " -strictportbind -norestart -port {PORT} +map " + level + " +servercfgfile server.cfg -maxplayers 16"
 	t.SlotFlag, t.RCON = "-maxplayers", "source"
 	t.Env = []string{"LD_LIBRARY_PATH={DIR}"}
-	t.Init = []proto.InitFile{initial(cfg, id+".cfg")}
+	t.Init = []proto.InitFile{{Path: cfg, Content: engineCfg("goldsrc", id)}}
 	t.Files = []string{cfg}
 	t.Forms = []Form{{File: cfg, Format: settings.Cfg}}
 	t.Fields = append(goldsrcFields(cfg), goldsrcRules(cfg)...)
