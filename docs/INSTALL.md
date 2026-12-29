@@ -1,7 +1,7 @@
 # Installation auf Ubuntu 24.04
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.24.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.25.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
@@ -18,8 +18,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.24.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.24.0-linux-amd64.tar.gz && cd gsw-0.24.0
+    scp gsw-0.25.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.25.0-linux-amd64.tar.gz && cd gsw-0.25.0
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -154,6 +154,23 @@ Ein Klick auf den Namen oben rechts öffnet **Mein Konto**. Dort ändern User un
 ihre E-Mail-Adresse und ihren Authentifikator. Für User ist er freiwillig, für Administratoren Pflicht. Hat
 ein User sein Handy verloren, setzt du den Authentifikator in der Benutzerverwaltung zurück.
 
+### Name, Logo und Farbe
+
+Unter „Einstellungen“ → „Aussehen“ gibst du dem Webinterface einen eigenen Namen, ein Logo (PNG, JPG oder WebP bis 1 MB)
+und eine Farbe. In der Authentifikator-App steht der neue Name erst, wenn der Code dort neu eingerichtet wird.
+
+### Öffentliche Statusseite
+
+Unter „Einstellungen“ → „Statusseite“ schaltest du die Seite `/status` ein und wählst die Server dafür aus. Ohne Anmeldung
+sieht man dort nur Name, Spiel, ob der Server läuft, die Spielerzahl und die Adresse. Die Adresse kannst du je Server selbst
+eintragen, zum Beispiel deine Subdomain mit dem Port.
+
+### Spieler und Neustart mit Ankündigung
+
+Der Reiter „Spieler“ am Server zeigt, wer online ist. Kicken und Bannen braucht das Recht „Konsole“, ein angekündigter
+Neustart das Recht „Start/Stopp“. Was davon geht, hängt vom Spiel ab: Manche Server verraten nur die Anzahl, und bei manchen
+gibt es keinen Befehl für Nachrichten. Im „Zeitplan“ (unter „Wartung“) lässt sich die Warnung für jede Aufgabe einschalten.
+
 ## Starten, Stoppen und Status
 
 Beide Programme kennen dieselben Befehle, hier am Beispiel des Slaves. Für den Master heißt es `gsw-master`:
@@ -188,7 +205,7 @@ Zugriffsschlüssel, der nur lesen darf. Wie du ihn anlegst, steht dann unter „
 Die Version steht in `packaging/build-deb.sh`, die Beschreibung in `CHANGELOG.md`. Sie erscheint auch im Webinterface. Gibt es
 das Release schon, bricht der Ablauf ab und ändert nichts.
 
-Von Hand geht es weiterhin mit „Draft a new release“: Tag `v0.24.0`, dazu die Datei `gsw-0.24.0-linux-amd64.tar.gz` unter genau
+Von Hand geht es weiterhin mit „Draft a new release“: Tag `v0.25.0`, dazu die Datei `gsw-0.25.0-linux-amd64.tar.gz` unter genau
 diesem Namen. Entwürfe und „Pre-releases“ zählen nicht.
 
 **Installieren:** Der Master sieht alle 6 Stunden nach, „Jetzt nachsehen“ geht sofort. Zuerst unter „Updates“ den Master
@@ -210,7 +227,7 @@ ein Update im Webinterface ab, solange er installiert oder sichert. Auf der Kons
 
 **Von einer Version vor 0.20.0** geht es noch einmal auf dem alten Weg:
 
-    tar xzf gsw-0.24.0-linux-amd64.tar.gz && cd gsw-0.24.0
+    tar xzf gsw-0.25.0-linux-amd64.tar.gz && cd gsw-0.25.0
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 

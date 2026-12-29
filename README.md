@@ -18,7 +18,7 @@ stehen in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 ## Bauen und testen (Linux, Go 1.27)
 
     go test ./...
-    packaging/build-deb.sh 0.24.0     # erzeugt dist/*.deb und dist/*.tar.gz
+    packaging/build-deb.sh 0.25.0     # erzeugt dist/*.deb und dist/*.tar.gz
 
 ## Stand: Stufe 10
 

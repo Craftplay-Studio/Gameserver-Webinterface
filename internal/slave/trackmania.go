@@ -363,7 +363,9 @@ func (t *trackServer) change(a *Agent, id int64, req proto.TrackAction) error {
 		return err
 	case "unban":
 		_, _ = t.call("UnBan", req.Login) // fails if only the lasting list knows the player
-		_, err = t.call("UnBlackList", req.Login)
+		if _, err = t.call("UnBlackList", req.Login); err == nil {
+			_, err = t.call("SaveBlackList", "") // or the ban comes back with the next start
+		}
 		return err
 	case "say":
 		_, err = t.call("ChatSendServerMessage", req.Text)
