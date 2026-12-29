@@ -113,7 +113,7 @@ func TestOwnAccount(t *testing.T) {
 	}
 	_, p, body := admin.get("/admin/settings")
 	want(t, body, "E-Mail-Server")
-	if p != "/admin/slaves" {
+	if p != "/admin/look" {
 		t.Fatal(p)
 	}
 }

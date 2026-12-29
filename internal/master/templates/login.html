@@ -8,4 +8,5 @@
   <p><a href="{{prefix .Area}}/forgot">Passwort vergessen?</a></p>
   <button class="p" style="width:100%">Anmelden</button>
 </form>
+{{if .Status}}<p style="text-align:center"><a href="/status">Status der Server ansehen</a></p>{{end}}
 {{end}}

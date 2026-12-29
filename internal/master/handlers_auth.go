@@ -238,7 +238,7 @@ func (w *Web) sendReset(name, area string) {
 		}
 		text := "Hallo " + u.Name + ",\n\nüber diesen Link setzt du ein neues Passwort. Er gilt 30 Minuten und nur einmal:\n\n" +
 			w.publicURL + "/reset?token=" + tok + "\n\nWenn du das nicht angefordert hast, ignoriere diese E-Mail.\n"
-		if err := w.send(cfg, u.Email, "Neues Passwort setzen", text); err != nil {
+		if err := w.send(cfg, u.Email, w.subject("Neues Passwort setzen"), text); err != nil {
 			log.Printf("E-Mail an %s: %v", u.Name, err)
 		}
 	}

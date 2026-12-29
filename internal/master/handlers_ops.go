@@ -97,7 +97,9 @@ type modView struct {
 type serverData struct {
 	serverRow
 	Tab     string
-	Tabs    []option // value = tab, label
+	Tabs    []tab
+	Subs    []option // the second row
+	Players playersView
 	Log     []string
 	LogKind string
 	Users   []accessRow
@@ -130,35 +132,73 @@ type serverData struct {
 	Targets   []slaveRow    // where the server can move
 }
 
-func tabs(v serverRow, admin bool) []option {
-	all := []struct {
+// tab is one entry of the first row, with the pages below it in the second.
+type tab struct {
+	Label string
+	Subs  []option // value = ?tab=, label
+	On    bool
+}
+
+func (t tab) Value() string { return t.Subs[0].Value }
+
+func tabs(v serverRow, admin bool) []tab {
+	track := v.Game.RCON == "trackmania"
+	mods := "Mods"
+	if track {
+		mods = "Maps"
+	}
+	type sub struct {
 		tab, label string
 		show       bool
-	}{
-		{"", "Konsole", true},
-		{"screen", "Bildschirm", v.Perm.Console && v.Game.Screen},
-		{"usage", "Auslastung", true},
-		{"settings", "Einstellungen", v.Perm.Settings && (len(v.Game.Fields)+len(v.Game.Forms) > 0 || strings.Contains(v.Command, "{NAME}"))},
-		{"start", "Startbefehl", v.Perm.StartCmd},
-		{"files", "Config-Editor", v.Perm.Files},
-		{"mods", "Mods", v.Perm.Mods && v.Game.Mods != ""},
-		{"maps", "Maps und Modi", v.Perm.Mods && v.Game.RCON == "trackmania"},
-		{"extras", "Extras", v.Perm.Mods && v.Game.RCON == "trackmania"},
-		{"records", "Rekorde", v.Perm.Mods && v.Game.RCON == "trackmania"},
-		{"modpacks", "Modpacks", v.Perm.Mods && v.Game.Minecraft()},
-		{"manager", "Dateien", v.Perm.Manager},
-		{"backups", "Backups", v.Perm.Backups},
-		{"schedule", "Zeitplan", v.Perm.Backups || v.Perm.Start || v.Perm.Update},
-		{"update", "Update", v.Perm.Update},
-		{"admin", "Verwaltung", admin},
 	}
-	var out []option
-	for _, t := range all {
-		if t.show {
-			out = append(out, option{Value: t.tab, Label: t.label})
+	all := []struct {
+		label string
+		subs  []sub
+	}{
+		{"Übersicht", []sub{
+			{"", "Konsole", true},
+			{"screen", "Bildschirm", v.Perm.Console && v.Game.Screen},
+			{"usage", "Auslastung", true}}},
+		{"Spieler", []sub{{"players", "Spieler", v.HasPlayers()}}},
+		{"Einstellungen", []sub{
+			{"settings", "Servereinstellungen", v.Perm.Settings && (len(v.Game.Fields)+len(v.Game.Forms) > 0 || strings.Contains(v.Command, "{NAME}"))},
+			{"start", "Startbefehl", v.Perm.StartCmd},
+			{"files", "Config-Editor", v.Perm.Files}}},
+		{mods, []sub{
+			{"mods", "Mods", v.Perm.Mods && v.Game.Mods != ""},
+			{"maps", "Maps und Modi", v.Perm.Mods && track},
+			{"extras", "Extras", v.Perm.Mods && track},
+			{"records", "Rekorde", v.Perm.Mods && track},
+			{"modpacks", "Modpacks", v.Perm.Mods && v.Game.Minecraft()}}},
+		{"Dateien", []sub{{"manager", "Dateien", v.Perm.Manager}}},
+		{"Wartung", []sub{
+			{"backups", "Backups", v.Perm.Backups},
+			{"schedule", "Zeitplan", v.Perm.Backups || v.Perm.Start || v.Perm.Update},
+			{"update", "Update", v.Perm.Update}}},
+		{"Verwaltung", []sub{{"admin", "Verwaltung", admin}}},
+	}
+	var out []tab
+	for _, g := range all {
+		t := tab{Label: g.label}
+		for _, x := range g.subs {
+			if x.show {
+				t.Subs = append(t.Subs, option{Value: x.tab, Label: x.label})
+			}
+		}
+		if len(t.Subs) == 1 {
+			t.Label = t.Subs[0].Label
+		}
+		if len(t.Subs) > 0 {
+			out = append(out, t)
 		}
 	}
 	return out
+}
+
+// HasPlayers says whether something can be told about the players.
+func (r serverRow) HasPlayers() bool {
+	c := r.Game.Crowd()
+	return c.List != "" || c.Say != "" || r.Game.Query != "" || r.Game.QueryKind != ""
 }
 
 func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
@@ -169,8 +209,17 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 	admin := s.area == areaAdmin
 	d := serverData{serverRow: v, Tabs: tabs(v, admin), LogKind: "server"}
 	q := r.URL.Query()
-	if t := q.Get("tab"); slices.ContainsFunc(d.Tabs, func(o option) bool { return o.Value == t }) {
-		d.Tab = t
+	for i, g := range d.Tabs {
+		if slices.ContainsFunc(g.Subs, func(o option) bool { return o.Value == q.Get("tab") }) {
+			d.Tab = q.Get("tab")
+			d.Tabs[i].On = true
+			if len(g.Subs) > 1 {
+				d.Subs = g.Subs
+			}
+		}
+	}
+	if d.Tab == "" {
+		d.Tabs[0].On, d.Subs = true, d.Tabs[0].Subs
 	}
 	online := v.Status.State != stateUnknown
 	p := page{Title: v.Name, Active: "servers"}
@@ -187,6 +236,8 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 		if len(scheduleActions(v)) > 0 {
 			d.Schedules, err = w.schedules(v)
 		}
+	case "players":
+		d.Players, err = w.playersPage(v)
 	case "settings":
 		d.Fields, err = w.fields(v)
 	case "files":
@@ -470,18 +521,9 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 	var err error
 	msg := ""
 	switch action {
-	case "start":
-		w.moves.note(v.ID, "")
-		err = slaveCall(v.Slave, 30*time.Second, "POST", path+"/start", w.startRequest(v), nil)
-		msg = "Der Server wurde gestartet."
-	case "stop":
-		err = slaveCall(v.Slave, 2*time.Minute, "POST", path+"/stop", nil, nil)
-		msg = "Der Server wurde gestoppt."
-	case "restart":
-		if err = slaveCall(v.Slave, 2*time.Minute, "POST", path+"/stop", nil, nil); err == nil {
-			err = slaveCall(v.Slave, 30*time.Second, "POST", path+"/start", w.startRequest(v), nil)
-		}
-		msg = "Der Server wurde neu gestartet."
+	case "start", "stop", "restart":
+		err = w.power(v, action)
+		msg = map[string]string{"start": "Der Server wurde gestartet.", "stop": "Der Server wurde gestoppt.", "restart": "Der Server wurde neu gestartet."}[action]
 	case "console":
 		err = slaveCall(v.Slave, 15*time.Second, "POST", path+"/command",
 			proto.Console{Line: strings.TrimSpace(r.PostFormValue("line")), RCON: w.rcon(v)}, nil)

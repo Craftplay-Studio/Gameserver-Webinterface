@@ -1,0 +1,11 @@
+{{define "content"}}
+<div class="row head"><div><h1>{{.D.Title}}</h1><p class="sub" id="line" style="margin:4px 0 0">{{.D.Line}}</p></div><span class="live" hidden>Live</span></div>
+<div class="cards" id="public">
+{{range .D.Servers}}<div class="card{{if not .Online}} dim{{end}}" data-id="{{.ID}}"><div class="im">{{template "cover" .Game}}<span class="st{{if .Online}} ok{{end}}">{{if .Online}}Online{{else}}Offline{{end}}</span></div>
+  <div class="bd"><h3>{{.Name}}</h3><div class="hint">{{.Game.Name}}</div>
+    <div class="ft"><span class="left">{{.Players}}</span></div><div class="bar"><i style="width:{{.Full}}%"></i></div>
+    <div class="do"><span class="mono addr">{{.Address}}</span><button type="button" class="copy" hidden>Kopieren</button></div></div></div>
+{{else}}<div class="box">Hier ist noch kein Server eingetragen.</div>{{end}}
+</div>
+<script src="/static/status.js"></script>
+{{end}}

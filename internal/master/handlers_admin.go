@@ -337,7 +337,7 @@ func (w *Web) saveEmail(rw http.ResponseWriter, r *http.Request, s *session) {
 	if err == nil {
 		w.store.Audit(s.who(), "E-Mail-Versand geändert")
 		if r.PostFormValue("test") != "" {
-			err = w.send(c, s.user.Email, "Testmail vom Gameserver-Webinterface", "Der E-Mail-Versand funktioniert.\n")
+			err = w.send(c, s.user.Email, w.subject("Testmail"), "Der E-Mail-Versand funktioniert.\n")
 			msg = "Gespeichert. Die Testmail ging an " + s.user.Email + "."
 		}
 	}

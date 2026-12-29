@@ -1,7 +1,4 @@
 {{define "content"}}
-<h1>Meine Server</h1>
-<div class="cards">
-{{range .D}}<a class="card{{if not .Running}} dim{{end}}" href="/server/{{.ID}}">{{template "card" .}}</a>
-{{else}}<div class="box">Dir ist noch kein Server zugewiesen.</div>{{end}}
-</div>
+<div class="row head"><h1 data-headline>{{.D.Headline}}</h1></div>
+{{template "servers" .}}
 {{end}}

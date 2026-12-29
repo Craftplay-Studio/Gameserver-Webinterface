@@ -1,0 +1,21 @@
+{{define "content"}}
+<h1>Aussehen</h1>
+<p class="sub">Gilt für alle Seiten, die Anmeldung, E-Mails und das Symbol im Browser-Tab.</p>
+<div class="split" id="look">
+<form method="post" enctype="multipart/form-data" class="box">
+  <div class="f"><label for="n">Name</label><input id="n" name="name" maxlength="40" value="{{.Brand.Name}}" placeholder="{{.D.Default}}"></div>
+  <div class="f"><label for="l">Logo</label>
+    <div class="row"><img class="logo" src="{{.Brand.Symbol}}" alt="Aktuelles Logo" style="height:58px"><input id="l" type="file" name="logo" accept="image/png,image/jpeg,image/webp" style="flex:1;width:auto">
+    {{if .Brand.Logo}}<button class="r" name="remove" value="1">Entfernen</button>{{end}}</div>
+    <div class="hint">PNG, JPG oder WebP bis 1 MB, am besten quadratisch und mit durchsichtigem Hintergrund.</div></div>
+  <div class="f"><label for="c">Farbe</label>
+    <div class="sw">{{range .D.Colors}}<button type="button" value="{{.}}" aria-label="Farbe {{.}}" aria-pressed="{{eq . $.Brand.Color}}" style="background-color:{{.}}"></button>{{end}}<input id="c" name="color" value="{{.Brand.Color}}" maxlength="7" spellcheck="false" style="width:120px"></div>
+    <div class="hint">Eine der sechs Farben oder eine eigene, zum Beispiel #4fb3ff.</div></div>
+  <button class="p">Speichern</button>
+</form>
+<aside><div class="box"><b>Vorschau</b>
+  <div class="preview"><div class="brandline"><img class="logo" src="{{.Brand.Symbol}}" alt=""><span>{{.Brand.Name}}</span></div><p><span class="link">Ein Link</span></p><span class="btn p">Ein Knopf</span></div>
+</div></aside>
+</div>
+<script src="/static/look.js"></script>
+{{end}}

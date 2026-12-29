@@ -47,6 +47,7 @@ type Web struct {
 	monitor monitorState
 	warned  warnedRestarts
 	moves   moveState
+	live    liveCache
 
 	// send, workshop and post are replaced in tests.
 	post        func(url string, body []byte) error
@@ -69,6 +70,9 @@ type page struct {
 	OK      string
 	Err     string
 	Refresh bool
+	Wide    bool // a page for visitors with the full width
+	Brand   brand
+	Status  bool // the public page is on
 	D       any
 }
 
@@ -101,9 +105,11 @@ func NewWeb(s *Store, publicURL string) (*Web, error) {
 		},
 		// settings are the pages below "Einstellungen".
 		"settings": func(active string) bool {
-			return slices.Contains([]string{"slaves", "email", "steam", "extras", "updates"}, active)
+			return slices.Contains([]string{"look", "status", "slaves", "email", "steam", "extras", "updates"}, active)
 		},
-		"art": func(t games.Template, kind string) string { return w.art.url(t, kind) },
+		"art":       func(t games.Template, kind string) string { return w.art.url(t, kind) },
+		"playerkey": playerKey,
+		"class":     stateClass, "state": stateText,
 		"add": func(a, b int) int { return a + b },
 		"pct": func(a, b int) int {
 			if b <= 0 {
@@ -177,6 +183,8 @@ func (w *Web) Handler() http.Handler {
 		m.HandleFunc("POST "+p+"/password/app-off", w.auth(area, w.removeTOTP))
 		m.HandleFunc("POST "+p+"/password/sftp", w.auth(area, w.changeSFTP))
 		m.HandleFunc("POST "+p+"/logout", w.auth(area, w.logout))
+		m.HandleFunc("GET "+p+"/live", w.auth(area, w.liveState))
+		m.HandleFunc("POST "+p+"/bulk", w.auth(area, w.bulk))
 		m.HandleFunc("GET "+p+"/server/{id}", w.auth(area, w.serverPage))
 		m.HandleFunc("POST "+p+"/server/{id}/{action}", w.auth(area, w.serverAction))
 		m.HandleFunc("GET "+p+"/server/{id}/log", w.auth(area, w.serverLog))
@@ -189,6 +197,10 @@ func (w *Web) Handler() http.Handler {
 		m.HandleFunc("POST "+p+"/server/{id}/backup/upload", w.auth(area, w.uploadBackup))
 	}
 	m.HandleFunc("GET /art/{game}/{kind}", w.artFile)
+	m.HandleFunc("GET /brand/logo", w.brandLogo)
+	m.HandleFunc("GET /brand/style.css", w.brandSheet)
+	m.HandleFunc("GET /status", w.statusPage)
+	m.HandleFunc("GET /status/live", w.statusLive)
 	m.HandleFunc("GET /reset", w.resetForm)
 	m.HandleFunc("POST /reset", w.reset)
 	m.HandleFunc("GET /{$}", w.auth(areaUser, w.myServers))
@@ -224,8 +236,12 @@ func (w *Web) Handler() http.Handler {
 	admin("POST /admin/accounts/{id}/sftp-off", w.sftpOff)
 	admin("POST /admin/accounts/{id}/view", w.viewAccount)
 	admin("GET /admin/settings", func(rw http.ResponseWriter, r *http.Request, _ *session) {
-		http.Redirect(rw, r, "/admin/slaves", http.StatusSeeOther)
+		http.Redirect(rw, r, "/admin/look", http.StatusSeeOther)
 	})
+	admin("GET /admin/look", w.lookPage)
+	admin("POST /admin/look", w.saveLook)
+	admin("GET /admin/status", w.statusForm)
+	admin("POST /admin/status", w.saveStatus)
 	admin("GET /admin/email", w.emailForm)
 	admin("POST /admin/email", w.saveEmail)
 	admin("GET /admin/log", w.auditLog)
@@ -359,6 +375,7 @@ func (w *Web) render(rw http.ResponseWriter, s *session, name string, p page) {
 		}
 		w.mu.Unlock()
 	}
+	p.Brand, p.Status = w.brand(), w.statusConfig().On
 	var b bytes.Buffer
 	if err := w.pages[name].Execute(&b, p); err != nil {
 		log.Printf("Vorlage %s: %v", name, err)

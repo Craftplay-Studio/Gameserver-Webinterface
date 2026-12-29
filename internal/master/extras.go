@@ -175,7 +175,7 @@ func (w *Web) saveDiscord(rw http.ResponseWriter, r *http.Request, s *session) {
 		if !isDiscord(u) {
 			return errors.New("Das ist keine Discord-Webhook-Adresse.")
 		}
-		if err := w.send2Discord(u, "✅ Testmeldung vom Gameserver-Webinterface."); err != nil {
+		if err := w.send2Discord(u, "✅ Testmeldung von "+w.brand().Name+"."); err != nil {
 			return err
 		}
 		msg = "Gespeichert, die Testmeldung ist unterwegs."

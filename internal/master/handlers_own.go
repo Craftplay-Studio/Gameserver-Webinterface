@@ -119,14 +119,15 @@ func (w *Web) tell(u User, subject, what string) {
 		return
 	}
 	text := "Hallo " + u.Name + ",\n\n" + what + "\n\nWenn du das nicht warst, melde dich bitte sofort bei deinem Administrator.\n"
-	if err := w.send(cfg, u.Email, subject, text); err != nil {
+	if err := w.send(cfg, u.Email, w.subject(subject), text); err != nil {
 		log.Printf("E-Mail an %s: %v", u.Name, err)
 	}
 }
 
 func (w *Web) enrollData(u User) (enrollData, error) {
 	secret, err := w.pendingSecret(u)
-	uri := "otpauth://totp/" + url.PathEscape("Gameserver:"+u.Name) + "?secret=" + secret + "&issuer=Gameserver"
+	name := w.brand().Name
+	uri := "otpauth://totp/" + url.PathEscape(name+":"+u.Name) + "?secret=" + secret + "&issuer=" + url.PathEscape(name)
 	return enrollData{secret, qrDataURL(uri)}, err
 }
 

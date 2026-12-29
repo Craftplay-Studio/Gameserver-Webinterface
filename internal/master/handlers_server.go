@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -85,6 +86,13 @@ func (r serverRow) Working() bool {
 
 // rows returns the servers a session may see, with their live status.
 func (w *Web) rows(s *session, only int64) ([]serverRow, []Slave, map[int64]bool, error) {
+	return w.rowsWith(s, only, func(need []Slave) (map[int64]proto.ServerStatus, map[int64]bool, error) {
+		st, up := w.statuses(need)
+		return st, up, nil
+	})
+}
+
+func (w *Web) rowsWith(s *session, only int64, ask func([]Slave) (map[int64]proto.ServerStatus, map[int64]bool, error)) ([]serverRow, []Slave, map[int64]bool, error) {
 	servers, err := w.store.Servers()
 	if err != nil {
 		return nil, nil, nil, err
@@ -127,7 +135,10 @@ func (w *Web) rows(s *session, only int64) ([]serverRow, []Slave, map[int64]bool
 			need = append(need, bySlave[v.SlaveID])
 		}
 	}
-	st, up := w.statuses(need)
+	st, up, err := ask(need)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 	for i := range out {
 		if !up[out[i].SlaveID] {
 			out[i].Status = proto.ServerStatus{State: stateUnknown}
@@ -156,7 +167,7 @@ func (w *Web) myServers(rw http.ResponseWriter, _ *http.Request, s *session) {
 		fatal(rw, err)
 		return
 	}
-	w.render(rw, s, "myservers", page{Title: "Meine Server", Active: "servers", D: rows, Refresh: anyInstalling(rows)})
+	w.render(rw, s, "myservers", page{Title: "Meine Server", Active: "servers", D: map[string]any{"Servers": rows, "Games": gameNames(rows), "Headline": headline(rows)}})
 }
 
 type slaveRow struct {
@@ -209,8 +220,18 @@ func (w *Web) dashboard(rw http.ResponseWriter, _ *http.Request, s *session) {
 		fatal(rw, err)
 		return
 	}
-	w.render(rw, s, "dashboard", page{Title: "Übersicht", Active: "dashboard", Refresh: anyInstalling(rows),
-		D: map[string]any{"Slaves": slaves, "Servers": rows, "Headline": headline(rows)}})
+	w.render(rw, s, "dashboard", page{Title: "Übersicht", Active: "dashboard",
+		D: map[string]any{"Games": gameNames(rows), "Slaves": slaves, "Servers": rows, "Headline": headline(rows)}})
+}
+
+// gameNames are the games of these servers, for the filter.
+func gameNames(rows []serverRow) []string {
+	var out []string
+	for _, v := range rows {
+		out = append(out, v.Game.Name)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // headline says in one line what is going on.

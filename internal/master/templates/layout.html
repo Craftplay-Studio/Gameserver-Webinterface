@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {{if .Refresh}}<meta http-equiv="refresh" content="5">{{end}}
-<title>{{.Title}} – Gameserver</title>
+<title>{{.Title}} – {{.Brand.Name}}</title>
+<link rel="icon" href="{{.Brand.Symbol}}">
 <meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="{{.Brand.Sheet}}">
 </head>
 <body class="{{.Area}}{{if not .User}} out{{end}}">
-<header>
-  <strong>Gameserver</strong>
+{{if or .User .Wide}}<header>
+  <strong><img src="{{.Brand.Symbol}}" alt="">{{.Brand.Name}}</strong>
   {{if eq .Area "admin"}}<span class="tag">Admin</span>{{end}}
   {{if .User}}
   <nav>
@@ -34,12 +36,15 @@
     </details>{{end}}
   </div>
   {{end}}
-</header>
-<main {{if not .User}}class="narrow"{{end}}>
+</header>{{end}}
+<main {{if not (or .User .Wide)}}class="narrow"{{end}}>
+  {{if not (or .User .Wide)}}<p class="brand"><img src="{{.Brand.Symbol}}" alt=""><b>{{.Brand.Name}}</b></p>{{end}}
   {{if .Actor}}<div class="msg warn">Du bist als Administrator {{.Actor.Name}} in der Ansicht von {{.User.Name}}. Alles, was du hier tust, wirkt wie von diesem User und steht im Protokoll.</div>{{end}}
   {{with .OK}}<div class="msg">{{.}}</div>{{end}}
   {{with .Err}}<div class="msg err">{{.}}</div>{{end}}
   {{if settings .Active}}<nav class="tabs" style="margin-top:0">{{$a := .Active}}
+    <a href="/admin/look" {{if eq $a "look"}}class="on"{{end}}>Aussehen</a>
+    <a href="/admin/status" {{if eq $a "status"}}class="on"{{end}}>Statusseite</a>
     <a href="/admin/slaves" {{if eq $a "slaves"}}class="on"{{end}}>Slaves</a>
     <a href="/admin/email" {{if eq $a "email"}}class="on"{{end}}>E-Mail-Server</a>
     <a href="/admin/steam" {{if eq $a "steam"}}class="on"{{end}}>Steam-Login</a>
@@ -52,18 +57,26 @@
 {{if settings .Active}}<script src="/static/update.js"></script>{{end}}
 </body>
 </html>
-{{define "state"}}
-{{- if eq .State "running"}}<span class="st ok">Läuft</span>
-{{- else if eq .State "stopped"}}<span class="st">Gestoppt</span>
-{{- else if eq .State "installing"}}<span class="st w">Installation {{.Progress}} %</span>
-{{- else if eq .State "busy"}}<span class="st w">Beschäftigt {{.Progress}} %</span>
-{{- else if eq .State "error"}}<span class="st bad">Fehler</span>
-{{- else if eq .State "missing"}}<span class="st bad">Nicht installiert</span>
-{{- else}}<span class="st w">Slave nicht erreichbar</span>{{end -}}
-{{end}}
+{{define "state"}}<span class="st {{class .}}">{{state .}}</span>{{end}}
 {{define "cover"}}<span class="cover" style="background-color:{{.Color}}"><b>{{.Name}}</b>{{with art . "card"}}<img src="{{.}}" alt="" loading="lazy">{{end}}</span>{{end}}
 {{define "icon"}}<span class="g" style="background-color:{{.Color}}">{{.Short}}{{with art . "card"}}<img src="{{.}}" alt="" loading="lazy">{{end}}</span>{{end}}
-{{define "card"}}<div class="im">{{template "cover" .Game}}{{template "state" .Status}}</div>
-  <div class="bd"><h3>{{.Name}}</h3><div class="hint">{{.Game.Name}} · ID <span class="mono">{{.ID}}</span></div>
-    <div class="ft"><span>{{if .Running}}{{.PlayersText}} Spieler{{else}}<span class="mono">{{.Address}}</span>{{end}}</span><span class="hint">{{if .Status.MemMB}}RAM {{gb1 .Status.MemMB}} von {{gb .RAMMB}} GB{{else}}{{gb .RAMMB}} GB RAM{{end}}</span></div>
-    <div class="bar"><i style="width:{{if .Status.Progress}}{{.Status.Progress}}{{else}}{{pct .Status.MemMB .RAMMB}}{{end}}%"></i></div></div>{{end}}
+{{define "servers"}}{{$base := prefix .Area}}
+{{if .D.Servers}}<div class="tools" hidden><input type="search" placeholder="Name, Spiel oder ID suchen" aria-label="Server suchen">
+  <div class="chips"><button type="button" value="" aria-pressed="true">Alle<b></b></button><button type="button" value="running" aria-pressed="false">Läuft<b></b></button><button type="button" value="stopped" aria-pressed="false">Gestoppt<b></b></button><button type="button" value="error" aria-pressed="false">Fehler<b></b></button></div>
+  <select aria-label="Spiel"><option value="">Alle Spiele</option>{{range .D.Games}}<option>{{.}}</option>{{end}}</select><span class="live">Live</span></div>
+<div class="msg err pre" id="bulkerr" role="alert" hidden></div>{{end}}
+<div class="cards" id="servers" data-base="{{$base}}">
+{{range .D.Servers}}<div class="card{{if not .Running}} dim{{end}}" data-id="{{.ID}}" data-kind="{{.Kind}}" data-game="{{.Game.Name}}"><div class="im">{{template "cover" .Game}}{{template "state" .Status}}</div>
+  <input type="checkbox" class="pick" aria-label="{{.Name}} auswählen" autocomplete="off"{{if not .Perm.Start}} disabled hidden{{end}}>
+  <div class="bd"><h3><a href="{{$base}}/server/{{.ID}}">{{.Name}}</a></h3><div class="hint">{{.Game.Name}} · ID <span class="mono">{{.ID}}</span></div>
+    <div class="ft"><span class="left{{if not .Running}} mono{{end}}">{{.Left}}</span><span class="hint rest">{{.Right}}</span></div>
+    <div class="bar"><i style="width:{{.Percent}}%"></i></div>
+    {{if .Perm.Start}}<form class="do" method="post" action="{{$base}}/bulk"><input type="hidden" name="id" value="{{.ID}}">
+    {{- if .Running}}<button name="do" value="restart">Neu starten</button><button class="r" name="do" value="stop">Stoppen</button>
+    {{- else if or (eq .Kind "stopped") (eq .Kind "error")}}<button class="p" name="do" value="start">Starten</button>
+    {{- else}}<button type="button" disabled>{{if eq .Kind "away"}}Nicht erreichbar{{else if eq .Kind "missing"}}Nicht installiert{{else}}Bitte warten{{end}}</button>{{end}}</form>{{end}}</div></div>
+{{else}}<div class="box">{{if eq $.Area "admin"}}Hier erscheinen deine Gameserver.{{else}}Dir ist noch kein Server zugewiesen.{{end}}</div>{{end}}
+</div>
+<p class="sub" id="none" hidden>Kein Server passt zur Suche.</p>
+<div class="bulk" hidden><b></b><button type="button" class="p" value="start">Starten</button><button type="button" value="restart">Neu starten</button><button type="button" class="r" value="stop">Stoppen</button><button type="button" value="">Auswahl aufheben</button></div>
+<script src="/static/live.js"></script>{{end}}

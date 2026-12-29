@@ -1,9 +1,6 @@
 {{define "content"}}
-<div class="row head"><h1>{{.D.Headline}}</h1><span class="right"></span><a class="btn" href="/admin/slaves/new">Slave hinzufügen</a><a class="btn p" href="/admin/servers/new">+ Server erstellen</a></div>
-<div class="cards">
-{{range .D.Servers}}<a class="card{{if not .Running}} dim{{end}}" href="/admin/server/{{.ID}}">{{template "card" .}}</a>
-{{else}}<div class="box">Hier erscheinen deine Gameserver.</div>{{end}}
-</div>
+<div class="row head"><h1 data-headline>{{.D.Headline}}</h1><span class="right"></span><a class="btn" href="/admin/slaves/new">Slave hinzufügen</a><a class="btn p" href="/admin/servers/new">+ Server erstellen</a></div>
+{{template "servers" .}}
 <h2>Slaves</h2>
 <div class="cols">
 {{range .D.Slaves}}

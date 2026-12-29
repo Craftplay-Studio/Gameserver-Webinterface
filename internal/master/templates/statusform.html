@@ -1,0 +1,20 @@
+{{define "content"}}
+<h1>Statusseite</h1>
+<p class="sub">Eine Seite für deine Community, ohne Anmeldung. Sie zeigt nur Name, Spiel, ob der Server läuft, die Spielerzahl und die Adresse.</p>
+<form method="post">
+  <div class="box">
+    <p style="margin-top:0"><label class="inline"><input type="checkbox" name="on" value="1" {{if .D.C.On}}checked{{end}}>Statusseite einschalten</label></p>
+    {{if .D.C.On}}<p>Adresse: <a href="/status" target="_blank" rel="noopener">{{.D.Address}}</a></p>{{end}}
+    <div class="f" style="max-width:420px;margin:0"><label for="t">Überschrift</label><input id="t" name="title" maxlength="60" value="{{.D.C.Title}}" placeholder="{{.D.Default}}"></div>
+  </div>
+  <div class="box flush"><table>
+    <tr><th>Zeigen</th><th>Server</th><th>Adresse für Spieler</th></tr>
+    {{range .D.Rows}}<tr><td><input type="checkbox" name="show" value="{{.ID}}" aria-label="{{.Name}} zeigen" {{if .Shown}}checked{{end}}></td>
+      <td>{{template "icon" .Game}}<b>{{.Name}}</b> <span class="hint">ID {{.ID}}</span></td>
+      <td><input name="address{{.ID}}" maxlength="120" value="{{.Own}}" placeholder="{{.Address}}" aria-label="Adresse von {{.Name}}"></td></tr>
+    {{else}}<tr><td colspan="3">Noch kein Server angelegt.</td></tr>{{end}}
+  </table></div>
+  <p class="hint">Bleibt die Adresse leer, steht dort die Adresse des Slaves mit dem Spielport.</p>
+  <button class="p">Speichern</button>
+</form>
+{{end}}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -40,6 +41,13 @@ func (playersView) Since(p proto.Player) string {
 	default:
 		return fmt.Sprintf("%d Std. %d Min.", m/60, m%60)
 	}
+}
+
+func (v playersView) Online() int { return len(v.List) + v.More }
+
+// Times says whether the server tells how long somebody has been there.
+func (v playersView) Times() bool {
+	return slices.ContainsFunc(v.List, func(p proto.Player) bool { return p.Seconds > 0 })
 }
 
 // playerKey names a player in a form.

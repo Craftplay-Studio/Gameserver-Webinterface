@@ -1,6 +1,6 @@
 {{define "content"}}
 {{$base := printf "%s/server/%d" (prefix .Area) .D.ID}}
-<section class="hero" style="background-color:{{.D.Game.Color}}">{{with art .D.Game "hero"}}<img src="{{.}}" alt="">{{end}}
+<section class="hero" data-live="{{prefix .Area}}/live?id={{.D.ID}}" data-kind="{{.D.Kind}}"{{if eq .D.Tab "players"}} data-count="{{if .D.Running}}{{.D.Status.Players}}{{else}}0{{end}}"{{end}} style="background-color:{{.D.Game.Color}}">{{with art .D.Game "hero"}}<img src="{{.}}" alt="">{{end}}
   <div class="in"><div class="who">{{template "state" .D.Status}}<h1>{{.D.Name}}</h1><div>{{.D.Game.Name}}, <span class="mono">{{.D.Address}}</span> · ID <span class="mono">{{.D.ID}}</span></div></div>
   {{if .D.Perm.Start}}
     {{if .D.Running}}
@@ -13,7 +13,9 @@
 </div>
 </section>
 {{if .D.Status.Message}}<div class="msg {{if eq .D.Status.State "error"}}err{{else}}warn{{end}}" style="margin-top:12px">{{if or (eq .Area "admin") .D.Working .D.Crashed}}{{.D.Status.Message}}{{else}}Die letzte Aufgabe ist fehlgeschlagen, bitte den Administrator informieren.{{end}}</div>{{end}}
-<nav class="tabs">{{range .D.Tabs}}<a href="{{$base}}{{if .Value}}?tab={{.Value}}{{end}}" {{if eq .Value $.D.Tab}}class="on"{{end}}>{{.Label}}</a>{{end}}</nav>
+<nav class="tabs">{{range .D.Tabs}}<a href="{{$base}}{{if .Value}}?tab={{.Value}}{{end}}" {{if .On}}class="on"{{end}}>{{.Label}}</a>{{end}}</nav>
+{{with .D.Subs}}<nav class="sub-tabs">{{range .}}<a href="{{$base}}{{if .Value}}?tab={{.Value}}{{end}}" {{if eq .Value $.D.Tab}}class="on"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
+<script src="/static/live.js"></script>
 
 {{if eq .D.Tab ""}}
 <div class="split"><div>
@@ -33,7 +35,7 @@
 {{else}}<p class="sub">Für die Konsole fehlt das Recht.</p>{{end}}
 </div>
 <aside>
-  <div class="box"><div class="row"><strong>Spieler</strong><span class="right">{{.D.PlayersText}}</span></div><div class="bar"><i style="width:{{pct .D.Status.Players .D.Status.Slots}}%"></i></div></div>
+  <div class="box"><div class="row"><strong>Spieler</strong><span class="right" data-players>{{.D.PlayersText}}</span></div><div class="bar"><i style="width:{{pct .D.Status.Players .D.Status.Slots}}%"></i></div></div>
   <div class="box" id="now" data-src="{{$base}}/usage" data-ram="{{.D.RAMMB}}">
     <div class="row"><strong>Prozessor</strong><span class="right" data-v="cpu">–</span></div><svg data-k="cpu" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true"></svg>
     <div class="row"><strong>Arbeitsspeicher</strong><span class="right" data-v="mem">{{if .D.Status.MemMB}}{{gb1 .D.Status.MemMB}} von {{end}}{{gb .D.RAMMB}} GB</span></div><svg data-k="mem" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -42,6 +44,28 @@
 </aside></div>
 <script src="/static/now.js"></script>
 {{end}}
+
+{{if eq .D.Tab "players"}}{{with .D.Players}}{{$p := .}}
+<div class="row"><h2>{{if not $.D.Running}}Der Server läuft nicht{{else if .Online}}{{.Online}} Spieler online{{else}}Niemand online{{end}}</h2><span class="live" hidden>Live</span></div>
+{{if or .List .More}}
+<div class="box flush"><table><tr><th>Name</th>{{if .Times}}<th>Online seit</th>{{end}}<th></th></tr>
+{{range .List}}<tr><td><b>{{if .Name}}{{.Name}}{{else}}Verbindet sich gerade{{end}}</b></td>{{if $p.Times}}<td>{{$p.Since .}}</td>{{end}}<td class="acts">{{if and $.D.Perm.Console (playerkey .)}}
+  {{if $p.Crowd.Kick}}<form method="post" action="{{$base}}/player"><input type="hidden" name="player" value="{{playerkey .}}"><button name="do" value="kick">Kicken</button></form>{{end}}
+  {{if $p.Crowd.Ban}}<form method="post" action="{{$base}}/player"><input type="hidden" name="player" value="{{playerkey .}}"><button class="r" name="do" value="ban">Bannen</button></form>{{end}}{{end}}</td></tr>{{end}}
+{{if .More}}<tr><td colspan="3" class="hint">{{if .List}}Dazu {{if eq .More 1}}kommt 1 Spieler, dessen{{else}}kommen {{.More}} Spieler, deren{{end}}{{else}}{{if eq .More 1}}Es ist 1 Spieler online, dessen{{else}}Es sind {{.More}} Spieler online, deren{{end}}{{end}} Namen der Server nicht verrät.</td></tr>{{end}}
+</table></div>
+{{end}}
+{{if not .Crowd.Kick}}<p class="hint">Dieses Spiel kann von hier aus niemanden kicken oder bannen.</p>{{else if not .Crowd.Ban}}<p class="hint">Bannen geht bei diesem Spiel nicht von hier aus.</p>{{end}}
+{{if .Bans}}<h2>Gebannt</h2>
+<div class="box flush"><table><tr><th>Name</th><th>Seit</th><th>Von</th><th></th></tr>
+{{range .Bans}}<tr><td><b>{{.Player.Name}}</b></td><td>{{unix .At}}</td><td>{{.By}}</td><td class="acts">{{if $.D.Perm.Console}}<form method="post" action="{{$base}}/player"><input type="hidden" name="player" value="{{playerkey .Player}}"><button name="do" value="unban">Entsperren</button></form>{{end}}</td></tr>{{end}}
+</table></div><p class="hint">Hier stehen nur Spieler, die über das Webinterface gebannt wurden.</p>{{end}}
+{{if and $.D.Perm.Start (or .Restart .Crowd.Say)}}<h2>Neustart mit Ankündigung</h2>
+<form method="post" action="{{$base}}/plan" class="box row">
+{{with .Restart}}<b>Der Server startet um {{.Clock}} Uhr neu.</b><button class="r" name="cancel" value="1">Absagen</button><span class="hint">Geplant von {{.By}}</span>
+{{else}}<select name="minutes" aria-label="Wann" style="width:auto" {{if not $.D.Running}}disabled{{end}}><option value="15">In 15 Minuten</option><option value="5">In 5 Minuten</option><option value="1">In 1 Minute</option></select><button class="p" {{if not $.D.Running}}disabled{{end}}>Neustart ankündigen</button><span class="hint">Die Spieler werden 15, 5 und 1 Minute vorher im Spiel gewarnt.</span>{{end}}
+</form>{{end}}
+{{end}}{{end}}
 
 {{if eq .D.Tab "screen"}}
 <div class="row"><h2>Bildschirm</h2><span class="right"></span><span class="hint" id="screenstate" role="status"></span></div>
@@ -523,7 +547,7 @@
 <div class="box flush">
 <table>
   <tr><th>Aktion</th><th>Uhrzeit</th><th>Tage</th><th>Behalten</th><th>Zuletzt</th><th></th></tr>
-  {{range .D.Schedules}}<tr><td>{{.Name}}</td><td class="mono">{{.Time}}</td><td>{{.DaysText}}</td><td>{{if .Keep}}{{.Keep}}{{else}}–{{end}}</td><td class="hint">{{if .Result}}{{.Result}}{{else}}noch nie{{end}}</td>
+  {{range .D.Schedules}}<tr><td>{{.Name}}{{if .Warn}} <span class="hint">mit Ankündigung</span>{{end}}</td><td class="mono">{{.Time}}</td><td>{{.DaysText}}</td><td>{{if .Keep}}{{.Keep}}{{else}}–{{end}}</td><td class="hint">{{if .Result}}{{.Result}}{{else}}noch nie{{end}}</td>
     <td class="acts"><form method="post" action="{{$base}}/schedule-delete"><input type="hidden" name="entry" value="{{.ID}}"><button class="r">Entfernen</button></form></td></tr>
   {{else}}<tr><td colspan="6">Noch nichts geplant.</td></tr>{{end}}
 </table>
@@ -535,6 +559,7 @@
     <div class="f"><label for="ke">Backups behalten</label><input id="ke" type="number" name="keep" min="1" max="100" value="7"><div class="hint">Zählt nur automatische Backups.</div></div>
   </div>
   <p><label class="inline"><input type="checkbox" name="day0" value="1" checked>Mo</label><label class="inline"><input type="checkbox" name="day1" value="1" checked>Di</label><label class="inline"><input type="checkbox" name="day2" value="1" checked>Mi</label><label class="inline"><input type="checkbox" name="day3" value="1" checked>Do</label><label class="inline"><input type="checkbox" name="day4" value="1" checked>Fr</label><label class="inline"><input type="checkbox" name="day5" value="1" checked>Sa</label><label class="inline"><input type="checkbox" name="day6" value="1" checked>So</label></p>
+  {{if .D.Game.Crowd.Say}}<p><label class="inline"><input type="checkbox" name="warn" value="1">Spieler 15, 5 und 1 Minute vorher im Spiel warnen</label></p>{{end}}
   <button class="p">Hinzufügen</button>
 </form>
 {{end}}
