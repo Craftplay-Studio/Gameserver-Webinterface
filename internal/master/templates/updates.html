@@ -1,7 +1,7 @@
 {{define "content"}}
 <h1>Updates</h1>
 {{if .D.Busy}}<div class="msg" data-wait>Der Master wird aktualisiert und startet dabei neu. Die Gameserver laufen weiter. Diese Seite zeigt das Ergebnis von selbst, meist in unter einer Minute.</div>
-{{else if .D.State}}{{if .D.State.Error}}<div class="msg err pre">Das letzte Update ({{unix .D.State.Time}}) ist fehlgeschlagen. {{.D.State.Error}}</div>{{end}}{{end}}
+{{else if .D.State}}{{if .D.State.Error}}<div class="msg err pre">Das letzte Update ({{unix .D.State.Time}}) ist fehlgeschlagen. {{.D.State.Error}}</div>{{else if .D.Done}}<div class="msg">Das Update auf {{.D.Version}} ist fertig, der Master ist wieder online. Als Nächstes sind die <a href="/admin/slaves">Slaves</a> dran.</div>{{end}}{{end}}
 <h2>Master</h2>
 <div class="box">
   <p style="margin-top:0">Installiert ist Version <strong>{{.D.Version}}</strong>. {{if .D.New}}<span class="st w">Neu: {{.D.Latest.Version}}</span>{{else if .D.Latest}}<span class="st ok">Aktuell</span>{{end}}</p>

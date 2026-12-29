@@ -1,7 +1,7 @@
 {{define "content"}}
 {{$base := printf "%s/server/%d" (prefix .Area) .D.ID}}
 <section class="hero" style="background-color:{{.D.Game.Color}}">{{with art .D.Game "hero"}}<img src="{{.}}" alt="">{{end}}
-  <div class="in"><div class="who">{{template "state" .D.Status}}<h1>{{.D.Name}}</h1><div>{{.D.Game.Name}}, <span class="mono">{{.D.Address}}</span></div></div>
+  <div class="in"><div class="who">{{template "state" .D.Status}}<h1>{{.D.Name}}</h1><div>{{.D.Game.Name}}, <span class="mono">{{.D.Address}}</span> · ID <span class="mono">{{.D.ID}}</span></div></div>
   {{if .D.Perm.Start}}
     {{if .D.Running}}
       <form class="inline" method="post" action="{{$base}}/restart"><button>Neu starten</button></form>

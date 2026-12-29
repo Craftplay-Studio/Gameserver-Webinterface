@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/proto"
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/release"
@@ -68,4 +69,27 @@ func TestUpdates(t *testing.T) {
 	}
 	_, _, b = a.post("/admin/updates")
 	want(t, b, "schon die neueste Version")
+}
+
+func TestSlaveBusy(t *testing.T) {
+	var u updates
+	running, done := &proto.Update{Running: true}, &proto.Update{Version: "1.1.0", Time: time.Now().Unix()}
+	step := func(name string, up bool, s *proto.Update, want bool) {
+		t.Helper()
+		if got := u.slaveBusy(1, up, s); got != want {
+			t.Errorf("%s: busy = %v", name, got)
+		}
+	}
+	step("away without an update", false, nil, false)
+	u.note(1)
+	step("just asked", true, nil, true)
+	step("downloading", true, running, true)
+	step("restarting", false, nil, true) // also after the page saw it running
+	step("back, being checked", true, running, true)
+	u.asked[1] = time.Now().Add(-time.Minute)
+	step("done", true, done, false)
+	step("away later", false, nil, false)
+	if !justDone(done, "1.1.0") || justDone(done, "1.2.0") || justDone(running, "") || justDone(nil, "") {
+		t.Error("justDone")
+	}
 }

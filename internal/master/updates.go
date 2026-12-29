@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -17,6 +18,8 @@ import (
 const (
 	checkEvery  = 6 * time.Hour
 	slaveUpdate = 3 * time.Minute // how long a slave may be away for an update
+	updateBegin = 5 * time.Second // until a slave surely reports its update
+	updateFresh = 5 * time.Minute // how long the result is news
 )
 
 // updates knows the installed and the newest version.
@@ -29,7 +32,7 @@ type updates struct {
 	latest  *release.Release
 	err     string
 	checked time.Time
-	asked   map[int64]time.Time // slaves that are updating
+	asked   map[int64]time.Time // when slaves were last known to be updating
 }
 
 func (u *updates) check(token string) error {
@@ -79,12 +82,31 @@ func (u *updates) running() bool {
 func (u *updates) slaveBusy(id int64, up bool, s *proto.Update) bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if up {
-		delete(u.asked, id)
-		return s != nil && s.Running
+	at := u.asked[id]
+	switch {
+	case !up:
+		return time.Since(at) < slaveUpdate
+	case s != nil && s.Running:
+		u.note(id)
+		return true
+	case time.Since(at) < updateBegin:
+		return true
 	}
-	at, ok := u.asked[id]
-	return ok && time.Since(at) < slaveUpdate
+	delete(u.asked, id)
+	return false
+}
+
+func (u *updates) note(id int64) {
+	if u.asked == nil {
+		u.asked = map[int64]time.Time{}
+	}
+	u.asked[id] = time.Now()
+}
+
+// justDone reports whether an update to the version that runs now ended a
+// moment ago.
+func justDone(s *proto.Update, version string) bool {
+	return s != nil && !s.Running && s.Error == "" && s.Version == version && time.Since(time.Unix(s.Time, 0)).Abs() < updateFresh
 }
 
 func (w *Web) updatesPage(rw http.ResponseWriter, _ *http.Request, s *session) {
@@ -95,7 +117,7 @@ func (w *Web) updatesPage(rw http.ResponseWriter, _ *http.Request, s *session) {
 	}
 	u.mu.Lock()
 	d := map[string]any{"Version": u.version, "Latest": u.latest, "Err": u.err, "Checked": u.checked, "State": state,
-		"Busy": state != nil && state.Running, "Possible": u.place.Possible(), "Token": u.token() != "",
+		"Busy": state != nil && state.Running, "Done": justDone(state, u.version), "Possible": u.place.Possible(), "Token": u.token() != "",
 		"New": u.latest != nil && release.Newer(u.latest.Version, u.version)}
 	u.mu.Unlock()
 	w.render(rw, s, "updates", page{Title: "Updates", Active: "updates", D: d})
@@ -103,19 +125,18 @@ func (w *Web) updatesPage(rw http.ResponseWriter, _ *http.Request, s *session) {
 
 // updateState tells the page when to load again.
 func (w *Web) updateState(rw http.ResponseWriter, _ *http.Request, _ *session) {
-	busy := w.updates.running()
-	if !busy {
+	out := map[string]any{"busy": true}
+	if !w.updates.running() {
 		rows, err := w.slaveRows(true)
 		if err != nil {
 			fatal(rw, err)
 			return
 		}
-		for _, r := range rows {
-			busy = w.updates.slaveBusy(r.ID, r.Up, r.Info.Update) || busy
-		}
+		v := w.slaveVersions(rows)
+		out["busy"], out["online"] = v["Busy"], v["Online"]
 	}
 	rw.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(rw).Encode(map[string]bool{"busy": busy})
+	_ = json.NewEncoder(rw).Encode(out)
 }
 
 func (w *Web) checkUpdate(rw http.ResponseWriter, r *http.Request, s *session) {
@@ -172,6 +193,7 @@ type versionRow struct {
 	New       string // newer version for this slave
 	Failed    string
 	Busy      bool
+	Done      bool
 	CanUpdate bool
 	Manual    bool
 }
@@ -180,8 +202,10 @@ func (w *Web) slaveVersions(rows []slaveRow) map[string]any {
 	u := &w.updates
 	latest, old, busy := u.newest(), u.masterOld(), false
 	out := make([]versionRow, len(rows))
+	online := "" // the page loads again when this changes
 	for i, r := range rows {
-		v := versionRow{slaveRow: r, Busy: u.slaveBusy(r.ID, r.Up, r.Info.Update)}
+		v := versionRow{slaveRow: r, Busy: u.slaveBusy(r.ID, r.Up, r.Info.Update), Done: r.Up && justDone(r.Info.Update, r.Info.Version)}
+		online += fmt.Sprintf("%d %t %t %s,", r.ID, r.Up, v.Busy, r.Info.Version)
 		busy = busy || v.Busy
 		if r.Up && release.Newer(latest, r.Info.Version) {
 			v.New = latest
@@ -193,7 +217,7 @@ func (w *Web) slaveVersions(rows []slaveRow) map[string]any {
 		}
 		out[i] = v
 	}
-	return map[string]any{"Rows": out, "New": latest, "MasterOld": old, "Busy": busy}
+	return map[string]any{"Rows": out, "New": latest, "MasterOld": old, "Busy": busy, "Online": online}
 }
 
 func (w *Web) updateSlave(rw http.ResponseWriter, r *http.Request, s *session) {
@@ -214,10 +238,7 @@ func (w *Web) updateSlave(rw http.ResponseWriter, r *http.Request, s *session) {
 	}
 	if err == nil {
 		u.mu.Lock()
-		if u.asked == nil {
-			u.asked = map[int64]time.Time{}
-		}
-		u.asked[id] = time.Now()
+		u.note(id)
 		u.mu.Unlock()
 		w.store.Audit(s.who(), "Update von Slave "+sl.Name+" auf Version "+u.newest()+" gestartet")
 	}

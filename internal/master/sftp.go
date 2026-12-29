@@ -183,7 +183,7 @@ func (w *Web) sftpData(u User) (sftpData, error) {
 		p.Fingerprint, p.Old = state.Fingerprint, state.Fingerprint != "" && !state.Own
 		for _, v := range servers {
 			if v.SlaveID == sl.ID && w.store.mayFiles(u, v.ID) {
-				p.Servers = append(p.Servers, v.Name)
+				p.Servers = append(p.Servers, fmt.Sprintf("%s (%d)", v.Name, v.ID))
 			}
 		}
 		if len(p.Servers) > 0 {

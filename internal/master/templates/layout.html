@@ -64,6 +64,6 @@
 {{define "cover"}}<span class="cover" style="background-color:{{.Color}}"><b>{{.Name}}</b>{{with art . "card"}}<img src="{{.}}" alt="" loading="lazy">{{end}}</span>{{end}}
 {{define "icon"}}<span class="g" style="background-color:{{.Color}}">{{.Short}}{{with art . "card"}}<img src="{{.}}" alt="" loading="lazy">{{end}}</span>{{end}}
 {{define "card"}}<div class="im">{{template "cover" .Game}}{{template "state" .Status}}</div>
-  <div class="bd"><h3>{{.Name}}</h3><div class="hint">{{.Game.Name}}</div>
+  <div class="bd"><h3>{{.Name}}</h3><div class="hint">{{.Game.Name}} · ID <span class="mono">{{.ID}}</span></div>
     <div class="ft"><span>{{if .Running}}{{.PlayersText}} Spieler{{else}}<span class="mono">{{.Address}}</span>{{end}}</span><span class="hint">{{if .Status.MemMB}}RAM {{gb1 .Status.MemMB}} von {{gb .RAMMB}} GB{{else}}{{gb .RAMMB}} GB RAM{{end}}</span></div>
     <div class="bar"><i style="width:{{if .Status.Progress}}{{.Status.Progress}}{{else}}{{pct .Status.MemMB .RAMMB}}{{end}}%"></i></div></div>{{end}}

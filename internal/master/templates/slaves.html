@@ -2,11 +2,11 @@
 <div class="row" style="margin-bottom:12px"><h1>Slaves</h1><span class="right"></span><a class="btn p" href="/admin/slaves/new">+ Slave hinzufügen</a></div>
 {{if and .D.New .D.MasterOld}}<div class="msg warn">Version {{.D.New}} ist da. Aktualisiere zuerst den Master unter <a href="/admin/updates">Updates</a>, danach die Slaves.</div>{{end}}
 {{if .D.Busy}}<div class="msg" data-wait>Ein Slave wird aktualisiert. Die Gameserver laufen weiter. Diese Seite zeigt das Ergebnis von selbst.</div>{{end}}
-<div class="box flush">
+<div class="box flush" data-online="{{.D.Online}}">
 <table>
   <tr><th>Name</th><th>Adresse</th><th>Status</th><th>Server</th><th>Arbeitsspeicher</th><th></th></tr>
   {{range .D.Rows}}
-  <tr><td><strong>{{.Name}}</strong></td><td class="mono">{{.Host}}:{{.Port}}</td><td>{{if .Up}}<span class="st ok">Verbunden</span> <span class="hint">Version {{.Info.Version}}</span>{{if .Busy}} <span class="st w">Wird aktualisiert</span>{{else if .New}} <span class="st w">Neu: {{.New}}</span>{{end}}{{if not .Info.Sandbox}} <span class="st w">Ohne Abschottung</span>{{end}}{{else}}<span class="st bad">{{if .Busy}}Startet neu{{else}}Nicht erreichbar{{end}}</span>{{end}}{{if .Failed}}<div class="hint pre">Letztes Update fehlgeschlagen: {{.Failed}}</div>{{end}}{{if .Manual}}<div class="hint">Dieses Update geht noch von Hand: gsw-slave update DATEI</div>{{end}}</td><td>{{.Servers}}</td>
+  <tr><td><strong>{{.Name}}</strong></td><td class="mono">{{.Host}}:{{.Port}}</td><td>{{if .Up}}<span class="st ok">Verbunden</span> <span class="hint">Version {{.Info.Version}}</span>{{if .Busy}} <span class="st w">Wird aktualisiert</span>{{else if .New}} <span class="st w">Neu: {{.New}}</span>{{else if .Done}} <span class="st ok">Aktualisiert</span>{{end}}{{else}}<span class="st bad">{{if .Busy}}Startet neu{{else}}Nicht erreichbar{{end}}</span>{{end}}{{if .Failed}}<div class="hint pre">Letztes Update fehlgeschlagen: {{.Failed}}</div>{{end}}{{if .Manual}}<div class="hint">Dieses Update geht noch von Hand: gsw-slave update DATEI</div>{{end}}</td><td>{{.Servers}}</td>
     <td><div class="bar"><i style="width:{{pct .UsedMB .MaxMB}}%"></i></div><div class="hint">{{gb .UsedMB}} von {{gb .MaxMB}} GB vergeben</div></td><td><div class="row">{{if .CanUpdate}}<form method="post" action="/admin/slaves/{{.ID}}/update"><button class="p">Aktualisieren</button></form>{{end}}<a class="btn" href="/admin/slaves/{{.ID}}">Bearbeiten</a></div></td></tr>
   {{else}}<tr><td colspan="6">Noch kein Slave.</td></tr>{{end}}
 </table>

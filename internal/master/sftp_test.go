@@ -110,7 +110,7 @@ func TestSFTPAccess(t *testing.T) {
 	want(t, b, "Dein SFTP-Zugang ist eingeschaltet.")
 	web.syncSFTP()
 	_, _, b = user.get("/password")
-	for _, s := range []string{"panel.example.de</dd>", free, "SHA256:", "Valguero"} { // the slave is 127.0.0.1
+	for _, s := range []string{"panel.example.de</dd>", free, "SHA256:", "Valguero (1001)"} { // the slave is 127.0.0.1
 		want(t, b, s)
 	}
 	if strings.Contains(b, pw) || strings.Contains(b, "The Island") {

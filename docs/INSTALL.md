@@ -1,7 +1,7 @@
 # Installation auf Ubuntu 24.04
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.23.1-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.23.2-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
@@ -18,8 +18,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.23.1-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.23.1-linux-amd64.tar.gz && cd gsw-0.23.1
+    scp gsw-0.23.2-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.23.2-linux-amd64.tar.gz && cd gsw-0.23.2
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -182,9 +182,9 @@ Zugriffsschlüssel, der nur lesen darf. Wie du ihn anlegst, steht dann unter „
 **Eine neue Version veröffentlichen:**
 
 1. Auf GitHub im Repository rechts auf „Releases“ und dann auf „Draft a new release“ klicken.
-2. Bei „Tag“ die Version als neuen Tag anlegen, zum Beispiel `v0.23.1`.
+2. Bei „Tag“ die Version als neuen Tag anlegen, zum Beispiel `v0.23.2`.
 3. In die Beschreibung schreiben, was neu ist. Der Text steht dann auch im Webinterface.
-4. Die Datei `gsw-0.23.1-linux-amd64.tar.gz` anhängen. Der Name muss so bleiben, daraus liest der Master die Version.
+4. Die Datei `gsw-0.23.2-linux-amd64.tar.gz` anhängen. Der Name muss so bleiben, daraus liest der Master die Version.
 5. „Publish release“ klicken. Entwürfe und „Pre-releases“ zählen nicht.
 
 **Installieren:** Der Master sieht alle 6 Stunden nach, „Jetzt nachsehen“ geht sofort. Zuerst unter „Updates“ den Master
@@ -206,7 +206,7 @@ ein Update im Webinterface ab, solange er installiert oder sichert. Auf der Kons
 
 **Von einer Version vor 0.20.0** geht es noch einmal auf dem alten Weg:
 
-    tar xzf gsw-0.23.1-linux-amd64.tar.gz && cd gsw-0.23.1
+    tar xzf gsw-0.23.2-linux-amd64.tar.gz && cd gsw-0.23.2
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 
