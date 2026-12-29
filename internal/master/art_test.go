@@ -73,17 +73,17 @@ func TestArt(t *testing.T) {
 	if _, err := a.file(cs, artCard); err == nil {
 		t.Error("a game without pictures must be an error")
 	}
-	mc, _ := games.ByID("vintage")
+	mc, _ := games.ByID("custom")
 	if a.url(mc, artCard) != "" || a.url(ark, artCard) != "/art/ark/card" {
 		t.Error("addresses", a.url(mc, artCard), a.url(ark, artCard))
 	}
-	if err := a.save(a.own("vintage"), jpg(10, 10)); err != nil {
+	if err := a.save(a.own("custom"), jpg(10, 10)); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(a.url(mc, artCard), "/art/vintage/card?v=") {
+	if !strings.HasPrefix(a.url(mc, artCard), "/art/custom/card?v=") {
 		t.Error("own picture", a.url(mc, artCard))
 	}
-	if p, err := a.file(mc, artHero); err != nil || p != a.own("vintage") {
+	if p, err := a.file(mc, artHero); err != nil || p != a.own("custom") {
 		t.Error(p, err)
 	}
 	if checkImage([]byte("<svg/>")) == nil {
@@ -140,7 +140,7 @@ func TestOwnPicture(t *testing.T) {
 	if code, _, body := a.get("/art/vintage/hero"); code != http.StatusOK || body != string(jpg(40, 20)) {
 		t.Error("own picture", code)
 	}
-	if _, _, b := a.post("/admin/games/vintage", "remove", "1"); !strings.Contains(b, "ist entfernt") || strings.Contains(b, "/art/vintage") {
+	if _, _, b := a.post("/admin/games/vintage", "remove", "1"); !strings.Contains(b, "ist entfernt") || strings.Contains(b, "/art/vintage/card?v=") {
 		t.Error("the picture must be gone")
 	}
 }

@@ -151,31 +151,6 @@ func (a *Agent) controllerState(id int64, st *proto.TrackExtrasState) {
 	st.Log = tail(filepath.Join(a.logDir(id), controllerLog), 60)
 }
 
-var ownPlugin = regexp.MustCompile(`^[A-Za-z0-9_.-]+\.php$`)
-
-// pluginsOf adds the plugins that the owner uploaded.
-func (a *Agent) pluginsOf(id int64, c *controller) []proto.TrackSwitch {
-	out := slices.Clone(c.switches)
-	if c.name != "xaseco" {
-		return out
-	}
-	original, _ := fs.ReadDir(os.DirFS(a.toolDir(toolXaseco)), "plugins")
-	known := map[string]bool{}
-	for _, e := range original {
-		known[e.Name()] = true
-	}
-	if len(known) == 0 {
-		return out
-	}
-	have, _ := fs.ReadDir(os.DirFS(a.serverDir(id)), controllerDir+"/xaseco/plugins")
-	for _, e := range have {
-		if e.Type().IsRegular() && !known[e.Name()] && ownPlugin.MatchString(e.Name()) {
-			out = append(out, proto.TrackSwitch{ID: e.Name(), Label: "Eigenes Plugin: " + e.Name()})
-		}
-	}
-	return out
-}
-
 func (a *Agent) setController(w http.ResponseWriter, r *http.Request, id int64) {
 	var req proto.TrackController
 	if !decode(w, r, &req) {
@@ -501,7 +476,14 @@ func configureTrakman(a *Agent, id int64, c controllerConfig, x proto.TrackExtra
 	if err := a.putFile(id, controllerDir+"/trakman/.env", env.String()); err != nil {
 		return err
 	}
+	imports := ""
 	for _, s := range c.switches {
+		if s.Own {
+			if on := switchOn(x, s); on {
+				imports += "\n" + a.importTrakman(id, s.ID)
+			}
+			continue
+		}
 		on := switchOn(x, s) && (s.ID != "dedimania" || x.Dedimania != "")
 		if err := a.editFile(id, "trakman/built/plugins/"+s.ID+"/Config.js", func(t string) string {
 			return trakmanEnabled.ReplaceAllString(t, "${1}"+strconv.FormatBool(on))
@@ -509,7 +491,10 @@ func configureTrakman(a *Agent, id int64, c controllerConfig, x proto.TrackExtra
 			return err
 		}
 	}
-	return nil
+	return a.editFile(id, "trakman/built/Plugins.js", func(t string) string {
+		t, _, _ = strings.Cut(t, ownImports)
+		return strings.TrimRight(t, "\n") + "\n" + ownImports + imports + "\n"
+	})
 }
 
 func runTrakman(a *Agent, _ int64) (argv, env []string) {
@@ -555,6 +540,9 @@ func configureXaseco(a *Agent, id int64, c controllerConfig, x proto.TrackExtras
 	off := map[string]bool{"chat.dedimania.php": !dedi, "plugin.dedimania.php": !dedi}
 	plugins := slices.Clone(xasecoBase)
 	for _, s := range c.switches[1:] {
+		if s.Own && !ownPHP.MatchString(s.ID) {
+			continue
+		}
 		off[s.ID] = !switchOn(x, s)
 		if !slices.Contains(plugins, s.ID) {
 			plugins = append(plugins, s.ID)
@@ -583,6 +571,7 @@ func configureXaseco(a *Agent, id int64, c controllerConfig, x proto.TrackExtras
 			s = tag(s, "masterserver_account", "password", attr(x.Dedimania))
 			return tag(s, "masterserver_account", "nation", "GER")
 		}),
+		a.putFile(id, controllerDir+"/xaseco/"+oldPHPFile, oldPHP),
 		a.putFile(id, controllerDir+"/xaseco/plugins.xml", xml+"</aseco_plugins>\n"))
 }
 
@@ -592,7 +581,7 @@ func runXaseco(a *Agent, id int64) (argv, env []string) {
 	for _, e := range []string{"mysqlnd", "mysqli", "xml", "dom", "simplexml", "mbstring", "curl", "iconv", "ctype", "posix", "fileinfo", "tokenizer", "exif", "sockets"} {
 		argv = append(argv, "-d", "extension="+e)
 	}
-	argv = append(argv, "-d", "mysqli.default_socket="+filepath.Join(a.logDir(id), mariaSocket), "-d", "memory_limit=256M", "-d", "date.timezone="+localZone(), "aseco.php", "TMF")
+	argv = append(argv, "-d", "mysqli.default_socket="+filepath.Join(a.logDir(id), mariaSocket), "-d", "memory_limit=256M", "-d", "date.timezone="+localZone(), "-d", "auto_prepend_file="+oldPHPFile, "aseco.php", "TMF")
 	return argv, []string{a.libraries(toolPHP), "PATH=/usr/bin:/bin"}
 }
 
@@ -626,33 +615,31 @@ BLACKLIST_FILE = {'default': 'blacklist.txt'}
 GUESTLIST_FILE = {'default': 'guestlist.txt'}
 STORAGE = {'default': {'DRIVER': 'pyplanet.core.storage.drivers.local.LocalDriver', 'OPTIONS': {}}}
 SONGS = {'default': []}
-APPS = {'default': ['pyplanet.apps.contrib.' + a for a in _g['apps']]}
+APPS = {'default': ['gsw.webinterface'] + ['pyplanet.apps.contrib.' + a for a in _g['apps']] + _g['own']}
 try:
 	from .eigene import *
 except ImportError:
 	pass
 `
 
-const pyplanetStart = `import os, sys
-os.environ['PYPLANET_SETTINGS_METHOD'] = 'python'
-os.environ['PYPLANET_SETTINGS_MODULE'] = 'settings'
-if __name__ == '__main__':
-	sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-	from pyplanet.core.management import execute_from_command_line
-	execute_from_command_line(sys.argv)
-`
-
 func configurePyplanet(a *Agent, id int64, c controllerConfig, x proto.TrackExtras) error {
-	apps := []string{"admin", "players"}
+	apps, own := []string{"admin", "players"}, []string{}
+	entries := a.ownPlugins(id, "pyplanet")
 	for _, s := range c.switches {
-		if switchOn(x, s) {
+		if !switchOn(x, s) {
+			continue
+		}
+		if !s.Own {
 			apps = append(apps, s.ID)
+		} else if e := entries[s.ID].Entry; pythonEntry.MatchString(e) {
+			own = append(own, e)
 		}
 	}
 	b, _ := json.Marshal(map[string]any{"owners": append([]string{}, x.Admins...), "user": databaseUser, "database": c.database, "password": c.password, "port": c.port,
-		"socket": filepath.Join(c.sockets, mariaSocket), "apps": apps})
+		"socket": filepath.Join(c.sockets, mariaSocket), "apps": apps, "own": own})
 	const dir = controllerDir + "/pyplanet/"
-	return errors.Join(a.putFile(id, dir+"gsw.json", string(b)), a.putFile(id, dir+"settings/__init__.py", pyplanetSettings), a.putFile(id, dir+"manage.py", pyplanetStart))
+	return errors.Join(a.putFile(id, dir+"gsw.json", string(b)), a.putFile(id, dir+"settings/__init__.py", pyplanetSettings), a.putFile(id, dir+"manage.py", pyplanetStart),
+		a.putFile(id, dir+"gsw/webinterface/__init__.py", pyplanetWeb))
 }
 
 func runPyplanet(a *Agent, _ int64) (argv, env []string) {

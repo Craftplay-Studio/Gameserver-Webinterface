@@ -36,4 +36,27 @@
     field.addEventListener("input", function () { draw(field, view); });
     draw(field, view);
   });
+
+  // A suggestion fills the first empty button.
+  document.querySelectorAll("[data-idea]").forEach(function (idea) {
+    idea.addEventListener("click", function () {
+      var full = document.getElementById("ideafull"), row = null;
+      document.querySelectorAll(".tmbutton").forEach(function (r) {
+        var used = ["label", "icon", "link", "window", "action"].some(function (n) { return r.querySelector("[name^=" + n + "]").value; });
+        if (!row && !used) row = r;
+      });
+      full.hidden = !!row;
+      if (!row) return;
+      ["label", "link", "window", "action", "color"].forEach(function (n) {
+        var field = row.querySelector("[name^=" + n + "]:not([type=checkbox])");
+        field.value = idea.dataset[n];
+        field.dispatchEvent(new Event("input"));
+      });
+      row.querySelector("[name^=colored]").checked = true;
+      row.scrollIntoView({ block: "center" });
+      var first = row.querySelector(idea.dataset.fill ? "[name^=link]" : "[name^=label]");
+      first.focus();
+      first.select();
+    });
+  });
 })();

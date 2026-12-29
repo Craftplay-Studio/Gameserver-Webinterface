@@ -26,6 +26,10 @@ import (
 // trackHead is what a map tells about itself at its beginning.
 type trackHead struct {
 	Type  string `xml:"type,attr"`
+	Title string `xml:"title,attr"`
+	Desc  struct {
+		Envir string `xml:"envir,attr"`
+	} `xml:"desc"`
 	Ident struct {
 		UID    string `xml:"uid,attr"`
 		Name   string `xml:"name,attr"`
@@ -57,6 +61,73 @@ func readTrackHead(root *os.Root, name string) (h trackHead, err error) {
 	return h, nil
 }
 
+// trackRules is what a server can play.
+type trackRules struct {
+	forever bool
+	united  bool // all environments, not only the stadium
+}
+
+func (a *Agent) trackRules(id int64, source string) trackRules {
+	r := trackRules{forever: source == proto.SourceForever}
+	if s, err := readText(a.serverDir(id), "GameData/Config/gsw.txt"); r.forever && err == nil {
+		mask, _ := settings.Get(settings.Elem, s, "system_config>packmask")
+		r.united = mask == "united"
+	}
+	return r
+}
+
+// maxForeverTrack is a limit of the old game for maps that are played online.
+const maxForeverTrack = 256 << 10
+
+// check says why a map does not fit to the server.
+func (r trackRules) check(root *os.Root, name string) error {
+	h, err := readTrackHead(root, name)
+	if err != nil {
+		return err
+	}
+	game := ""
+	switch {
+	case h.Type == "challenge":
+		game = "Trackmania Nations Forever oder United Forever"
+	case h.Type != "map":
+		return errors.New("das ist keine Map")
+	case strings.Contains(h.Title, "@"): // the names of the titles of ManiaPlanet
+		game = "ManiaPlanet (Trackmania²)"
+	default:
+		game = "das neue Trackmania (2020)"
+	}
+	if !r.forever {
+		// Maps of the stadium in ManiaPlanet are left to the game.
+		if h.Type == "challenge" || strings.Contains(h.Title, "@") && h.Desc.Envir != "Stadium" {
+			return errors.New("ist eine Map für " + game)
+		}
+		return nil
+	}
+	if h.Type != "challenge" {
+		return errors.New("ist eine Map für " + game + ", nicht für Nations Forever oder United Forever")
+	}
+	if e := h.Desc.Envir; e != "" && e != "Stadium" && !r.united {
+		return fmt.Errorf("ist eine Map für United Forever (Umgebung %s), dieser Server ist auf Nations Forever eingestellt", e)
+	}
+	if st, err := root.Stat(name); err == nil && st.Size() >= maxForeverTrack {
+		return fmt.Errorf("passt zum Spiel, ist aber mit %d KB zu groß. Online nimmt es nur Maps unter 256 KB", (st.Size()+1023)/1024)
+	}
+	return nil
+}
+
+// unfit lists the uploaded maps that the server cannot play.
+func (r trackRules) unfit(root *os.Root, files []string) map[string]string {
+	out := map[string]string{}
+	for _, f := range files {
+		if strings.HasPrefix(f, proto.TrackFolder+"/") {
+			if err := r.check(root, filepath.FromSlash(f)); err != nil {
+				out[f] = err.Error()
+			}
+		}
+	}
+	return out
+}
+
 func (h trackHead) entry(file string, forever bool) proto.TrackMap {
 	m := proto.TrackMap{File: file, Name: cmp.Or(trackName(h.Ident.Name), path.Base(file)), Author: trackName(h.Ident.Author), Gold: h.Times.Gold}
 	if len(h.Ident.Author) == 22 && !forever { // the number of an account
@@ -77,13 +148,14 @@ var (
 type trackPlaylist struct {
 	dir, file, text string
 	source          string
+	rules           trackRules
 	root            *os.Root // the folder of all maps
 }
 
 func (p *trackPlaylist) forever() bool { return p.source == proto.SourceForever }
 
 func (a *Agent) openPlaylist(id int64, source string) (*trackPlaylist, error) {
-	p := &trackPlaylist{dir: a.serverDir(id), file: proto.TrackMaps(source) + "/" + trackList, source: source}
+	p := &trackPlaylist{dir: a.serverDir(id), file: proto.TrackMaps(source) + "/" + trackList, source: source, rules: a.trackRules(id, source)}
 	p.text, _ = readConfig(p.dir, p.file)
 	server, err := os.OpenRoot(p.dir)
 	if err != nil {
@@ -207,14 +279,9 @@ func (p *trackPlaylist) add(files []string) (skipped []string, err error) {
 		if f, err = cleanTrack(f); err != nil {
 			return nil, err
 		}
-		h, err := readTrackHead(p.root, f)
-		switch {
-		case err != nil:
-		case h.Type == "challenge" && !p.forever():
-			err = errors.New("ist eine Map für ein älteres Trackmania")
-		case h.Type == "map" && p.forever():
-			err = errors.New("ist eine Map für das neue Trackmania")
-		case uids[h.Ident.UID]:
+		h, _ := readTrackHead(p.root, f)
+		err := p.rules.check(p.root, f)
+		if err == nil && uids[h.Ident.UID] {
 			err = errKnownTrack
 		}
 		if err != nil {

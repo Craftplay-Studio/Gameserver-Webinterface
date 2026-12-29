@@ -1,5 +1,10 @@
 package games
 
+import (
+	"strconv"
+	"strings"
+)
+
 // storeApps are the games in the Steam shop, by template. Servers have App-IDs
 // of their own, and those come without pictures.
 var storeApps = map[string]int{
@@ -152,13 +157,72 @@ var storeApps = map[string]int{
 
 // StoreApp returns the App-ID of the game in the Steam shop, or 0 for a game
 // that is not sold there.
-func (t Template) StoreApp() int { return storeApps[t.ID] }
+func (t Template) StoreApp() int {
+	if t.ID != "" && t.ID == catalogID(t.AppID) {
+		return t.AppID
+	}
+	return storeApps[t.ID]
+}
+
+// Games without a template, whose server has the App-ID of the game itself.
+var catalogPictures = []int{1058020, 2210, 6020, 6030}
+
+func catalogID(app int) string { return "app-" + strconv.Itoa(app) }
+
+// Pictured returns what is needed to show a picture: a template, or a game that
+// is only in the list of known servers.
+func Pictured(id string) (Template, bool) {
+	for _, app := range catalogPictures {
+		if id == catalogID(app) {
+			return Template{ID: id, AppID: app, Name: "App-ID " + strconv.Itoa(app)}, true
+		}
+	}
+	return ByID(id)
+}
+
+// Picture returns the game of an entry for its picture.
+func (e Entry) Picture() Template {
+	t, ok := Pictured(catalogID(e.AppID))
+	if !ok {
+		t = Template{}
+	}
+	t.Name = e.Name
+	return t
+}
 
 // sitePictures are pictures from the maker, for games that Steam does not sell:
 // one with the logo and one for wide places.
 var sitePictures = map[string][2]string{
 	"minecraft": minecraftPictures, "paper": minecraftPictures, "bedrock": minecraftPictures,
 	"ts3": teamSpeakPictures, "ts6": teamSpeakPictures,
+	"titans": {pressTitans + "PathofTitans_Logo_1920x1080.jpg", pressTitans + "PathofTitans_AllosaurusEatsStyracosaurus_1920x1080.jpg"},
+	// Only a logo, the wide picture is behind it.
+	"vintage": {"https://media.vintagestory.at/monthly_2018_02/gamelogo-vintagestory-banner.png.05569bcb37e8009e6c751d354a4dd033.png", modDB + "games/1/55/54959/2018-03-22_09-23-08.jpg"},
+	"hytale":  {"https://upload.wikimedia.org/wikipedia/en/b/ba/Hytale_logo.png", modDB + "games/1/70/69225/12.jpg"},
+	// Pictures from the game. The name is written on them.
+	"bf1942": same("games/1/1/41/profile1.jpg"), "bfv": same("games/1/1/77/battlefield-vietnam-c.jpg"), "bf2": same("games/1/1/109/Battlefield_2_PC_Image_3.jpg"),
+	"luanti": same("games/1/16/15076/20110618_farmesh5-480x360.png"),
+	"ahl":    same("mods/1/14/13391/d.jpg"), "ts": same("mods/1/1/144/22763.jpg"), "ns": same("mods/1/1/47/22757.jpg"),
+	"bb": same("mods/1/5/4064/brainbread_heaven_gate3.jpg"), "sfc": same("mods/1/5/4747/51344.jpg"), "zmr": same("mods/1/34/33795/kink_1.png"),
+}
+
+const (
+	modDB       = "https://media.moddb.com/images/"
+	pressTitans = "https://presskit.alderongames.com/path-of-titans/images/Wallpapers%20-%20Horizontal/"
+)
+
+func same(p string) [2]string { return [2]string{modDB + p, modDB + p} }
+
+// PictureKind is "logo" if the picture is only a logo, "plain" if the name is
+// not on it, and empty for all others.
+func (t Template) PictureKind() string {
+	switch p := sitePictures[t.ID]; {
+	case t.ID == "vintage" || t.ID == "hytale":
+		return "logo"
+	case p[0] == p[1] && strings.HasPrefix(p[0], modDB):
+		return "plain"
+	}
+	return ""
 }
 
 var minecraftPictures = [2]string{

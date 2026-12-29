@@ -4,7 +4,7 @@
 <p class="row"><a class="btn {{if eq .D.F ""}}p{{end}}" href="?q={{.D.Q}}">Alle</a><a class="btn {{if eq .D.F "template"}}p{{end}}" href="?f=template&q={{.D.Q}}">Mit Vorlage</a><a class="btn {{if eq .D.F "account"}}p{{end}}" href="?f=account&q={{.D.Q}}">Steam-Account nötig</a></p>
 <div class="cards games">
 {{range .D.Games}}<div class="card">
-  <div class="im">{{if .Template}}{{template "cover" .Game}}{{else}}<span class="cover"><b>{{.Name}}</b></span>{{end}}</div>
+  <div class="im">{{if .Template}}{{template "cover" .Game}}{{else}}<span class="cover"><b>{{.Name}}</b>{{with art .Entry.Picture "card"}}<img src="{{.}}" alt="" loading="lazy">{{end}}</span>{{end}}</div>
   <div class="bd"><h3>{{.Name}}</h3><div class="hint">{{if .AppID}}App-ID {{.AppID}}{{else}}Nicht über Steam{{end}}{{if .Account}}, Steam-Account nötig{{end}}{{if not .Template}}, noch keine Vorlage{{end}}{{if .Servers}}, {{.Servers}} Server{{end}}</div>
     <div class="row"><a class="btn" href="/admin/servers/new?{{if .Template}}game={{.Template}}{{else}}game=custom&appid={{.AppID}}{{end}}">Server erstellen</a>{{if .Template}}<a class="hint" href="/admin/games/{{.Template}}" aria-label="Bild für {{.Name}} ändern">Bild ändern</a>{{end}}</div></div>
 </div>

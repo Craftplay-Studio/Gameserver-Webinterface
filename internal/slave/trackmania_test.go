@@ -215,3 +215,42 @@ func TestTrackPlaylist(t *testing.T) {
 		}
 	}
 }
+
+func TestTrackRules(t *testing.T) {
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	head := func(kind, title, envir string) string {
+		return "GBX\x06\x00<header type=\"" + kind + "\" title=\"" + title + "\"><ident uid=\"u\" name=\"n\" author=\"a\"/><desc envir=\"" + envir + "\"/></header>\x00"
+	}
+	stadium := head("challenge", "", "Stadium")
+	nations, united, modern := trackRules{forever: true}, trackRules{forever: true, united: true}, trackRules{}
+	for _, c := range []struct {
+		r       trackRules
+		content string
+		want    string // part of the reason, nothing if the map fits
+	}{
+		{nations, stadium, ""},
+		{united, stadium, ""},
+		{modern, stadium, "Nations Forever oder United Forever"},
+		{nations, head("challenge", "", "Island"), "United Forever (Umgebung Island)"},
+		{united, head("challenge", "", "Island"), ""},
+		{nations, head("map", "TMStadium", "Stadium"), "(2020)"},
+		{nations, head("map", "TMCanyon@nadeo", "Canyon"), "ManiaPlanet"},
+		{modern, head("map", "TMStadium", "Stadium"), ""},
+		{modern, head("map", "TMCanyon@nadeo", "Canyon"), "ManiaPlanet"},
+		{nations, head("replay", "", ""), "keine Map"},
+		{nations, "x", "Map"},
+		{nations, stadium + strings.Repeat("x", maxForeverTrack-len(stadium)-1), ""},
+		{nations, stadium + strings.Repeat("x", maxForeverTrack-len(stadium)), "256 KB"},
+		{modern, head("map", "TMStadium", "Stadium") + strings.Repeat("x", maxForeverTrack), ""},
+	} {
+		_ = root.WriteFile("a.Gbx", []byte(c.content), 0o600)
+		err := c.r.check(root, "a.Gbx")
+		if (err == nil) != (c.want == "") || err != nil && !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%+v %.90q: %v, want %q", c.r, c.content, err, c.want)
+		}
+	}
+}

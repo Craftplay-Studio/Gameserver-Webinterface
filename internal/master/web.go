@@ -107,6 +107,7 @@ func NewWeb(s *Store, publicURL string) (*Web, error) {
 		"settings": func(active string) bool {
 			return slices.Contains([]string{"look", "status", "slaves", "email", "steam", "extras", "updates"}, active)
 		},
+		"cover":     func(t games.Template) string { return w.art.cover(t) },
 		"art":       func(t games.Template, kind string) string { return w.art.url(t, kind) },
 		"playerkey": playerKey,
 		"class":     stateClass, "state": stateText,

@@ -27,6 +27,7 @@ type TrackButton struct {
 	Color  string `json:"color,omitempty"`
 	Link   string `json:"link,omitempty"`
 	Window string `json:"window,omitempty"` // opens a window with this text instead
+	Action string `json:"action,omitempty"` // one of TrackActions, goes before the others
 }
 
 // TrackExtras is what the owner sets up. The slave keeps it in the server folder.
@@ -70,6 +71,7 @@ type TrackSwitch struct {
 	ID    string `json:"id"`
 	Label string `json:"label"`
 	On    bool   `json:"on"`
+	Own   bool   `json:"own,omitempty"` // uploaded, so it can be deleted
 }
 
 type TrackExtrasState struct {
@@ -89,6 +91,48 @@ type TrackExtrasState struct {
 type TrackController struct {
 	Name string `json:"name"` // trakman, xaseco or pyplanet
 }
+
+// ControllerFile is something that can be set up on its own: a file of the
+// controller, or an app of PyPlanet ("app:" and its name).
+type ControllerFile struct {
+	Path  string `json:"path"`
+	Label string `json:"label"`
+	Group string `json:"group"`
+}
+
+type ControllerItem struct {
+	ID      string   `json:"id"`
+	Section string   `json:"section,omitempty"`
+	Key     string   `json:"key"`
+	Value   string   `json:"value"`
+	Hint    string   `json:"hint,omitempty"`
+	Kind    string   `json:"kind"` // text, number or bool
+	Choices []string `json:"choices,omitempty"`
+}
+
+type ControllerConfig struct {
+	Files   []ControllerFile `json:"files"`
+	File    string           `json:"file,omitempty"`
+	Items   []ControllerItem `json:"items,omitempty"`
+	Problem string           `json:"problem,omitempty"`
+	Edit    string           `json:"edit,omitempty"` // path for the text editor
+}
+
+type ControllerSave struct {
+	File   string            `json:"file"`
+	Values map[string]string `json:"values"`
+}
+
+// ControllerUpload says what became of an uploaded plugin.
+type ControllerUpload struct {
+	Message string `json:"message"`
+}
+
+// MaxPlugin is the largest upload of a plugin.
+const MaxPlugin = 32 << 20
+
+// TrackActions are things a button can do without a link or a text.
+var TrackActions = []string{"records", "players", "maps", "online", "commands", "skip", "restart"}
 
 type TrackRecord struct {
 	Rank int    `json:"rank"`

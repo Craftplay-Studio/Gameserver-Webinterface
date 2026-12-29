@@ -362,15 +362,16 @@ func TrackMaps(source string) string {
 
 // TrackState is what a Trackmania server plays.
 type TrackState struct {
-	Current string        `json:"current"` // file of the map
-	Mode    string        `json:"mode"`
-	Next    string        `json:"next"` // mode from the next map on
-	Modes   []TrackMode   `json:"modes"`
-	Values  []TrackValue  `json:"values"`
-	Maps    []TrackMap    `json:"maps"`
-	Players []TrackPlayer `json:"players"`
-	Others  []string      `json:"others"`            // maps on the disk that are not played
-	Skipped []string      `json:"skipped,omitempty"` // maps that could not be added, with the reason
+	Current string            `json:"current"` // file of the map
+	Mode    string            `json:"mode"`
+	Next    string            `json:"next"` // mode from the next map on
+	Modes   []TrackMode       `json:"modes"`
+	Values  []TrackValue      `json:"values"`
+	Maps    []TrackMap        `json:"maps"`
+	Players []TrackPlayer     `json:"players"`
+	Others  []string          `json:"others"`            // maps on the disk that are not played
+	Skipped []string          `json:"skipped,omitempty"` // maps that could not be added, with the reason
+	Unfit   map[string]string `json:"unfit,omitempty"`   // uploaded maps that the server cannot play
 }
 
 type TrackMode struct {

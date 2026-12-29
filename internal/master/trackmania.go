@@ -175,12 +175,12 @@ func (w *Web) trackChange(r *http.Request, v serverRow) (string, error) {
 			}
 			a.Files = nil
 			for _, f := range s.Others {
-				if strings.HasPrefix(f, proto.TrackFolder+"/") {
+				if strings.HasPrefix(f, proto.TrackFolder+"/") && s.Unfit[f] == "" {
 					a.Files = append(a.Files, f)
 				}
 			}
 			if len(a.Files) == 0 {
-				return "Alle hochgeladenen Maps sind schon in der Liste.", nil
+				return "Alle hochgeladenen Maps, die zu diesem Spiel passen, sind schon in der Liste.", nil
 			}
 		} else if len(a.Files) == 0 {
 			return "", errors.New("Bitte mindestens eine Map ankreuzen.")

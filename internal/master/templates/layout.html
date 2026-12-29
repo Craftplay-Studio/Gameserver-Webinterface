@@ -58,8 +58,8 @@
 </body>
 </html>
 {{define "state"}}<span class="st {{class .}}">{{state .}}</span>{{end}}
-{{define "cover"}}<span class="cover" style="background-color:{{.Color}}"><b>{{.Name}}</b>{{with art . "card"}}<img src="{{.}}" alt="" loading="lazy">{{end}}</span>{{end}}
-{{define "icon"}}<span class="g" style="background-color:{{.Color}}">{{.Short}}{{with art . "card"}}<img src="{{.}}" alt="" loading="lazy">{{end}}</span>{{end}}
+{{define "cover"}}{{$kind := cover .}}<span class="cover {{$kind}}" style="background-color:{{.Color}}"><b>{{.Name}}</b>{{if eq $kind "logo"}}<img src="{{art . "hero"}}" alt="" loading="lazy">{{end}}{{with art . "card"}}<img src="{{.}}" alt="" loading="lazy">{{end}}</span>{{end}}
+{{define "icon"}}<span class="g" style="background-color:{{.Color}}">{{.Short}}{{with art . (or (and (eq (cover .) "logo") "hero") "card")}}<img src="{{.}}" alt="" loading="lazy">{{end}}</span>{{end}}
 {{define "servers"}}{{$base := prefix .Area}}
 {{if .D.Servers}}<div class="tools" hidden><input type="search" placeholder="Name, Spiel oder ID suchen" aria-label="Server suchen">
   <div class="chips"><button type="button" value="" aria-pressed="true">Alle<b></b></button><button type="button" value="running" aria-pressed="false">Läuft<b></b></button><button type="button" value="stopped" aria-pressed="false">Gestoppt<b></b></button><button type="button" value="error" aria-pressed="false">Fehler<b></b></button></div>

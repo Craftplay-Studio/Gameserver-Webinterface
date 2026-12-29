@@ -65,6 +65,7 @@ type trackSession struct {
 	cupOut    []string
 	onPodium  bool
 	musicSent string
+	lastVote  time.Time
 }
 
 func (a *Agent) trackSession(id int64) *trackSession {
@@ -159,6 +160,8 @@ func checkExtras(x *proto.TrackExtras) error {
 			return errors.New("Jeder Button braucht einen Text mit höchstens 60 Zeichen")
 		case !trackMedia(b.Icon, ".png", ".jpg", ".jpeg", ".dds"):
 			return fmt.Errorf("Das Symbol von „%s“ muss ein Bild sein (PNG, JPG oder DDS)", b.Label)
+		case b.Action != "" && !slices.Contains(proto.TrackActions, b.Action):
+			return fmt.Errorf("Die Aktion von „%s“ gibt es nicht", b.Label)
 		case b.Color != "" && !trackColor.MatchString(b.Color):
 			return fmt.Errorf("Die Farbe von „%s“ ist ungültig", b.Label)
 		case b.Link != "" && !trackLink(b.Link):
@@ -680,7 +683,14 @@ func (s *trackSession) clicked(login string, n int) error {
 	if n == trackClose {
 		return s.page(login, `<manialink id="gswwindow"></manialink>`)
 	}
-	if i := n - trackWindow; i >= 0 && i < len(s.x.Buttons) && s.x.Buttons[i].Window != "" {
+	i := n - trackWindow
+	if i < 0 || i >= len(s.x.Buttons) {
+		return nil
+	}
+	if b := s.x.Buttons[i]; b.Action != "" {
+		return s.act(login, b)
+	}
+	if s.x.Buttons[i].Window != "" {
 		return s.window(login, s.x.Buttons[i].Label, s.x.Buttons[i].Window)
 	}
 	return nil
@@ -914,7 +924,7 @@ func (s *trackSession) buttons() string {
 	for i, x := range all {
 		px, py := proto.TrackSpot(s.x.Place, i, len(all))
 		action := s.linkTo(x.Link, x.n)
-		if x.Window != "" && x.n >= 0 {
+		if (x.Window != "" || x.Action != "") && x.n >= 0 {
 			action = fmt.Sprintf(` action="%d"`, trackWindow+x.n)
 		}
 		fmt.Fprintf(&b, `<quad %s bgcolor="%s"%s/>`, s.place(px, py, 10, w, h), background(x.Color), action)

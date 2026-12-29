@@ -56,6 +56,9 @@ func (a *artStore) own(game string) string { return filepath.Join(a.dir, "eigen-
 // url is the address of the picture, or "" if the game has none. The version
 // changes with an own picture, because browsers keep the old one for a day.
 func (a *artStore) url(t games.Template, kind string) string {
+	if t.ID == "" {
+		return ""
+	}
 	if st, err := os.Stat(a.own(t.ID)); err == nil {
 		return fmt.Sprintf("/art/%s/%s?v=%d", t.ID, kind, st.ModTime().Unix())
 	}
@@ -63,6 +66,14 @@ func (a *artStore) url(t games.Template, kind string) string {
 		return ""
 	}
 	return "/art/" + t.ID + "/" + kind
+}
+
+// cover says how the picture is shown, see games.Template.PictureKind.
+func (a *artStore) cover(t games.Template) string {
+	if fileExists(a.own(t.ID)) {
+		return ""
+	}
+	return t.PictureKind()
 }
 
 func (a *artStore) file(t games.Template, kind string) (string, error) {
@@ -220,7 +231,7 @@ func (w *Web) artFile(rw http.ResponseWriter, r *http.Request) {
 		http.NotFound(rw, r)
 		return
 	}
-	t, ok := games.ByID(r.PathValue("game"))
+	t, ok := games.Pictured(r.PathValue("game"))
 	kind := r.PathValue("kind")
 	if !ok || (kind != artCard && kind != artHero) {
 		http.NotFound(rw, r)

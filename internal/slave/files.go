@@ -194,6 +194,12 @@ func (a *Agent) putContent(w http.ResponseWriter, r *http.Request, id int64) {
 			_ = root.Remove(tmp)
 			return err
 		}
+		if source := r.URL.Query().Get("track"); source != "" { // a map for this game?
+			if err := a.trackRules(id, source).check(root, tmp); err != nil {
+				_ = root.Remove(tmp)
+				return err
+			}
+		}
 		return root.Rename(tmp, p)
 	}()
 	if err != nil {

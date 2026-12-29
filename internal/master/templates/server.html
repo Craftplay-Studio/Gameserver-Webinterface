@@ -277,7 +277,7 @@
 {{if .Others}}
 <details><summary>Weitere Maps auf dem Server ({{len .Others}})</summary>
 <form method="post" action="{{$base}}/track" class="box"><input type="hidden" name="do" value="add">
-  {{range .Others}}<label class="inline"><input type="checkbox" name="map" value="{{.}}">{{.}}</label><br>{{end}}
+  {{$unfit := .Unfit}}{{range .Others}}{{$why := index $unfit .}}<label class="inline"><input type="checkbox" name="map" value="{{.}}" {{if $why}}disabled{{end}}>{{.}}</label>{{if $why}} <span class="hint">{{$why}}</span>{{end}}<br>{{end}}
   <p><button class="p">Ausgewählte hinzufügen</button> <button name="all" value="1">Alle aus „Eigene“ hinzufügen</button></p></form>
 </details>{{end}}
 
@@ -292,38 +292,80 @@
 {{end}}
 {{end}}{{end}}
 
-{{if eq .D.Tab "extras"}}{{$act := printf "%s/extras" $base}}{{with .D.Extras}}
+{{if eq .D.Tab "controller"}}{{$act := printf "%s/extras" $base}}{{$set := .D.Setup}}{{with .D.Extras}}{{$d := .}}
 {{if not .Choices}}<div class="box">Der Slave ist gerade nicht erreichbar.</div>{{else}}
-{{if .Problem}}<div class="msg warn">Das Spiel meldet: {{.Problem}}</div>{{end}}
-{{if and $.D.Running (not .Online)}}<div class="msg warn">Der Server startet noch oder hat noch keine Extras. Nach dem ersten Speichern dauert es ein paar Sekunden.</div>{{end}}
 <div class="box">
   <h2 style="margin-top:0">Controller im Spiel</h2>
   <p class="sub">Ein Controller speichert Rekorde und bringt Anzeigen und Chat-Befehle ins Spiel. Programme und Datenbank richtet der Slave von selbst ein. Es läuft immer nur einer, die Rekorde der anderen bleiben erhalten.</p>
   {{if .Missing}}<div class="msg warn">Auf diesem Slave fehlen die Programme für {{.Name}}. Bitte neu installieren, die Rekorde bleiben erhalten.</div>{{end}}
   <div class="cols">
-  {{$d := .}}{{range .Choices}}<div class="box"><b>{{.Name}}</b> {{if eq .ID $d.Controller}}<span class="st ok">Installiert</span>{{end}}<p class="hint">{{.Text}}</p>
+  {{range .Choices}}<div class="box"><b>{{.Name}}</b> {{if eq .ID $d.Controller}}<span class="st ok">Installiert</span>{{end}}<p class="hint">{{.Text}}</p>
     <form class="inline" method="post" action="{{$act}}"><input type="hidden" name="name" value="{{.ID}}"><button {{if ne .ID $d.Controller}}class="p"{{end}} name="part" value="controller" {{if $.D.Working}}disabled{{end}}>{{if eq .ID $d.Controller}}Neu installieren{{else}}Installieren{{end}}</button>
     {{if eq .ID $d.Controller}}<button class="r" name="part" value="remove" {{if $.D.Working}}disabled{{end}}>Entfernen</button>{{end}}</form></div>{{end}}
   </div>
-  {{if .Controller}}
-  <form method="post" action="{{$act}}">
-    <h2>Funktionen von {{.Name}}</h2>
-    <div class="cols">{{range $i, $p := .Plugins}}<div><input type="hidden" name="known" value="{{.ID}}"><label class="inline"><input type="checkbox" name="on" value="{{.ID}}" {{if .On}}checked{{end}}>{{.Label}}</label></div>{{end}}</div>
-    <div class="cols" style="margin-top:14px">
-      <div class="f"><label for="tadmins">Administratoren im Spiel (Logins, durch Komma getrennt)</label><input id="tadmins" name="admins" value="{{range $i, $a := .Admins}}{{if $i}}, {{end}}{{$a}}{{end}}" autocomplete="off">
-        <div class="hint">{{if .Forever}}Der Login ist der Anmeldename im Spiel, nicht der angezeigte Name.{{else}}Der Login steht im Tab „Maps und Modi“ bei den Spielern.{{end}}</div></div>
-      {{if .Forever}}<div class="f"><label for="tdedi">Code für Dedimania</label><input id="tdedi" name="dedimania" value="{{.Dedimania}}" autocomplete="off">
-        <div class="hint">Das ist der Community-Code des Server-Logins von der Player Page. Ohne ihn bleibt Dedimania aus.</div></div>{{end}}
-    </div>
-    {{if .NoLogin}}<p class="hint">Für Dedimania muss unter „Einstellungen“ ein Server-Login eingetragen sein.</p>{{end}}
-    {{if eq .Controller "xaseco"}}<p class="hint">Eigene Plugins: die PHP-Dateien in den Ordner <span class="mono">controller/xaseco/plugins</span> hochladen, danach erscheinen sie hier als Schalter. Zusätzliche XML-Dateien gehören nach <span class="mono">controller/xaseco</span>.</p>{{end}}
-    <button class="p" name="part" value="switches">Speichern</button>
-  </form>
   {{if .Log}}<details style="margin-top:14px"><summary>Protokoll von {{.Name}}</summary><pre class="con">{{range .Log}}{{.}}
 {{end}}</pre></details>{{end}}
-  {{end}}
+</div>
+{{if .Controller}}
+<form method="post" action="{{$act}}" class="box">
+  <h2 style="margin-top:0">Funktionen von {{.Name}}</h2>
+  <div class="cols">{{range $i, $p := .Plugins}}<div><input type="hidden" name="known" value="{{.ID}}"><label class="inline"><input type="checkbox" name="on" value="{{.ID}}" {{if .On}}checked{{end}}>{{.Label}}</label></div>{{end}}</div>
+  <div class="cols" style="margin-top:14px">
+    <div class="f"><label for="tadmins">Administratoren im Spiel (Logins, durch Komma getrennt)</label><input id="tadmins" name="admins" value="{{range $i, $a := .Admins}}{{if $i}}, {{end}}{{$a}}{{end}}" autocomplete="off">
+      <div class="hint">{{if .Forever}}Der Login ist der Anmeldename im Spiel, nicht der angezeigte Name.{{else}}Der Login steht im Tab „Maps und Modi“ bei den Spielern.{{end}}</div></div>
+    {{if .Forever}}<div class="f"><label for="tdedi">Code für Dedimania</label><input id="tdedi" name="dedimania" value="{{.Dedimania}}" autocomplete="off">
+      <div class="hint">Das ist der Community-Code des Server-Logins von der Player Page. Ohne ihn bleibt Dedimania aus.</div></div>{{end}}
+  </div>
+  {{if .NoLogin}}<p class="hint">Für Dedimania muss unter „Einstellungen“ ein Server-Login eingetragen sein.</p>{{end}}
+  <button class="p" name="part" value="switches">Speichern</button>
+</form>
+
+<div class="box">
+  <h2 style="margin-top:0">Eigene Plugins für {{.Name}}</h2>
+  <form method="post" action="{{$base}}/upload?plugin=1" enctype="multipart/form-data" class="row">
+    <input type="file" name="files" multiple required accept="{{$set.Accept}}" aria-label="Plugins" style="flex:1;width:auto"><button class="p" {{if .Missing}}disabled{{end}}>Hochladen</button>
+  </form>
+  {{if eq .Controller "xaseco"}}<p class="hint">PHP-Datei oder ZIP mit den Ordnern des Plugins, dazu auch einzelne XML-Dateien. Viele alte Plugins laufen auch mit dem heutigen PHP, den Rest lehnt das Webinterface mit dem Grund ab. Dateien, die zu XAseco selbst gehören, bleiben unverändert.</p>
+  {{else if eq .Controller "trakman"}}<p class="hint">ZIP mit dem Ordner des Plugins, in JavaScript oder TypeScript. Die Startdatei heißt wie der Ordner oder index.</p>
+  {{else}}<p class="hint">ZIP mit dem Python-Paket, zum Beispiel direkt von GitHub unter „Code“ und „Download ZIP“. Plugins, die noch andere Python-Pakete brauchen, laufen nicht.</p>{{end}}
+  <p class="hint">Plugins sind Programme von anderen Leuten. Sie laufen abgeschottet beim Server, können dort aber alles lesen und ändern. Nimm nur solche, denen du vertraust. Startet der Controller damit nicht, steht der Grund oben im Protokoll.</p>
+  {{if $set.Own}}<table>{{range $set.Own}}<tr><td>{{.ID}}</td><td>{{if .On}}<span class="st ok">Ein</span>{{else}}<span class="st">Aus</span>{{end}}</td><td class="acts"><form method="post" action="{{$act}}"><input type="hidden" name="name" value="{{.ID}}"><button class="r" name="part" value="plugin-delete">Löschen</button></form></td></tr>{{end}}</table>{{end}}
 </div>
 
+<div class="box" id="einstellungen">
+  <h2 style="margin-top:0">Einstellungen{{if $set.Label}}: {{$set.Label}}{{end}}</h2>
+  {{if $set.Files}}
+  <form method="get" class="row"><input type="hidden" name="tab" value="controller">
+    <select name="cfg" aria-label="Plugin oder Datei" style="flex:1;width:auto">{{range $set.Groups}}<optgroup label="{{.Name}}">{{range .Files}}<option value="{{.Path}}" {{if eq .Path $set.File}}selected{{end}}>{{.Label}}</option>{{end}}</optgroup>{{end}}</select>
+    <button>Öffnen</button></form>
+  {{else if eq .Controller "pyplanet"}}<p>Die Einstellungen der Plugins erscheinen hier, sobald PyPlanet einmal vollständig gestartet ist.</p>
+  {{else}}<p>Es gibt noch keine Einstellungen.</p>{{end}}
+  {{if $set.Problem}}<div class="msg warn" style="margin-top:12px">Diese Datei lässt sich nicht als Formular zeigen: {{$set.Problem}}.</div>{{end}}
+  {{if $set.File}}
+  {{if $set.Items}}
+  <form method="post" action="{{$act}}" style="margin-top:14px"><input type="hidden" name="cfg" value="{{$set.File}}">
+    {{$n := 0}}{{range $set.Sections}}<details {{if .Open}}open{{end}} class="cfgsec"><summary>{{if .Name}}{{.Name}}{{else}}Allgemein{{end}} ({{len .Items}})</summary>
+    <div class="cols">{{range .Items}}{{$it := .}}<div class="f"><label>{{.Key}}<input type="hidden" name="id" value="{{.ID}}">
+      {{if eq .Kind "bool"}}<select name="val"><option value="true" {{if $set.IsTrue .Value}}selected{{end}}>Ein</option><option value="false" {{if not ($set.IsTrue .Value)}}selected{{end}}>Aus</option></select>
+      {{else if .Choices}}<select name="val">{{range .Choices}}<option {{if eq . $it.Value}}selected{{end}}>{{.}}</option>{{end}}</select>
+      {{else}}<input name="val" value="{{.Value}}" autocomplete="off" {{if eq .Kind "number"}}inputmode="decimal"{{end}}>{{end}}</label>
+      {{if .Hint}}<div class="hint">{{.Hint}}</div>{{end}}</div>{{end}}</div></details>{{end}}
+    <p class="hint">Namen und Beschreibungen kommen vom Autor des Plugins und sind deshalb meist englisch. {{if eq $d.Controller "pyplanet"}}Ein leeres Feld stellt die Vorgabe wieder her.{{else}}Anmeldedaten, Admins und das, was oben ein Schalter ist, trägt das Webinterface selbst ein.{{end}}</p>
+    <button class="p" name="part" value="config">Einstellungen speichern</button>
+    {{if and $set.Edit $.D.Perm.Files}}<a class="btn" href="{{$base}}?tab=files&path={{$set.Edit}}">Als Text bearbeiten</a>{{end}}
+  </form>
+  {{else if not $set.Problem}}<p style="margin-top:14px">Hier gibt es nichts, was sich einzeln einstellen lässt.</p>{{end}}
+  {{if and (not $set.Items) $set.Edit $.D.Perm.Files}}<p><a class="btn" href="{{$base}}?tab=files&path={{$set.Edit}}">Als Text bearbeiten</a></p>{{end}}
+  {{end}}
+</div>
+{{end}}
+{{end}}{{end}}{{end}}
+
+{{if eq .D.Tab "extras"}}{{$act := printf "%s/extras" $base}}{{with .D.Extras}}
+{{if not .Choices}}<div class="box">Der Slave ist gerade nicht erreichbar.</div>{{else}}
+{{if .Problem}}<div class="msg warn">Das Spiel meldet: {{.Problem}}</div>{{end}}
+{{if and $.D.Running (not .Online)}}<div class="msg warn">Der Server startet noch oder hat noch keine Extras. Nach dem ersten Speichern dauert es ein paar Sekunden.</div>{{end}}
+{{$d := .}}
 <form method="post" action="{{$act}}" class="box">
   <h2 style="margin-top:0">Texte</h2>
   <p class="sub">Farben wie im Spiel: <span class="mono">$f00</span> rot, <span class="mono">$0f0</span> grün, <span class="mono">$ff0</span> gelb, <span class="mono">$o</span> fett, <span class="mono">$s</span> Schatten, <span class="mono">$z</span> normal, <span class="mono">$l[https://…]Text$l</span> Link. Platzhalter: <span class="mono">{spieler} {server} {map} {anzahl}</span></p>
@@ -364,9 +406,14 @@
       {{range .Preview}}<rect x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}" fill="{{.Color}}" opacity=".85"/><svg x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}"><text x="50%" y="2.4" font-size="1.9" fill="#fff" text-anchor="middle">{{.Text}}</text></svg>{{end}}</svg>
       <figcaption class="hint">Ungefähre Lage im Spiel, nach dem Speichern</figcaption></figure>
   </div>
+  <h3>Vorschläge</h3>
+  <p class="hint">Ein Klick füllt die nächste leere Zeile aus, danach kannst du alles ändern.</p>
+  <div class="ideas">{{range .Ideas}}<button type="button" data-idea title="{{.Text}}" data-label="{{.Label}}" data-link="{{.Link}}" data-window="{{.Window}}" data-action="{{.Action}}" data-color="{{.Color}}" {{if .Fill}}data-fill="1"{{end}}><b>{{.Label}}</b><span>{{.Text}}</span></button>{{end}}</div>
+  <p class="hint" id="ideafull" hidden>Alle Zeilen sind voll. Speichere zuerst, dann erscheinen neue. Mehr als 12 Buttons sind nicht möglich.</p>
   {{range .Rows}}{{$n := .N}}{{$b := .}}
   <fieldset class="tmbutton"><legend>Button {{add $n 1}}</legend>
     <div class="f"><label for="label{{$n}}">Text</label><input id="label{{$n}}" name="label{{$n}}" value="{{.Label}}" maxlength="60" data-tm></div>
+    <div class="f"><label for="action{{$n}}">Beim Anklicken</label><select id="action{{$n}}" name="action{{$n}}"><option value="">Link oder Fenster von hier</option>{{range $d.Actions}}<option value="{{.Value}}" {{if eq .Value $b.Action}}selected{{end}}>{{.Label}}</option>{{end}}</select></div>
     <div class="f"><label for="link{{$n}}">Link</label><input id="link{{$n}}" name="link{{$n}}" value="{{.Link}}" maxlength="500" placeholder="https://… oder ts3server://…" autocomplete="off"></div>
     <div class="f"><label for="icon{{$n}}">Symbol</label><select id="icon{{$n}}" name="icon{{$n}}"><option value="">Keins</option>{{range $d.Pictures}}<option {{if eq . $b.Icon}}selected{{end}}>{{.}}</option>{{end}}{{if $d.Extern .Icon}}<option selected>{{.Icon}}</option>{{end}}</select></div>
     <div class="f"><label for="color{{$n}}">Farbe</label><span class="row"><label class="inline" style="margin:0"><input type="checkbox" name="colored{{$n}}" value="1" {{if .Color}}checked{{end}}>Eigene</label><input id="color{{$n}}" type="color" name="color{{$n}}" value="{{if .Color}}{{.Color}}{{else}}#22282e{{end}}" style="width:60px;padding:3px;height:38px"></span></div>
@@ -419,7 +466,7 @@
 {{end}}{{end}}{{end}}
 
 {{if eq .D.Tab "records"}}{{with .D.Records}}
-{{if .Failed}}<div class="box">{{.Failed}}. Einen Controller installierst du im Tab <a href="{{$base}}?tab=extras">Extras</a>.</div>
+{{if .Failed}}<div class="box">{{.Failed}}. Einen Controller installierst du im Tab <a href="{{$base}}?tab=controller">Controller</a>.</div>
 {{else if not .Maps}}<div class="box">Es sind noch keine Maps in der Datenbank. Nach dem ersten Start des Controllers dauert das einen Moment.</div>
 {{else}}
 <form method="get" class="box row"><input type="hidden" name="tab" value="records">

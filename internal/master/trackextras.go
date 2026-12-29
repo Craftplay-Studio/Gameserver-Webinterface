@@ -19,7 +19,7 @@ import (
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/settings"
 )
 
-// The tabs "Extras" and "Rekorde" of the two Trackmania servers.
+// The tabs "Controller", "Extras" and "Rekorde" of the two Trackmania servers.
 
 const (
 	trackButtons = 12 // of one server
@@ -49,6 +49,7 @@ type trackExtrasView struct {
 	Forever                   bool
 	Address                   string // of the web server
 	Mods                      []proto.TrackPair
+	Login                     string
 	NoLogin                   bool // Dedimania needs the account
 }
 
@@ -116,7 +117,7 @@ func (w *Web) trackExtrasPage(v serverRow) (d trackExtrasView, err error) {
 			d.Links += m + "\n"
 		}
 	}
-	for i := range min(max(len(d.Buttons)+2, 4), trackButtons) {
+	for i := range min(max(len(d.Buttons)+4, 6), trackButtons) {
 		r := trackButtonRow{N: i}
 		if i < len(d.Buttons) {
 			r.TrackButton = d.Buttons[i]
@@ -148,7 +149,10 @@ func (w *Web) trackExtrasPage(v serverRow) (d trackExtrasView, err error) {
 	if d.WebPort != 0 {
 		d.Address = "http://" + net.JoinHostPort(strings.Trim(v.Slave.Host, "[]"), strconv.Itoa(d.WebPort)) + "/" + strconv.FormatInt(v.ID, 10) + "/"
 	}
-	d.NoLogin = d.Forever && d.Controller != "" && iniValue(v, settings.Elem, v.Game.Files[0], foreverLogin) == ""
+	if d.Forever {
+		d.Login = iniValue(v, settings.Elem, v.Game.Files[0], foreverLogin)
+	}
+	d.NoLogin = d.Forever && d.Controller != "" && d.Login == ""
 	return d, nil
 }
 
@@ -231,6 +235,23 @@ func (w *Web) trackExtrasChange(r *http.Request, v serverRow) (string, error) {
 			_ = slaveCall(v.Slave, 10*time.Second, "PUT", apiPath(v)+"/launch", w.startRequest(v), nil)
 		}
 		return msg, slaveCall(v.Slave, 30*time.Second, "POST", apiPath(v)+"/controller", proto.TrackController{Name: name}, nil)
+	case "config":
+		save := proto.ControllerSave{File: r.PostFormValue("cfg"), Values: map[string]string{}}
+		ids, values := r.PostForm["id"], r.PostForm["val"]
+		if len(ids) != len(values) || len(ids) == 0 {
+			return "", errors.New("Die Angaben sind unvollständig, bitte die Seite neu laden.")
+		}
+		for i, id := range ids {
+			save.Values[id] = values[i]
+		}
+		msg := "Gespeichert. Der Controller übernimmt es beim nächsten Start des Servers."
+		if strings.HasPrefix(save.File, "app:") {
+			msg = "Gespeichert. Bei laufendem Server übernimmt PyPlanet es in ein paar Sekunden, sonst beim nächsten Start."
+		}
+		return msg, slaveCall(v.Slave, 20*time.Second, "POST", apiPath(v)+"/controller/config", save, nil)
+	case "plugin-delete":
+		return "Das Plugin ist gelöscht. Ein laufender Server benutzt es noch bis zum nächsten Start.",
+			slaveCall(v.Slave, 30*time.Second, "DELETE", apiPath(v)+"/controller/plugin?name="+url.QueryEscape(f("name")), nil, nil)
 	case "cup-start", "cup-stop":
 		msg := "Der Cup beginnt mit der nächsten Map."
 		if part == "cup-stop" {
@@ -262,9 +283,9 @@ func (w *Web) trackExtrasChange(r *http.Request, v serverRow) (string, error) {
 			x.Place, x.Near, x.Buttons = f("place"), f("near") != "", nil
 			for i := range trackButtons {
 				k := func(s string) string { return f(s + strconv.Itoa(i)) }
-				b := proto.TrackButton{Label: k("label"), Icon: k("icon"), Link: k("link"), Window: k("window")}
+				b := proto.TrackButton{Label: k("label"), Icon: k("icon"), Link: k("link"), Window: k("window"), Action: k("action")}
 				if b.Label == "" && b.Icon == "" {
-					if b.Link != "" || b.Window != "" {
+					if b.Link != "" || b.Window != "" || b.Action != "" {
 						return errors.New("Jeder Button braucht einen Text oder ein Symbol.")
 					}
 					continue

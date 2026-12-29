@@ -408,4 +408,4 @@ von Steam oder vom Hersteller. Die Schrift ist [Red Hat Display und Text](https:
 Bauen und testen (Linux, Go 1.27):
 
     go test ./...
-    packaging/build-deb.sh 0.28.0     # erzeugt dist/*.deb und dist/*.tar.gz
+    packaging/build-deb.sh 0.29.0     # erzeugt dist/*.deb und dist/*.tar.gz

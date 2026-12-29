@@ -1,5 +1,15 @@
 # Neues in jeder Version
 
+## 0.29.0
+
+- Trackmania: neuer Reiter „Controller“ für XAseco, Trakman und PyPlanet. Dort stellst du jede Funktion und jedes Plugin einzeln ein, ohne Dateien zu bearbeiten.
+- Eigene Plugins für XAseco, Trakman und PyPlanet lassen sich hochladen, einstellen, abschalten und löschen. Der Slave prüft sie vorher auf Fehler.
+- Buttons im Spiel können jetzt Rekorde, die besten Spieler, die nächsten Maps, die Spieler auf dem Server und die Chat-Befehle zeigen oder eine Abstimmung starten. Fertige Vorschläge füllen einen Button mit einem Klick aus.
+- Beim Hochladen einer Map prüft der Slave, ob sie zu genau diesem Trackmania gehört: Nations Forever, United Forever oder Trackmania (2020). Passt sie nicht oder ist sie zu groß, bleibt sie draußen, und das Webinterface nennt den Grund. Die übrigen Maps kommen trotzdem in die Liste.
+- Bilder für Battlefield 1942, Battlefield Vietnam, Battlefield 2, Hytale, Vintage Story, Path of Titans, Luanti, Action Half-Life, BrainBread, Natural Selection, The Specialists, SourceForts Classic, Zombie Master: Reborn, Star Wars: Battlefront, Jedi Outcast, Jedi Academy und Quake 4.
+
+Bitte zuerst den Master und danach die Slaves aktualisieren.
+
 ## 0.28.0
 
 - Neue Vorlagen: Battlefield 1942, Battlefield Vietnam und Battlefield 2, mit Spielerzahl und Einstellungen. Battlefield 2 meldet sich bei BF2Hub und hat eine Konsole, eine Spielerliste und Kicken.

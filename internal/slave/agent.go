@@ -49,12 +49,13 @@ type Agent struct {
 	steam      sync.Mutex   // one SteamCMD at a time
 	wine       sync.Mutex   // one download of Wine or other programs
 
-	tracks   map[int64]*trackSession // guarded by mu
-	records  map[int64]recordCache   // guarded by mu
-	recordMu sync.Mutex              // one look into a database at a time
-	webMu    sync.Mutex
-	webPort  int // 0 = not started
-	sftp     sftpServer
+	tracks       map[int64]*trackSession // guarded by mu
+	records      map[int64]recordCache   // guarded by mu
+	recordMu     sync.Mutex              // one look into a database at a time
+	controllerMu sync.Mutex              // one change of plugins and their settings at a time
+	webMu        sync.Mutex
+	webPort      int // 0 = not started
+	sftp         sftpServer
 }
 
 func NewAgent(cfg Config, token string, r Runner, version string) (*Agent, error) {
@@ -165,6 +166,10 @@ func (a *Agent) Handler() http.Handler {
 	m.HandleFunc("GET /v1/servers/{id}/extras", a.withID(a.getExtras))
 	m.HandleFunc("PUT /v1/servers/{id}/extras", a.withID(a.putExtras))
 	m.HandleFunc("POST /v1/servers/{id}/controller", a.withID(a.setController))
+	m.HandleFunc("GET /v1/servers/{id}/controller/config", a.withID(a.getControllerConfig))
+	m.HandleFunc("POST /v1/servers/{id}/controller/config", a.withID(a.saveControllerConfig))
+	m.HandleFunc("PUT /v1/servers/{id}/controller/plugin", a.withID(a.addPlugin))
+	m.HandleFunc("DELETE /v1/servers/{id}/controller/plugin", a.withID(a.removePlugin))
 	m.HandleFunc("GET /v1/servers/{id}/records", a.withID(a.getRecords))
 	m.HandleFunc("POST /v1/servers/{id}/cup/{what}", a.withID(a.trackCup))
 	m.HandleFunc("POST /v1/servers/{id}/modpack", a.withID(a.installModpack))

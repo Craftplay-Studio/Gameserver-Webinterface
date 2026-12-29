@@ -370,7 +370,7 @@ var trackProblems = []struct{ says, means string }{
 	{"lightmap", "ist veraltet, das Spiel nimmt sie erst, wenn sie im Map-Editor neu berechnet und gespeichert ist"},
 	{"unknown", "ist keine Map für dieses Spiel oder beschädigt"},
 	{"corrupted", "ist beschädigt oder keine Map"},
-	{"size exceeds", "ist zu groß oder für ein anderes Trackmania"},
+	{"size exceeds", "ist zu groß für das Spiel"},
 	{"not found", "wird vom Spiel nicht gefunden"},
 }
 
@@ -662,7 +662,7 @@ func (a *Agent) trackmania(w http.ResponseWriter, r *http.Request, id int64) {
 			return
 		}
 		s := list.state()
-		s.Skipped = skipped
+		s.Skipped, s.Unfit = skipped, list.rules.unfit(list.root, s.Others)
 		reply(w, s)
 		return
 	}
@@ -672,19 +672,31 @@ func (a *Agent) trackmania(w http.ResponseWriter, r *http.Request, id int64) {
 		return
 	}
 	defer t.Close()
-	var skipped []string
-	if req.Action != "" {
+	var skipped, refused []string
+	if req.Action == "add" { // the game gives reasons that say little
+		req.Files = slices.DeleteFunc(req.Files, func(f string) bool {
+			if f, err = cleanTrack(f); err == nil {
+				err = list.rules.check(list.root, f)
+			}
+			if err != nil {
+				refused = append(refused, path.Base(f)+": "+err.Error())
+			}
+			return err != nil
+		})
+	}
+	if req.Action != "" && (req.Action != "add" || len(req.Files) > 0) {
 		if skipped, err = t.change(a, id, req); err != nil {
 			fail(w, http.StatusConflict, err.Error())
 			return
 		}
 	}
+	skipped = append(refused, skipped...)
 	s, err := t.state(list.root)
 	if err != nil {
 		fail(w, http.StatusConflict, err.Error())
 		return
 	}
-	s.Skipped = skipped
+	s.Skipped, s.Unfit = skipped, list.rules.unfit(list.root, s.Others)
 	reply(w, s)
 }
 

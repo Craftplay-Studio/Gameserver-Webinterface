@@ -121,6 +121,7 @@ type serverData struct {
 	Track   trackView
 	Extras  trackExtrasView
 	Records trackRecordsView
+	Setup   controllerView
 
 	Dir       string
 	Parent    string
@@ -167,6 +168,7 @@ func tabs(v serverRow, admin bool) []tab {
 		{mods, []sub{
 			{"mods", "Mods", v.Perm.Mods && v.Game.Mods != ""},
 			{"maps", "Maps und Modi", v.Perm.Mods && track},
+			{"controller", "Controller", v.Perm.Mods && track},
 			{"extras", "Extras", v.Perm.Mods && track},
 			{"records", "Rekorde", v.Perm.Mods && track},
 			{"modpacks", "Modpacks", v.Perm.Mods && v.Game.Minecraft()}}},
@@ -303,9 +305,11 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 		rw.Header().Set("Content-Security-Policy", csp(" https://"+workshopImages))
 	case "maps":
 		d.Track, err = w.trackPage(v, q)
-	case "extras":
+	case "extras", "controller":
 		if online {
-			d.Extras, err = w.trackExtrasPage(v)
+			if d.Extras, err = w.trackExtrasPage(v); err == nil && d.Tab == "controller" {
+				d.Setup, err = w.controllerPage(v, d.Extras, q.Get("cfg"))
+			}
 		}
 	case "records":
 		if online {
@@ -357,7 +361,7 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 		p.Err = err.Error()
 	}
 	// Pages with text fields must not reload while somebody types.
-	p.Refresh = v.Working() && !d.Offsite.Open && (d.Tab == "" || d.Tab == "backups" || d.Tab == "manager" || d.Tab == "extras")
+	p.Refresh = v.Working() && !d.Offsite.Open && (d.Tab == "" || d.Tab == "backups" || d.Tab == "manager" || d.Tab == "controller")
 	p.D = d
 	w.render(rw, s, "server", p)
 }
@@ -635,6 +639,12 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 		if v.Game.RCON != "trackmania" {
 			err = errors.New("Das gibt es nur für Trackmania.")
 			break
+		}
+		if part := r.PostFormValue("part"); slices.Contains(controllerParts, part) {
+			back = strings.Replace(back, "tab=extras", "tab=controller", 1)
+			if part == "config" {
+				back += "&cfg=" + url.QueryEscape(r.PostFormValue("cfg")) + "#einstellungen"
+			}
 		}
 		msg, err = w.trackExtrasChange(r, v)
 	case "backup":
