@@ -181,11 +181,15 @@ Zugriffsschlüssel, der nur lesen darf. Wie du ihn anlegst, steht dann unter „
 
 **Eine neue Version veröffentlichen:**
 
-1. Auf GitHub im Repository rechts auf „Releases“ und dann auf „Draft a new release“ klicken.
-2. Bei „Tag“ die Version als neuen Tag anlegen, zum Beispiel `v0.24.0`.
-3. In die Beschreibung schreiben, was neu ist. Der Text steht dann auch im Webinterface.
-4. Die Datei `gsw-0.24.0-linux-amd64.tar.gz` anhängen. Der Name muss so bleiben, daraus liest der Master die Version.
-5. „Publish release“ klicken. Entwürfe und „Pre-releases“ zählen nicht.
+1. Auf GitHub im Repository auf „Actions“, links auf „Release“ und rechts auf „Run workflow“ klicken, im Feld darunter noch
+   einmal auf „Run workflow“.
+2. GitHub testet und baut alles und veröffentlicht das Release mit den Dateien. Das dauert ein paar Minuten.
+
+Die Version steht in `packaging/build-deb.sh`, die Beschreibung in `CHANGELOG.md`. Sie erscheint auch im Webinterface. Gibt es
+das Release schon, bricht der Ablauf ab und ändert nichts.
+
+Von Hand geht es weiterhin mit „Draft a new release“: Tag `v0.24.0`, dazu die Datei `gsw-0.24.0-linux-amd64.tar.gz` unter genau
+diesem Namen. Entwürfe und „Pre-releases“ zählen nicht.
 
 **Installieren:** Der Master sieht alle 6 Stunden nach, „Jetzt nachsehen“ geht sofort. Zuerst unter „Updates“ den Master
 aktualisieren, danach unter „Slaves“ jeden Slave mit seinem Knopf. Die Slaves laden die Datei selbst von GitHub.

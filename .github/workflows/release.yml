@@ -1,0 +1,50 @@
+# Baut Master und Slave und veröffentlicht sie als Release. Startet nur von
+# Hand: auf GitHub unter „Actions“ → „Release“ → „Run workflow“.
+# Die Version steht in packaging/build-deb.sh, die Beschreibung in CHANGELOG.md.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Version und Beschreibung lesen
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(packaging/version.sh)
+          packaging/version.sh --notes > "$RUNNER_TEMP/notes.md"
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Das Release v$version gibt es schon."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Tests
+        run: go vet ./... && go test ./...
+      - name: Pakete bauen
+        run: packaging/build-deb.sh
+      - name: Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Version $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --latest \
+            "dist/gsw-$VERSION-linux-amd64.tar.gz" \
+            "dist/gsw-master_${VERSION}_amd64.deb" \
+            "dist/gsw-slave_${VERSION}_amd64.deb"
