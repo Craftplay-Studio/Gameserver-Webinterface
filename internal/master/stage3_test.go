@@ -125,6 +125,29 @@ func stage3(t *testing.T, admin, user *browser, web *Web, home string) {
 	}
 	waitFor(t, admin, base, "Läuft")
 
+	// --- backups from outside ---
+	kept := filepath.Base(autos()[0])
+	_, _, data = admin.get(base + "/backup/" + kept)
+	if code, _ := upload(t, user, "/server/1001/backup/upload", kept, data); code != http.StatusForbidden {
+		t.Fatal("user may upload programs", code)
+	}
+	_, out = upload(t, admin, base+"/backup/upload", kept, data)
+	want(t, out, "Das Backup ist hochgeladen und geprüft.")
+	want(t, out, strings.Replace(kept, "_auto", "_upload", 1))
+	_, out = upload(t, admin, base+"/backup/upload", kept, data) // one second later
+	want(t, out, "Das Backup ist hochgeladen und geprüft.")
+	_, out = upload(t, admin, base+"/backup/upload", "x.tar.gz", "x")
+	want(t, out, "kein vollständiges tar.gz-Archiv")
+	if strings.Contains(out, "Zweiter Speicherort") {
+		t.Error("there is no second place")
+	}
+	_ = web.store.SetSetting("offsite", web.store.Seal(`{"host":"127.0.0.1","port":1,"user":"u","password":"geheim"}`))
+	_, _, out = admin.get(base + "?tab=backups")
+	want(t, out, "Backups dort anzeigen")
+	_, _, out = admin.get(base + "?tab=backups&offsite=1")
+	want(t, out, "zweiter Speicherort: dial tcp")
+	_ = web.store.SetSetting("offsite", web.store.Seal(""))
+
 	// --- Discord ---
 	var mu sync.Mutex
 	var sent []string

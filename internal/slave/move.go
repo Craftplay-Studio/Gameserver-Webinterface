@@ -170,10 +170,14 @@ func (a *Agent) receiveBackup(w http.ResponseWriter, r *http.Request, id int64) 
 	}
 	err := func() error {
 		dir := a.backupDir(id)
+		chosen := r.URL.Query().Has("new") // by a person, not from another slave
+		if _, err := os.Lstat(filepath.Join(dir, name)); err == nil && chosen {
+			return errors.New("Dieses Backup gibt es hier schon")
+		}
 		if err := os.MkdirAll(dir, 0o750); err != nil {
 			return err
 		}
-		if err := checkSpace(dir, max(r.ContentLength, 0)); err != nil {
+		if err := checkSpace(dir, max(r.ContentLength, 0)+sftpReserve); err != nil {
 			return err
 		}
 		part := filepath.Join(dir, name+".part")
@@ -182,21 +186,48 @@ func (a *Agent) receiveBackup(w http.ResponseWriter, r *http.Request, id int64) 
 			return err
 		}
 		defer os.Remove(part) // gone after the rename
-		_, err = io.Copy(f, r.Body)
+		_, err = io.Copy(&spaceWriter{w: f, dir: dir}, r.Body)
 		if cerr := f.Close(); err == nil {
 			err = cerr
 		}
 		if err == nil {
-			err = verify(part)
+			var c contents
+			if c, err = verify(part); err != nil && chosen {
+				err = errors.New("Die Datei ist kein vollständiges tar.gz-Archiv")
+			} else if chosen {
+				err = a.fits(id, c)
+			}
 		}
 		if err != nil {
 			return err
 		}
 		return os.Rename(part, filepath.Join(dir, name))
 	}()
+	if err != nil && r.URL.Query().Has("new") {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	if err != nil {
 		fail(w, http.StatusBadRequest, "Backup "+strings.TrimSuffix(name, ".tar.gz")+": "+err.Error())
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// spaceWriter stops before the disk is full. The size of an upload is not
+// known at the beginning.
+type spaceWriter struct {
+	w    io.Writer
+	dir  string
+	left int64 // until the next look
+}
+
+func (s *spaceWriter) Write(b []byte) (int, error) {
+	if s.left -= int64(len(b)); s.left < 0 {
+		if err := checkSpace(s.dir, sftpReserve); err != nil {
+			return 0, err
+		}
+		s.left = 64 << 20
+	}
+	return s.w.Write(b)
 }

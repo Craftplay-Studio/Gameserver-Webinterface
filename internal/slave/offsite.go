@@ -101,7 +101,7 @@ func copyOffsite(o proto.Offsite, id int64, file string, keep int, progress func
 		}
 		var autos []string
 		for _, e := range entries {
-			if m := backupName.FindStringSubmatch(e.Name()); m != nil && m[2] == scheduled {
+			if m := backupName.FindStringSubmatch(e.Name()); m != nil && m[3] == scheduled {
 				autos = append(autos, e.Name())
 			}
 		}
@@ -150,4 +150,106 @@ func (a *Agent) testOffsite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply(w, proto.Offsite{HostKey: seen})
+}
+
+// offsiteBackups lists the copies of a server in the second place.
+func (a *Agent) offsiteBackups(w http.ResponseWriter, r *http.Request, id int64) {
+	var o proto.Offsite
+	if !decode(w, r, &o) {
+		return
+	}
+	conn, c, _, err := dialOffsite(o)
+	if err != nil {
+		fail(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	defer conn.Close()
+	defer c.Close()
+	out := []proto.Backup{}
+	entries, err := c.ReadDir(path.Join(o.Dir, strconv.FormatInt(id, 10)))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		fail(w, http.StatusBadGateway, "zweiter Speicherort: "+err.Error())
+		return
+	}
+	for _, e := range entries {
+		if m := backupName.FindStringSubmatch(e.Name()); m != nil && m[1] == strconv.FormatInt(id, 10) && e.Mode().IsRegular() {
+			out = append(out, listed(e.Name(), e.Size(), e.ModTime()))
+		}
+	}
+	slices.SortFunc(out, func(x, y proto.Backup) int { return strings.Compare(y.Name, x.Name) })
+	reply(w, out)
+}
+
+// fetchBackup brings a copy back to the other backups. The server may run
+// meanwhile, restoring is a step of its own.
+func (a *Agent) fetchBackup(w http.ResponseWriter, r *http.Request, id int64) {
+	var o proto.Offsite
+	if !decode(w, r, &o) {
+		return
+	}
+	name := r.PathValue("name")
+	m := backupName.FindStringSubmatch(name)
+	if m == nil || m[1] != strconv.FormatInt(id, 10) {
+		fail(w, http.StatusNotFound, "unbekanntes Backup")
+		return
+	}
+	to := name
+	if m[3] != "" { // otherwise the next schedule would remove it again
+		to = m[1] + "_" + m[2] + brought + ".tar.gz"
+	}
+	to = filepath.Join(a.backupDir(id), to)
+	if _, err := os.Lstat(to); err == nil {
+		fail(w, http.StatusConflict, "Dieses Backup gibt es hier schon")
+		return
+	}
+	accepted(w, a.startJob(id, proto.StateBusy, "Backup wird zurückgeholt", false, func(j *job) error {
+		err := copyBack(o, path.Join(o.Dir, m[1], name), to, func(p int) { a.report(j, "Backup wird zurückgeholt", p) })
+		if err != nil {
+			return fmt.Errorf("Das Backup ließ sich nicht zurückholen: %w", err)
+		}
+		return nil
+	}))
+}
+
+func copyBack(o proto.Offsite, from, to string, progress func(int)) error {
+	conn, c, _, err := dialOffsite(o)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	defer c.Close()
+	src, err := c.Open(from)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	st, err := src.Stat()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(to), 0o750); err != nil {
+		return err
+	}
+	if err := checkSpace(filepath.Dir(to), st.Size()+sftpReserve); err != nil {
+		return err
+	}
+	part := to + ".part"
+	defer os.Remove(part) // gone after the rename
+	dst, err := os.OpenFile(part, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = src.WriteTo(io.MultiWriter(dst, &counter{total: st.Size(), report: progress}))
+	if cerr := dst.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		if _, err = verify(part); err != nil {
+			err = fmt.Errorf("die Kopie ist beschädigt: %w", err)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(part, to)
 }

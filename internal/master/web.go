@@ -185,6 +185,7 @@ func (w *Web) Handler() http.Handler {
 		m.HandleFunc("GET "+p+"/server/{id}/download", w.auth(area, w.downloadFile))
 		m.HandleFunc("POST "+p+"/server/{id}/upload", w.auth(area, w.uploadFile))
 		m.HandleFunc("GET "+p+"/server/{id}/backup/{name}", w.auth(area, w.downloadBackup))
+		m.HandleFunc("POST "+p+"/server/{id}/backup/upload", w.auth(area, w.uploadBackup))
 	}
 	m.HandleFunc("GET /art/{game}/{kind}", w.artFile)
 	m.HandleFunc("GET /reset", w.resetForm)

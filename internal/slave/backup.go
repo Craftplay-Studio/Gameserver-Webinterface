@@ -22,10 +22,21 @@ import (
 const (
 	beforeUpdate = "_update"
 	scheduled    = "_auto"
-	keptUpdates  = 3 // automatic backups before updates that are kept
+	brought      = "_upload" // from outside, never removed on its own
+	keptUpdates  = 3         // automatic backups before updates that are kept
+	backupTime   = "2006-01-02_150405"
 )
 
-var backupName = regexp.MustCompile(`^(\d+)_\d{4}-\d{2}-\d{2}_\d{6}(_update|_auto)?\.tar\.gz$`)
+var backupName = regexp.MustCompile(`^(\d+)_(\d{4}-\d{2}-\d{2}_\d{6})(_update|_auto|_upload)?\.tar\.gz$`)
+
+// listed describes a backup. The time in the name is the one of its content;
+// the file itself may have been copied later.
+func listed(name string, size int64, changed time.Time) proto.Backup {
+	if t, err := time.ParseInLocation(backupTime, backupName.FindStringSubmatch(name)[2], time.Local); err == nil {
+		changed = t
+	}
+	return proto.Backup{Name: name, Size: size, Time: changed.Unix()}
+}
 
 func (a *Agent) backupDir(id int64) string {
 	return filepath.Join(a.cfg.Home, "backups", strconv.FormatInt(id, 10))
@@ -49,7 +60,7 @@ func (a *Agent) listBackups(id int64) []proto.Backup {
 	entries, _ := os.ReadDir(a.backupDir(id))
 	for _, e := range entries {
 		if i, err := e.Info(); err == nil && i.Mode().IsRegular() && backupName.MatchString(e.Name()) {
-			out = append(out, proto.Backup{Name: e.Name(), Size: i.Size(), Time: i.ModTime().Unix()})
+			out = append(out, listed(e.Name(), i.Size(), i.ModTime()))
 		}
 	}
 	slices.SortFunc(out, func(x, y proto.Backup) int { return strings.Compare(y.Name, x.Name) })
@@ -97,7 +108,7 @@ func (a *Agent) createBackup(id int64, suffix string, keep int, progress func(in
 	if err := checkSpace(dir, total); err != nil {
 		return "", err
 	}
-	name := fmt.Sprintf("%d_%s%s.tar.gz", id, time.Now().Format("2006-01-02_150405"), suffix)
+	name := fmt.Sprintf("%d_%s%s.tar.gz", id, time.Now().Format(backupTime), suffix)
 	part := filepath.Join(dir, name+".part")
 	f, err := os.OpenFile(part, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
@@ -109,7 +120,7 @@ func (a *Agent) createBackup(id int64, suffix string, keep int, progress func(in
 		err = cerr
 	}
 	if err == nil {
-		err = verify(part)
+		_, err = verify(part)
 	}
 	if err != nil {
 		return "", fmt.Errorf("Backup fehlgeschlagen: %w", err)
@@ -211,26 +222,57 @@ func pack(w io.Writer, dir string, total int64, skip func(string) bool, progress
 }
 
 // verify reads an archive to the end, which also checks the gzip checksum.
-func verify(path string) error {
+func verify(path string) (c contents, err error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return err
+		return c, err
 	}
 	defer f.Close()
 	gz, err := gzip.NewReader(f)
 	if err != nil {
-		return err
+		return c, err
 	}
+	c.top = map[string]bool{}
 	tr := tar.NewReader(gz)
 	for {
-		if _, err := tr.Next(); errors.Is(err, io.EOF) {
+		h, err := tr.Next()
+		if errors.Is(err, io.EOF) {
 			break
-		} else if err != nil {
-			return err
+		}
+		if err != nil {
+			return c, err
+		}
+		first, _, _ := strings.Cut(filepath.Clean(h.Name), "/")
+		c.top[first] = true
+		if h.Typeflag == tar.TypeReg {
+			c.size += h.Size
 		}
 	}
 	_, err = io.Copy(io.Discard, gz)
-	return err
+	return c, err
+}
+
+// contents is what verify found in an archive.
+type contents struct {
+	size int64           // unpacked
+	top  map[string]bool // files and folders at the top
+}
+
+// fits checks an archive somebody made or chose. A restore replaces the whole
+// server folder, so the wrong file would cost everything in it.
+func (a *Agent) fits(id int64, c contents) error {
+	delete(c.top, ".")
+	if len(c.top) == 0 {
+		return errors.New("Das Archiv ist leer")
+	}
+	if err := checkSpace(a.serverRoot(), c.size+sftpReserve); err != nil {
+		return err
+	}
+	now, _ := os.ReadDir(a.serverDir(id))
+	if len(now) == 0 || slices.ContainsFunc(now, func(e fs.DirEntry) bool { return c.top[e.Name()] }) {
+		return nil
+	}
+	return errors.New("Der Inhalt passt nicht zu diesem Server. Im Archiv muss der Inhalt des Serverordners liegen, nicht der Ordner selbst")
 }
 
 // restore replaces the server folder with a backup. The old folder is kept
@@ -257,7 +299,7 @@ func (a *Agent) restore(id int64, file string, progress func(int)) error {
 	if err := os.Rename(dir, old); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	err = untar(io.TeeReader(f, &counter{total: st.Size(), report: progress}), dir)
+	err = unpackBackup(io.TeeReader(f, &counter{total: st.Size(), report: progress}), dir, a.serverRoot())
 	if err != nil {
 		_ = os.RemoveAll(dir)
 		return errors.Join(fmt.Errorf("Wiederherstellen fehlgeschlagen, der alte Stand bleibt: %w", err), os.Rename(old, dir))
@@ -270,6 +312,19 @@ func (a *Agent) restore(id int64, file string, progress func(int)) error {
 		}
 	}
 	return os.RemoveAll(old)
+}
+
+// unpackBackup leaves some space for the other servers.
+func unpackBackup(r io.Reader, dir, disk string) error {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(disk, &st); err != nil {
+		return err
+	}
+	gz, err := gzip.NewReader(r)
+	if err != nil {
+		return err
+	}
+	return extractMax(gz, dir, false, int64(st.Bavail)*st.Bsize-sftpReserve)
 }
 
 // recoverRestores puts folders back if the slave was stopped during a restore.

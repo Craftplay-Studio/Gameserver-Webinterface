@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"os/exec"
@@ -58,6 +59,11 @@ func untar(r io.Reader, dir string) error {
 // extract unpacks a tar archive into dir, without its first folder if strip is
 // set.
 func extract(r io.Reader, dir string, strip bool) error {
+	return extractMax(r, dir, strip, math.MaxInt64)
+}
+
+// extractMax stops when the files get larger than space.
+func extractMax(r io.Reader, dir string, strip bool, space int64) error {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err
 	}
@@ -97,6 +103,9 @@ func extract(r io.Reader, dir string, strip bool) error {
 				return err
 			}
 		case tar.TypeReg:
+			if space -= h.Size; space < 0 {
+				return errors.New("Zu wenig Speicherplatz für den Inhalt des Archivs")
+			}
 			if err := root.MkdirAll(filepath.Dir(name), 0o750); err != nil {
 				return err
 			}

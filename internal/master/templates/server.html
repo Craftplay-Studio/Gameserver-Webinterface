@@ -465,6 +465,22 @@
   {{else}}<tr><td colspan="4">Noch kein Backup.</td></tr>{{end}}
 </table>
 </div>
+<p class="hint">Beim Wiederherstellen ersetzt das Backup den ganzen Serverordner. Lief der Server, startet er danach wieder.</p>
+{{if .D.Offsite.On}}<h2>Zweiter Speicherort</h2>
+{{if .D.Offsite.Open}}<div class="box flush">
+<table>
+  <tr><th>Datei</th><th>Erstellt</th><th>Größe</th><th></th></tr>
+  {{range .D.Offsite.List}}<tr><td class="mono">{{.Name}}</td><td>{{unix .Time}}</td><td>{{size .Size}}</td>
+    <td class="acts">{{if .Here}}<span class="hint">Liegt schon oben in der Liste</span>{{else}}<form class="inline" method="post" action="{{$base}}/backup-fetch"><input type="hidden" name="name" value="{{.Name}}"><button {{if $.D.Working}}disabled{{end}}>Zurückholen</button></form>{{end}}</td></tr>
+  {{else}}<tr><td colspan="4">Dort liegt kein Backup von diesem Server.</td></tr>{{end}}
+</table>
+</div>
+{{else}}<div class="box row"><a class="btn" href="{{$base}}?tab=backups&offsite=1">Backups dort anzeigen</a><span class="hint">Fehlt ein Backup oben in der Liste, holst du hier die Kopie zurück.</span></div>{{end}}{{end}}
+{{if .D.Perm.Manager}}<h2>Backup hochladen</h2>
+<form method="post" action="{{$base}}/backup/upload" enctype="multipart/form-data" class="box row">
+  <input type="file" name="file" required accept=".gz,.tgz" aria-label="Backup" style="flex:1;width:auto"><button class="p">Hochladen</button>
+  <span class="hint" style="flex-basis:100%">Ein heruntergeladenes Backup oder ein eigenes tar.gz mit dem Inhalt des Serverordners, höchstens 120 GB. Es wird geprüft und steht dann oben in der Liste, der Server ändert sich dabei noch nicht.</span>
+</form>{{end}}
 {{end}}
 
 {{if eq .D.Tab "update"}}

@@ -108,6 +108,7 @@ type serverData struct {
 	Content  string
 	NewFile  bool
 	Backups  []proto.Backup
+	Offsite  offsiteView
 	Mods     []modView
 	Found    []foundView // uploaded with the server, not managed yet
 	ModsOld  bool        // updates are available
@@ -264,6 +265,13 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 	case "backups":
 		if online {
 			err = slaveCall(v.Slave, 10*time.Second, "GET", apiPath(v)+"/backups", nil, &d.Backups)
+			d.Offsite.On = w.offsite() != nil
+			if err == nil && d.Offsite.On && q.Has("offsite") {
+				d.Offsite.Open = true
+				if d.Offsite.List, err = w.offsiteList(v, d.Backups); err != nil && s.area != areaAdmin {
+					err = errors.New("Der zweite Speicherort ist gerade nicht erreichbar. Bitte den Administrator informieren.")
+				}
+			}
 		}
 	case "manager":
 		err = w.listFiles(v, q.Get("dir"), &d)
@@ -298,7 +306,7 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 		p.Err = err.Error()
 	}
 	// Pages with text fields must not reload while somebody types.
-	p.Refresh = v.Working() && (d.Tab == "" || d.Tab == "backups" || d.Tab == "manager" || d.Tab == "extras")
+	p.Refresh = v.Working() && !d.Offsite.Open && (d.Tab == "" || d.Tab == "backups" || d.Tab == "manager" || d.Tab == "extras")
 	p.D = d
 	w.render(rw, s, "server", p)
 }
@@ -407,7 +415,7 @@ func allowed(action string, p Perm, admin bool) bool {
 		return p.Files
 	case "mods", "mods-import", "mods-update", "mods-remove", "mods-order", "modpack", "modpack-remove", "track", "extras":
 		return p.Mods
-	case "backup", "restore", "backup-delete":
+	case "backup", "restore", "backup-delete", "backup-fetch":
 		return p.Backups
 	case "fm":
 		return p.Manager
@@ -588,6 +596,10 @@ func (w *Web) serverAction(rw http.ResponseWriter, r *http.Request, s *session) 
 			err = slaveCall(v.Slave, 30*time.Second, "POST", path+"/backups/"+url.PathEscape(name)+"/restore", nil, nil)
 		}
 		msg = "Das Backup wird wiederhergestellt."
+	case "backup-fetch":
+		back += "?tab=backups"
+		err = w.fetchOffsite(v, name)
+		msg = "Das Backup wird zurückgeholt. Danach steht es hier in der Liste."
 	case "backup-delete":
 		back += "?tab=backups"
 		err = slaveCall(v.Slave, 30*time.Second, "DELETE", path+"/backups/"+url.PathEscape(name), nil, nil)

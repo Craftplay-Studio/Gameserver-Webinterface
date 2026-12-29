@@ -1,7 +1,7 @@
 # Installation auf Ubuntu 24.04
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.23.2-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.24.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
@@ -18,8 +18,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.23.2-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.23.2-linux-amd64.tar.gz && cd gsw-0.23.2
+    scp gsw-0.24.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.24.0-linux-amd64.tar.gz && cd gsw-0.24.0
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -182,9 +182,9 @@ Zugriffsschlüssel, der nur lesen darf. Wie du ihn anlegst, steht dann unter „
 **Eine neue Version veröffentlichen:**
 
 1. Auf GitHub im Repository rechts auf „Releases“ und dann auf „Draft a new release“ klicken.
-2. Bei „Tag“ die Version als neuen Tag anlegen, zum Beispiel `v0.23.2`.
+2. Bei „Tag“ die Version als neuen Tag anlegen, zum Beispiel `v0.24.0`.
 3. In die Beschreibung schreiben, was neu ist. Der Text steht dann auch im Webinterface.
-4. Die Datei `gsw-0.23.2-linux-amd64.tar.gz` anhängen. Der Name muss so bleiben, daraus liest der Master die Version.
+4. Die Datei `gsw-0.24.0-linux-amd64.tar.gz` anhängen. Der Name muss so bleiben, daraus liest der Master die Version.
 5. „Publish release“ klicken. Entwürfe und „Pre-releases“ zählen nicht.
 
 **Installieren:** Der Master sieht alle 6 Stunden nach, „Jetzt nachsehen“ geht sofort. Zuerst unter „Updates“ den Master
@@ -206,7 +206,7 @@ ein Update im Webinterface ab, solange er installiert oder sichert. Auf der Kons
 
 **Von einer Version vor 0.20.0** geht es noch einmal auf dem alten Weg:
 
-    tar xzf gsw-0.23.2-linux-amd64.tar.gz && cd gsw-0.23.2
+    tar xzf gsw-0.24.0-linux-amd64.tar.gz && cd gsw-0.24.0
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 
@@ -218,6 +218,18 @@ Bei der systemweiten Installation geht statt `update` auch das neue Paket mit `a
   Spieldateien, bei CS2 also rund 70 GB pro Backup. Der Server ist solange gestoppt.
 - **Steam-Zugänge** brauchen zum Beispiel DayZ und Arma 3 (alle stehen unter „Einstellungen“ → „Steam-Login“). Das Passwort liegt verschlüsselt auf
   dem Master und geht nur an den Slave. Der Schlüssel dazu liegt auf demselben Rechner.
+
+### Ein Backup wiederherstellen
+
+Im Reiter „Backups“ am Server beim gewünschten Backup „ersetzen“ ankreuzen und „Wiederherstellen“ klicken. Das Backup ersetzt
+den ganzen Serverordner. Geht dabei etwas schief, bleibt der bisherige Stand.
+
+- **Vom zweiten Speicherort:** Unter „Backups dort anzeigen“ stehen die Kopien dieses Servers. „Zurückholen“ legt eine davon
+  wieder zu den anderen Backups, der Server läuft dabei weiter.
+- **Vom eigenen PC:** „Backup hochladen“ nimmt ein heruntergeladenes Backup oder ein eigenes tar.gz mit dem Inhalt des
+  Serverordners, höchstens 120 GB. Der Slave prüft es vorher. User brauchen dafür die Rechte „Backups“ und „Dateien“.
+
+Zurückgeholte und hochgeladene Backups haben `_upload` im Namen oder kein Kürzel und werden nie von selbst gelöscht.
 
 ## SFTP-Zugang für User
 
