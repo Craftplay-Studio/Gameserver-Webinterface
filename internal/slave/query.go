@@ -1,11 +1,15 @@
 package slave
 
 import (
+	"bufio"
 	"bytes"
+	"crypto/md5"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"net"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -109,6 +113,66 @@ func parseQuake(s string) (players, slots int, ok bool) {
 	return strings.Count(strings.TrimRight(list, "\n\x00")+"\n", "\"\n"), slots, true
 }
 
+// --- GameSpy, like the older Battlefield ---
+
+func gamespyPlayers(port int, timeout time.Duration) (players, slots int, names []proto.Player, ok bool) {
+	for _, host := range localAddresses() {
+		// The first version of the protocol, then the one of Battlefield 2.
+		for _, ask := range []string{"\\status\\", "\xfe\xfd\x00\x01\x02\x03\x04\xff\xff\xff\x01"} {
+			if players, slots, names, ok = parseGameSpy(askGameSpy(net.JoinHostPort(host, strconv.Itoa(port)), ask, timeout)); ok {
+				return
+			}
+		}
+	}
+	return
+}
+
+// askGameSpy returns all packets of an answer.
+func askGameSpy(addr, ask string, timeout time.Duration) string {
+	c, err := net.DialTimeout("udp", addr, timeout)
+	if err != nil {
+		return ""
+	}
+	defer c.Close()
+	_ = c.SetDeadline(time.Now().Add(timeout))
+	if _, err := c.Write([]byte(ask)); err != nil {
+		return ""
+	}
+	var all strings.Builder
+	buf := make([]byte, 16384)
+	for all.Len() < 1<<18 {
+		n, err := c.Read(buf)
+		if err != nil {
+			break
+		}
+		all.Write(buf[:n])
+		_ = c.SetDeadline(time.Now().Add(50 * time.Millisecond))
+	}
+	return all.String()
+}
+
+var gamespyName = regexp.MustCompile(`\\player(?:name)?_\d+\\([^\\]*)`)
+
+// parseGameSpy reads \key\value pairs, or the same with zero bytes.
+func parseGameSpy(s string) (players, slots int, names []proto.Player, ok bool) {
+	value := func(key string) (int, bool) {
+		for _, sep := range []string{"\\", "\x00"} {
+			if _, rest, ok := strings.Cut(s, sep+key+sep); ok {
+				v, _, _ := strings.Cut(rest, sep)
+				n, err := strconv.Atoi(v)
+				return n, err == nil
+			}
+		}
+		return 0, false
+	}
+	players, ok = value("numplayers")
+	slots, _ = value("maxplayers")
+	for _, m := range gamespyName.FindAllStringSubmatch(s, -1) {
+		names = append(names, proto.Player{Name: clean(m[1])})
+	}
+	return
+}
+
 // parseInfo reads players and slots behind name, map, folder, game and app ID.
 func parseInfo(b []byte) (int, int, error) {
 	for range 4 {
@@ -175,6 +239,9 @@ func rconCommand(r proto.RCON, line string) (string, error) {
 	}
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(6 * time.Second))
+	if r.Kind == "bf2" {
+		return rconBF2(c, r.Password, line)
+	}
 	if err := rconWrite(c, 1, rconAuth, r.Password); err != nil {
 		return "", err
 	}
@@ -206,4 +273,35 @@ func rconCommand(r proto.RCON, line string) (string, error) {
 		}
 	}
 	return out.String(), nil
+}
+
+// rconBF2 talks to the remote console of Battlefield 2. A \x02 before a command
+// makes the answer end with \x04.
+func rconBF2(c net.Conn, password, line string) (string, error) {
+	in := bufio.NewReader(io.LimitReader(c, rconMaxSize))
+	var seed string
+	for {
+		l, err := in.ReadString('\n')
+		if err != nil {
+			return "", errors.New("RCON-Anmeldung ohne Antwort")
+		}
+		if l == "\n" {
+			break
+		}
+		if _, s, ok := strings.Cut(l, "seed: "); ok {
+			seed = strings.TrimSpace(s)
+		}
+	}
+	ask := func(line string) (string, error) {
+		if _, err := io.WriteString(c, "\x02"+line+"\n"); err != nil {
+			return "", err
+		}
+		answer, err := in.ReadString('\x04')
+		return strings.TrimRight(answer, "\x04\n"), err
+	}
+	answer, err := ask(fmt.Sprintf("login %x", md5.Sum([]byte(seed+password))))
+	if err != nil || !strings.Contains(answer, "successful") {
+		return "", errors.New("Der Server lehnt das RCON-Passwort ab, bitte einmal neu starten")
+	}
+	return ask("exec " + line)
 }

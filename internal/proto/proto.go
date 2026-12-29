@@ -179,6 +179,9 @@ const (
 	SourceForever    = "tmforever" // Nations Forever and United Forever
 	SourceCoD4       = "cod4"
 	SourceCoDWaW     = "codwaw"
+	SourceBF1942     = "bf1942"
+	SourceBFV        = "bfv"
+	SourceBF2        = "bf2"
 )
 
 // ModpackRequest installs a Minecraft modpack, or removes it again.
@@ -237,7 +240,7 @@ type StartRequest struct {
 	Set []Setting `json:"set,omitempty"`
 	// QueryPort answers Steam server queries, 0 = none.
 	QueryPort int `json:"queryPort,omitempty"`
-	// QueryKind is "" for Steam, "minecraft", "bedrock", "fivem", "trackmania" or "quake".
+	// QueryKind is "" for Steam, "minecraft", "bedrock", "fivem", "trackmania", "quake" or "gamespy".
 	QueryKind string `json:"queryKind,omitempty"`
 	// QueryPassword is for games that count their players only for the admin.
 	QueryPassword string `json:"queryPassword,omitempty"`
@@ -305,6 +308,7 @@ type Log struct {
 type RCON struct {
 	Port     int    `json:"port"`
 	Password string `json:"password"`
+	Kind     string `json:"kind,omitempty"` // "" for Source, or "bf2"
 }
 
 // Console is one command line for the running game server.

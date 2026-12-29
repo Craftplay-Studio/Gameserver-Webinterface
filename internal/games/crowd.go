@@ -58,6 +58,8 @@ func (t Template) Crowd() Crowd {
 		return Crowd{List: "playerlist", Kick: "kick {ID}", Ban: "banid {ID}\nserver.writecfg", Unban: "unban {ID}\nserver.writecfg", Say: "say {TEXT}", parse: rustPlayers}
 	case "zomboid":
 		return Crowd{List: "players", Kick: `kickuser "{NAME}"`, Ban: `banuser "{NAME}"`, Unban: `unbanuser "{NAME}"`, Say: `servermsg "{TEXT}"`, parse: dashPlayers, name: quotedName}
+	case "bf2":
+		return Crowd{List: "admin.listPlayers", Kick: "admin.kickPlayer {ID}", Ban: "admin.addKeyToBanList {STEAM} perm\nadmin.kickPlayer {ID}", Unban: "admin.removeKeyFromBanList {STEAM}", Say: `game.sayAll "{TEXT}"`, parse: bf2Players}
 	case "trackmania":
 		return Crowd{Kick: "kick", Ban: "ban", Unban: "unban", Say: "say", Track: true}
 	}
@@ -311,6 +313,24 @@ func codPlayers(line *regexp.Regexp, lines []string) []proto.Player {
 				p.Steam = m[3]
 			}
 			out = append(out, p)
+		}
+	}
+	return out
+}
+
+var (
+	bf2Line = regexp.MustCompile(`^Id:\s*(\d+) - (.*) is remote ip: `)
+	bf2Hash = regexp.MustCompile(`^\s+CD-key hash: ([0-9a-fA-F]{8,64})\s*$`)
+)
+
+// bf2Players leaves out the bots, which cannot be kicked.
+func bf2Players(lines []string) []proto.Player {
+	var out []proto.Player
+	for _, l := range lines {
+		if m := bf2Line.FindStringSubmatch(l); m != nil {
+			out = append(out, proto.Player{ID: m[1], Name: m[2]})
+		} else if m := bf2Hash.FindStringSubmatch(l); m != nil && len(out) > 0 {
+			out[len(out)-1].Steam = m[1]
 		}
 	}
 	return out

@@ -44,6 +44,7 @@ num score ping playerid            steamid           name                       
 num score ping guid   name            lastmsg address               qport rate
 --- ----- ---- ---------- --------------- ------- --------------------- ------ -----
   2     5   45 1234567890 Ben 3^7                 0 1.2.3.4:28960         12345 25000`, []proto.Player{{ID: "2", Steam: "1234567890", Name: "Ben 3", Ping: 45}}},
+		{"bf2", "Id:  1 - Anna is remote ip: 1.2.3.4:5000 ->\n         CD-key hash: 0123456789abcdef0123456789abcdef\nId:255 - D. Aberin is remote  is an AI bot.", []proto.Player{{ID: "1", Steam: "0123456789abcdef0123456789abcdef", Name: "Anna"}}},
 		{"vintage", "[Server Notification] List of online Players\n[1] Paul [::ffff:1.2.3.4]:5555", []proto.Player{{Name: "Paul"}}},
 	} {
 		g, _ := ByID(c.game)

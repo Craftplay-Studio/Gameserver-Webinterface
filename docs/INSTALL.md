@@ -1,7 +1,7 @@
 # Installation auf Ubuntu 24.04 und Debian 12 oder 13
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.27.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.28.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
@@ -19,8 +19,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.27.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.27.0-linux-amd64.tar.gz && cd gsw-0.27.0
+    scp gsw-0.28.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.28.0-linux-amd64.tar.gz && cd gsw-0.28.0
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -108,10 +108,10 @@ Zertifikat und der Browser warnt.
 
 ### 2. Master
 
-    scp gsw-master_0.27.0_amd64.deb root@MASTER-IP:/root/
+    scp gsw-master_0.28.0_amd64.deb root@MASTER-IP:/root/
     ssh root@MASTER-IP
     ss -tlnp | grep ':8443'          # keine Ausgabe = Port ist frei
-    apt install ./gsw-master_0.27.0_amd64.deb
+    apt install ./gsw-master_0.28.0_amd64.deb
     gsw-master setup
     ufw allow 8443/tcp               # nur falls ufw aktiv ist
 
@@ -120,9 +120,9 @@ Port oder Zertifikat änderst du später durch erneutes `gsw-master setup`.
 
 ### 3. Slave (auf jedem Gameserver-Rechner, auch der Master-Rechner ist möglich)
 
-    scp gsw-slave_0.27.0_amd64.deb root@SLAVE-IP:/root/
+    scp gsw-slave_0.28.0_amd64.deb root@SLAVE-IP:/root/
     ssh root@SLAVE-IP
-    apt install ./gsw-slave_0.27.0_amd64.deb
+    apt install ./gsw-slave_0.28.0_amd64.deb
     gsw-slave setup                  # oder: gsw-slave setup --user NAME --listen :9440
 
 `setup` legt den User an (Standard `gameserver`), richtet die Dienste ein und zeigt
@@ -206,7 +206,7 @@ Zugriffsschlüssel, der nur lesen darf. Wie du ihn anlegst, steht dann unter „
 Die Version steht in `packaging/build-deb.sh`, die Beschreibung in `CHANGELOG.md`. Sie erscheint auch im Webinterface. Gibt es
 das Release schon, bricht der Ablauf ab und ändert nichts.
 
-Von Hand geht es weiterhin mit „Draft a new release“: Tag `v0.27.0`, dazu die Datei `gsw-0.27.0-linux-amd64.tar.gz` unter genau
+Von Hand geht es weiterhin mit „Draft a new release“: Tag `v0.28.0`, dazu die Datei `gsw-0.28.0-linux-amd64.tar.gz` unter genau
 diesem Namen. Entwürfe und „Pre-releases“ zählen nicht.
 
 **Installieren:** Der Master sieht alle 6 Stunden nach, „Jetzt nachsehen“ geht sofort. Zuerst unter „Updates“ den Master
@@ -228,7 +228,7 @@ ein Update im Webinterface ab, solange er installiert oder sichert. Auf der Kons
 
 **Von einer Version vor 0.20.0** geht es noch einmal auf dem alten Weg:
 
-    tar xzf gsw-0.27.0-linux-amd64.tar.gz && cd gsw-0.27.0
+    tar xzf gsw-0.28.0-linux-amd64.tar.gz && cd gsw-0.28.0
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 
@@ -344,6 +344,20 @@ jeder Slave eine eigene Verbindung.
 - **World at War** hat Version 1.7. Spieler treten über die Konsole des Spiels mit `connect ADRESSE:PORT` bei. Beim Start meldet
   sich der Server bei Activision an. Klappt das nicht („Dedicated server authentication failure“), stell in den Einstellungen die
   Reichweite auf „Lokales Netz“.
+
+## Battlefield 1942, Vietnam und 2
+
+- **Lizenz:** EA hat die Server kostenlos veröffentlicht, aber nur für private, nicht gewerbliche Nutzung. Das fragt der
+  Assistent ab. Ein eigenes Spiel braucht der Server nicht.
+- **Herkunft:** 1942 und Vietnam kommen von LinuxGSM, Battlefield 2 (Version 1.5) kommt von StartersClan. Der Slave prüft die Dateien.
+- **Karten** stehen im Config-Editor in der Datei `maplist.con`, eine pro Zeile. Eine Änderung gilt nach dem Neustart.
+- **1942 und Vietnam** haben keine Konsole. Die alten Serverlisten von GameSpy gibt es nicht mehr, deshalb treten Spieler am
+  sichersten über die Adresse und den Spielport bei.
+- **Battlefield 2** meldet sich bei [BF2Hub](https://www.bf2hub.com/), dem Ersatz für GameSpy. Bricht der Server beim Start mit
+  „Debug assertion failed“ ab, erreicht er BF2Hub nicht. Dann hilft in den Einstellungen „Nur lokales Netz“.
+  Das RCON-Passwort steht in `admin/default.cfg`. Damit bist du im Spiel mit `rcon login PASSWORT` Administrator.
+- **Ports:** Spielport und Abfrage-Port müssen für UDP offen sein, bei Battlefield 2 auch die beiden Ports für den Sprachchat.
+- Für neuere Teile (2142, Bad Company 2, 3, 4 und danach) gibt es keine frei ladbaren Serverdateien, daher auch keine Vorlagen.
 
 ## Minecraft Bedrock, TeamSpeak, FiveM und RedM
 

@@ -137,13 +137,13 @@ func (a *Agent) restoreBackup(w http.ResponseWriter, r *http.Request, id int64) 
 
 // --- configuration files ---
 
-var configExt = []string{".cfg", ".conf", ".config", ".eco", ".ini", ".json", ".properties", ".sii", ".toml", ".txt", ".xml", ".yaml", ".yml", ".lua"}
+var configExt = []string{".becl", ".cfg", ".con", ".conf", ".config", ".eco", ".ini", ".json", ".options", ".properties", ".scnf", ".sii", ".toml", ".txt", ".xml", ".yaml", ".yml", ".lua"}
 
 // cleanPath accepts only relative paths to configuration files, so that the
 // editor cannot be used to place programs.
 func cleanPath(p string) (string, error) {
 	c := path.Clean(p)
-	if !filepath.IsLocal(c) || !slices.Contains(configExt, strings.ToLower(path.Ext(c))) {
+	if !filepath.IsLocal(c) || !slices.Contains(configExt, strings.ToLower(path.Ext(c))) && path.Base(c) != "Commands.dat" { // Unturned
 		return "", errors.New("nur Konfigurationsdateien im Serverordner sind erlaubt")
 	}
 	return c, nil

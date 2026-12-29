@@ -54,6 +54,11 @@ func (a *Agent) players(w http.ResponseWriter, _ *http.Request, id int64) {
 	case "fivem":
 		out.Players, err = listFiveM(port, 2*time.Second)
 		out.Online = len(out.Players)
+	case "gamespy":
+		var ok bool
+		if out.Online, _, out.Players, ok = gamespyPlayers(port, time.Second); !ok {
+			err = errors.New("keine Antwort")
+		}
 	case "trackmania":
 		var t *trackServer
 		if t, err = dialTrack(a.trackPort(id, port), password, true); err == nil {

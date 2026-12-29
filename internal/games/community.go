@@ -164,6 +164,9 @@ func community() []Template {
 			}),
 		callOfDuty("cod4", "Call of Duty 4: Modern Warfare", "C4", proto.SourceCoD4),
 		callOfDuty("codwaw", "Call of Duty: World at War", "WW", proto.SourceCoDWaW),
+		battlefield("bf1942", "Battlefield 1942", "42", proto.SourceBF1942, "./bf1942_lnxded.static", "bf1942", 14567, 23000),
+		battlefield("bf2", "Battlefield 2", "B2", proto.SourceBF2, "./bin/amd-64/bf2", "bf2", 16567, 29900),
+		battlefield("bfv", "Battlefield Vietnam", "BV", proto.SourceBFV, "./bfv_linded.static", "bfvietnam", 15567, 23000),
 		maker("titans", "Path of Titans", "PT", proto.SourceTitans, 50, []PortDef{udp("PORT", "Spielport, die vier folgenden gehören dazu, auch TCP", 7777)},
 			`/bin/sh gsw-start.sh -token fehlt -name "{NAME}" -map Island -slots {SLOTS} -port {PORT} -database Local`, func(t *Template) {
 				file := "server/PathOfTitans/Saved/Config/LinuxServer/Game.ini"
@@ -184,7 +187,8 @@ func callOfDuty(id, name, short, source string) Template {
 		program, first, team = "./codwaw_lnxded", "mp_castle", "tdm"
 	}
 	return maker(id, name, short, source, 20, []PortDef{game(28960)}, program+` +set fs_homepath "{DIR}" +set sv_punkbuster 0 +set dedicated 2 +set net_port {PORT} +set sv_maxclients 20 +exec server.cfg +map `+first, func(t *Template) {
-		t.Color, t.DiskGB, t.Own, t.NeedsSecret, t.Stop = "#4a5232", 4, true, true, "quit"
+		t.Color, t.DiskGB, t.NeedsSecret, t.Stop = "#4a5232", 4, true, "quit"
+		t.Confirm = "Ich besitze " + name + ". Der Server benutzt Dateien des Spiels, und Activision verlangt dafür ein gekauftes Exemplar."
 		t.SlotFlag, t.Query, t.QueryKind = "sv_maxclients", "PORT", "quake"
 		t.Env = []string{"TERM=dumb"} // no line editing in the console
 		t.config(file, settings.Cfg, id+".cfg")
@@ -203,5 +207,59 @@ func callOfDuty(id, name, short, source string) Template {
 			t.Fields = append(t.Fields, Field{Key: "dedicated", Label: "Reichweite", Format: Arg, Options: []string{"2|Internet", "1|Lokales Netz"}})
 			t.Note = "Der Server hat Version 1.7, die Spieler brauchen dieselbe. Das Entpacken kann eine Viertelstunde dauern. Steht beim Start „Dedicated server authentication failure“ in der Konsole, ist der Anmeldedienst von Activision nicht erreichbar. Dann hilft die Reichweite „Lokales Netz“. Der Beitritt geht über die Konsole des Spiels mit connect ADRESSE:PORT."
 		}
+	})
+}
+
+// battlefield is one of the servers that EA gave away without the game.
+func battlefield(id, name, short, source, program, mod string, port, query int) Template {
+	dir := "mods/" + mod + "/settings/"
+	file := dir + "serversettings.con"
+	return maker(id, name, short, source, 32, []PortDef{game(port), udp("QUERYPORT", "Abfrage-Port", query)}, program, func(t *Template) {
+		t.Color, t.DiskGB, t.DefaultRAM = "#5a4a2e", 1, 1024
+		t.Confirm = "Ich nutze den Server privat und nicht gewerblich. Das verlangt die Lizenz von EA, die danach im Ordner readmes liegt."
+		t.Query, t.QueryKind = "QUERYPORT", "gamespy"
+		t.config(file, settings.Cfg, id+".con")
+		t.Files = append(t.Files, dir+"maplist.con")
+		set := func(name, key string) { t.PortSettings = append(t.PortSettings, put(name, file, settings.Cfg, key)) }
+		num := func(key, label string) Field { return number(key, label, settings.Cfg, file) }
+		const maps = "Die Karten stehen im Config-Editor in der Datei maplist.con, eine pro Zeile. "
+		if id == "bf2" {
+			t.RCON = "bf2"
+			t.Env = []string{"LD_LIBRARY_PATH={DIR}/bin/amd-64:{DIR}/lib/x86_64-linux-gnu", "LD_PRELOAD={DIR}/bin/amd-64/libbf2hub.so", "TERM=dumb"}
+			t.Files = append(t.Files, "admin/default.cfg")
+			t.Init = append(t.Init, initial(dir+"maplist.con", "bf2-maps.con"), initial("admin/default.cfg", "bf2-rcon.cfg"))
+			t.Ports = append(t.Ports, udp("VOIPPORT", "Sprachchat", 55125), udp("VOICEPORT", "Sprachchat, zweiter Port", 55124))
+			set("PORT", "sv.serverPort")
+			set("QUERYPORT", "sv.gameSpyPort")
+			set("VOIPPORT", "sv.voipServerPort")
+			set("VOICEPORT", "sv.voipBFServerPort")
+			t.SlotSetting = slot(file, settings.Cfg, "sv.maxPlayers")
+			t.Fields = []Field{
+				in(settings.Cfg, file, "sv.serverName", "Servername im Spiel"), in(settings.Cfg, file, "sv.password", "Server-Passwort"),
+				{Key: "sv.internet", Label: "Serverliste", Format: settings.Cfg, File: file, Options: []string{"1|Bei BF2Hub anmelden", "0|Nur lokales Netz"}},
+				num("sv.numPlayersNeededToStart", "Spieler bis zum Start der Runde"), num("sv.roundsPerMap", "Runden je Karte"), num("sv.timeLimit", "Spielzeit in Minuten (0 = ohne Grenze)"),
+				num("sv.ticketRatio", "Tickets in Prozent"), num("sv.spawnTime", "Wartezeit bis zum Einstieg in Sekunden"), num("sv.soldierFriendlyFire", "Schaden an eigenen Soldaten in Prozent"),
+			}
+			t.Note = maps + "Der Server meldet sich bei BF2Hub, dem Ersatz für die abgeschalteten Listen von GameSpy. Spieler brauchen dafür das Programm von www.bf2hub.com."
+			return
+		}
+		t.Console = false
+		t.Env = []string{"LD_LIBRARY_PATH={DIR}", "TERM=dumb"}
+		set("PORT", "game.serverPort")
+		set("QUERYPORT", "game.gameSpyPort")
+		set("QUERYPORT", "game.gameSpyLANPort")
+		if id == "bf1942" {
+			t.Init = append(t.Init, initial(dir+"maplist.con", "bf1942-maps.con"))
+			t.Ports = append(t.Ports, udp("ASEPORT", "Zweiter Abfrage-Port", 14690))
+			set("ASEPORT", "game.ASEPort")
+		}
+		t.SlotSetting = slot(file, settings.Cfg, "game.serverMaxPlayers")
+		t.Fields = []Field{
+			in(settings.Cfg, file, "game.serverName", "Servername im Spiel"), in(settings.Cfg, file, "game.serverPassword", "Server-Passwort"),
+			{Key: "game.serverInternet", Label: "Reichweite", Format: settings.Cfg, File: file, Options: []string{"1|Internet", "0|Lokales Netz"}},
+			num("game.serverNumberOfRounds", "Runden je Karte"), num("game.serverGameTime", "Spielzeit in Minuten (0 = ohne Grenze)"), num("game.serverTicketRatio", "Tickets in Prozent"),
+			num("game.serverSpawnTime", "Wartezeit bis zum Einstieg in Sekunden"), num("game.serverSoldierFriendlyFire", "Schaden an eigenen Soldaten in Prozent"),
+		}
+		t.Note = maps + "Der Server hat keine Konsole. Die alten Serverlisten von GameSpy gibt es nicht mehr, deshalb treten Spieler am sichersten über die Adresse bei."
 	})
 }

@@ -66,7 +66,7 @@
   <p class="hint">Der Ordner ergibt sich aus der Server-ID. Vergiss nicht, die Ports in der Firewall des Slaves freizugeben.</p>
   {{template "packages" .D}}
   {{if .D.Game.EULA}}<p><label class="inline"><input type="checkbox" name="eula" value="1" required><span>Ich akzeptiere die <a href="{{.D.Game.EULA}}" target="_blank" rel="noopener">Lizenzbedingungen des Herstellers</a>.</span></label></p>{{end}}
-  {{if .D.Game.Own}}<p><label class="inline"><input type="checkbox" name="eula" value="1" required><span>Ich besitze {{.D.Game.Name}}. Der Server benutzt Dateien des Spiels, und Activision verlangt dafür ein gekauftes Exemplar.</span></label></p>{{end}}
+  {{if .D.Game.Confirm}}<p><label class="inline"><input type="checkbox" name="eula" value="1" required><span>{{.D.Game.Confirm}}</span></label></p>{{end}}
   <div class="row"><a class="btn" href="/admin/servers/new">Abbrechen</a><span class="right"></span><button class="p">Jetzt installieren</button></div>
 </form>
 {{end}}

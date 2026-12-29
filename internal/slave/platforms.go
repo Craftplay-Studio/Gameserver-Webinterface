@@ -43,7 +43,7 @@ var (
 // platform describes how one server is installed.
 type platform struct {
 	find   func(ctx context.Context, version string) (name string, d download, err error)
-	kind   string   // zip, tar.xz or tar.bz2
+	kind   string   // zip, tar.xz, tar.bz2 or makeself
 	strip  bool     // everything is in one folder
 	keep   []string // files of the customer that an update must not replace
 	clear  string   // folder that belongs only to the program
@@ -70,8 +70,13 @@ var platforms = map[string]platform{
 	proto.SourceMTA:        {find: findMTA, kind: "tar.gz", strip: true, finish: addMTAData},
 	proto.SourceCoD4:       {find: findLinuxGSM("CallOfDuty4", 3<<30), kind: "tar.xz", space: 7 << 30},
 	proto.SourceCoDWaW:     {find: findLinuxGSM("CallOfDutyWorldAtWar", 6200<<20), kind: "tar.xz", space: 16 << 30},
-	proto.SourceTitans:     {find: findTitans, kind: "file", binary: "AlderonGamesCmd-Linux", finish: addTitansStart},
-	proto.SourceHytale:     {find: findHytale, kind: "file", binary: "HytaleServer.jar", finish: addHytaleStart},
+	proto.SourceBF1942: {find: findLinuxGSM("BattleField1942", 79<<20), kind: "tar.xz", finish: addBattlefield("bf1942"),
+		keep: []string{"mods/bf1942/settings/maplist.con", "mods/bf1942/settings/adminsettings.con"}},
+	proto.SourceBF2: {find: findBF2, kind: "makeself", finish: finishBF2, keep: []string{"mods/bf2/settings/serversettings.con", "mods/bf2/settings/maplist.con", "admin/default.cfg"}},
+	proto.SourceBFV: {find: findLinuxGSM("BattlefieldVietnam", 137<<20), kind: "tar.xz", finish: addBattlefield("bfvietnam"),
+		keep: []string{"mods/bfvietnam/settings/maplist.con", "mods/bfvietnam/settings/adminsettings.con"}},
+	proto.SourceTitans: {find: findTitans, kind: "file", binary: "AlderonGamesCmd-Linux", finish: addTitansStart},
+	proto.SourceHytale: {find: findHytale, kind: "file", binary: "HytaleServer.jar", finish: addHytaleStart},
 }
 
 func findBedrock(ctx context.Context, version string) (string, download, error) {
@@ -296,6 +301,8 @@ func (p platform) unpack(f *os.File, dir string, root *os.Root) error {
 			return nil
 		}
 		return root.Chmod(p.binary, 0o750)
+	case "makeself":
+		return extractMakeself(f, dir)
 	case "tar.bz2":
 		return extract(bzip2.NewReader(bufio.NewReader(f)), dir, p.strip)
 	}
@@ -402,7 +409,7 @@ func pingFiveM(port int, timeout time.Duration) (players, slots int, err error) 
 
 // extractXZ uses the program xz where there is one. It is much faster than the
 // library, which matters for the games of several GB.
-func extractXZ(f *os.File, dir string, strip bool) error {
+func extractXZ(f io.Reader, dir string, strip bool) error {
 	bin, err := exec.LookPath("xz")
 	if err != nil {
 		r, err := xz.NewReader(bufio.NewReader(f))

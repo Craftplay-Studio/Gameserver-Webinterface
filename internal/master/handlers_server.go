@@ -605,10 +605,10 @@ func (w *Web) createServer(rw http.ResponseWriter, r *http.Request, s *session) 
 	if err = w.wizardValues(r.PostFormValue, &d); err == nil {
 		err = w.wizardPorts(r.PostFormValue, &d)
 	}
-	if err == nil && (d.Game.EULA != "" || d.Game.Own) && r.PostFormValue("eula") == "" {
+	if err == nil && (d.Game.EULA != "" || d.Game.Confirm != "") && r.PostFormValue("eula") == "" {
 		err = errors.New("Bitte die Lizenzbedingungen des Herstellers bestätigen.")
-		if d.Game.Own {
-			err = errors.New("Bitte bestätigen, dass du das Spiel besitzt.")
+		if d.Game.Confirm != "" {
+			err = errors.New("Bitte den Satz über der Schaltfläche bestätigen.")
 		}
 	}
 	if err != nil {

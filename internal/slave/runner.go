@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -364,7 +365,7 @@ func tailFile(f *os.File, max int) []string {
 		}
 	}
 	b, _ := io.ReadAll(io.LimitReader(f, window))
-	lines := strings.Split(strings.TrimRight(clean(string(b)), "\n"), "\n")
+	lines := strings.Split(strings.TrimRight(unpaint(clean(string(b))), "\n"), "\n")
 	if st.Size() > window && len(lines) > 1 {
 		lines = lines[1:]
 	}
@@ -372,6 +373,18 @@ func tailFile(f *os.File, max int) []string {
 		lines = lines[len(lines)-max:]
 	}
 	return lines
+}
+
+var paint = regexp.MustCompile(` {40,}`)
+
+// unpaint removes what is left of a status screen like that of Battlefield 2,
+// which fills whole lines with spaces.
+func unpaint(s string) string {
+	if !paint.MatchString(s) {
+		return s
+	}
+	lines := strings.Split(paint.ReplaceAllString(s, "\n"), "\n")
+	return strings.Join(slices.DeleteFunc(lines, func(l string) bool { l = strings.TrimSpace(l); return l == "" || l == ">" }), "\n")
 }
 
 // terminalCodes are colours, cursor movements and window titles.

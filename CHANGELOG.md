@@ -1,5 +1,12 @@
 # Neues in jeder Version
 
+## 0.28.0
+
+- Neue Vorlagen: Battlefield 1942, Battlefield Vietnam und Battlefield 2, mit Spielerzahl und Einstellungen. Battlefield 2 meldet sich bei BF2Hub und hat eine Konsole, eine Spielerliste und Kicken.
+- Behoben: Die Vorlage für Wreckfest 2 ließ sich nicht fertig installieren, und bei Unturned und Hytale ließ sich je eine Datei nicht im Config-Editor öffnen.
+
+Bitte zuerst den Master und danach die Slaves aktualisieren.
+
 ## 0.27.0
 
 - Neue Vorlagen: Call of Duty 4: Modern Warfare (mit CoD4x) und Call of Duty: World at War, mit Spielerzahl, Spielerliste und Kicken.

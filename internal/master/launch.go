@@ -43,6 +43,8 @@ func withSlots(command, flag string, slots int) string {
 	return command
 }
 
+const bf2RCON = "admin/default.cfg"
+
 // rconPort and rconPassword are derived, so that they need no storage.
 func rconPort(v serverRow) int { return 30000 + int(v.ID%30000) }
 
@@ -75,6 +77,8 @@ func (w *Web) rcon(v serverRow) *proto.RCON {
 		if r.Password = iniValue(v, settings.Tuple, v.Game.Files[0], "AdminPassword"); r.Password == "" {
 			r.Password = w.rconPassword(v)
 		}
+	case "bf2":
+		r.Kind, r.Password = "bf2", iniValue(v, settings.Ini, bf2RCON, "password")
 	default:
 		return nil
 	}
@@ -120,6 +124,11 @@ func (w *Web) startRequest(v serverRow) proto.StartRequest {
 		set(v.Game.Files[0], settings.Tuple, "", "RCONEnabled", "True", false)
 		set(v.Game.Files[0], settings.Tuple, "", "RCONPort", strconv.Itoa(rconPort(v)), false)
 		set(v.Game.Files[0], settings.Tuple, "", "AdminPassword", w.rcon(v).Password, false)
+	}
+	if v.Game.RCON == "bf2" {
+		set(bf2RCON, settings.Ini, "", "port", strconv.Itoa(rconPort(v)), true)
+		// Without a password everybody in the game would be an administrator.
+		req.Set = append(req.Set, proto.Setting{Path: bf2RCON, Format: settings.Ini, Key: "password", Value: w.rconPassword(v), Create: true, Default: true})
 	}
 	if v.Game.RCON == "trackmania" {
 		file := v.Game.Files[0]

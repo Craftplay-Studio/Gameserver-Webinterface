@@ -268,6 +268,8 @@ func (a *Agent) status(id int64) proto.ServerStatus {
 				s.Players, s.Slots, _ = a.trackPlayers(id, port, password)
 			case kind == "quake":
 				s.Players, s.Slots, _ = quakePlayers(port, 300*time.Millisecond)
+			case kind == "gamespy":
+				s.Players, s.Slots, _, _ = gamespyPlayers(port, 300*time.Millisecond)
 			default:
 				s.Players, s.Slots, _ = queryPlayers(port, 300*time.Millisecond)
 			}
