@@ -56,6 +56,7 @@ type Web struct {
 	packs       packAPI
 	art         *artStore
 	updates     updates
+	sftp        sftpSync
 }
 
 type page struct {
@@ -90,6 +91,7 @@ func NewWeb(s *Store, publicURL string) (*Web, error) {
 		flash: map[string][2]string{}, send: sendMail, workshop: workshopDetails, collections: workshopCollections, browse: workshopBrowse, post: postJSON,
 		packs: packAPI{"https://api.modrinth.com", "https://api.curseforge.com", "https://api.feed-the-beast.com/v1/modpacks/public", "https://api.technicpack.net",
 			func() string { return s.secret("curseforge") }}}
+	w.sftp.wake, w.sftp.sent = make(chan struct{}, 1), map[int64]sftpSent{}
 	w.updates.token = func() string { return s.secret("github") }
 	funcs := template.FuncMap{
 		"gb": func(mb int) string { return strconv.FormatFloat(float64(mb)/1024, 'f', -1, 64) },
@@ -172,6 +174,7 @@ func (w *Web) Handler() http.Handler {
 		m.HandleFunc("POST "+p+"/password/email", w.auth(area, w.changeEmail))
 		m.HandleFunc("POST "+p+"/password/app", w.auth(area, w.changeTOTP))
 		m.HandleFunc("POST "+p+"/password/app-off", w.auth(area, w.removeTOTP))
+		m.HandleFunc("POST "+p+"/password/sftp", w.auth(area, w.changeSFTP))
 		m.HandleFunc("POST "+p+"/logout", w.auth(area, w.logout))
 		m.HandleFunc("GET "+p+"/server/{id}", w.auth(area, w.serverPage))
 		m.HandleFunc("POST "+p+"/server/{id}/{action}", w.auth(area, w.serverAction))
@@ -216,6 +219,7 @@ func (w *Web) Handler() http.Handler {
 	admin("GET /admin/accounts/{id}", w.accountForm)
 	admin("POST /admin/accounts/{id}", w.updateAccount)
 	admin("POST /admin/accounts/{id}/delete", w.deleteAccount)
+	admin("POST /admin/accounts/{id}/sftp-off", w.sftpOff)
 	admin("POST /admin/accounts/{id}/view", w.viewAccount)
 	admin("GET /admin/settings", func(rw http.ResponseWriter, r *http.Request, _ *session) {
 		http.Redirect(rw, r, "/admin/slaves", http.StatusSeeOther)
@@ -329,6 +333,9 @@ func (w *Web) auth(area string, h func(http.ResponseWriter, *http.Request, *sess
 			return
 		}
 		h(rw, r, s)
+		if r.Method == http.MethodPost {
+			w.sftp.poke() // rights, owners or names may have changed
+		}
 	}
 }
 

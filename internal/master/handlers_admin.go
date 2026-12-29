@@ -32,6 +32,7 @@ type slaveData struct {
 	Port         string
 	Key          string
 	MaxGB        string
+	SFTP         string
 	Info         *proto.Info
 	KeyIsStored  bool
 	ServersExist bool
@@ -52,6 +53,9 @@ func (w *Web) slaveForm(rw http.ResponseWriter, r *http.Request, s *session) {
 		}
 		d = slaveData{ID: sl.ID, Name: sl.Name, Host: sl.Host, Port: strconv.Itoa(sl.Port),
 			MaxGB: strconv.Itoa(sl.MaxMB / 1024), KeyIsStored: true}
+		if sl.SFTPPort != 0 {
+			d.SFTP = strconv.Itoa(sl.SFTPPort)
+		}
 	}
 	w.render(rw, s, "slave", page{Title: "Slave", Active: "slaves", D: d})
 }
@@ -60,10 +64,13 @@ func (w *Web) slaveForm(rw http.ResponseWriter, r *http.Request, s *session) {
 func (w *Web) saveSlave(rw http.ResponseWriter, r *http.Request, s *session) {
 	d := slaveData{Name: strings.TrimSpace(r.PostFormValue("name")), Host: strings.TrimSpace(r.PostFormValue("host")),
 		Port: strings.TrimSpace(r.PostFormValue("port")), Key: strings.TrimSpace(r.PostFormValue("key")),
-		MaxGB: strings.TrimSpace(r.PostFormValue("max"))}
+		MaxGB: strings.TrimSpace(r.PostFormValue("max")), SFTP: strings.TrimSpace(r.PostFormValue("sftp"))}
 	d.ID, _ = strconv.ParseInt(r.PostFormValue("id"), 10, 64)
 	sl := Slave{ID: d.ID, Name: d.Name, Host: strings.Trim(d.Host, "[]"), Key: d.Key}
-	err := func() error {
+	err := func() (err error) {
+		if sl.SFTPPort, err = sftpPort(d.SFTP); err != nil {
+			return err
+		}
 		if d.ID != 0 {
 			old, err := w.store.Slave(d.ID)
 			if err != nil {
@@ -108,7 +115,7 @@ func (w *Web) saveSlave(rw http.ResponseWriter, r *http.Request, s *session) {
 	if err == nil && r.PostFormValue("test") == "" {
 		if err = w.store.SaveSlave(sl); err == nil {
 			w.store.Audit(s.who(), "Slave „"+sl.Name+"“ gespeichert")
-			w.redirect(rw, r, s, "/admin/slaves", "Der Slave ist gespeichert.", nil)
+			w.redirect(rw, r, s, "/admin/slaves", "Der Slave ist gespeichert.", w.startSFTP(sl))
 			return
 		}
 		if strings.Contains(err.Error(), "UNIQUE") {

@@ -3,7 +3,7 @@
 # Usage: packaging/build-deb.sh [version]
 set -eu
 cd "$(dirname "$0")/.."
-VERSION="${1:-0.22.0}"
+VERSION="${1:-0.23.0}"
 ARCH=amd64
 rm -rf dist
 mkdir -p dist

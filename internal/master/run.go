@@ -59,6 +59,7 @@ func Serve(c Config, version string) error {
 	web.updates.version, web.updates.place = version, release.NewPlace("gsw-master", c.DataDir)
 	go web.background()
 	go web.updates.watch()
+	go web.watchSFTP()
 	handler := web.Handler()
 	if c.Proxy {
 		handler = behindProxy(handler)

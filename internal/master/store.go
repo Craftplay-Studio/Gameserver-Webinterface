@@ -77,6 +77,7 @@ type User struct {
 	TOTP       []byte // encrypted, nil until set up
 	TOTPStep   int64
 	LastLogin  int64
+	SFTP       string // hash of the password for SFTP, "" = off
 }
 
 type Slave struct {
@@ -86,6 +87,8 @@ type Slave struct {
 	Port  int
 	Key   string
 	MaxMB int
+	// SFTPPort is where users reach their files, 0 = off.
+	SFTPPort int
 }
 
 type SteamAccount struct {
@@ -176,6 +179,12 @@ func OpenStore(dir string) (*Store, error) {
 		return nil, err
 	}
 	if err := addColumn(db, "perms", "manager", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return nil, err
+	}
+	if err := addColumn(db, "users", "sftp", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return nil, err
+	}
+	if err := addColumn(db, "slaves", "sftp_port", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return nil, err
 	}
 	if err := addGameName(db); err != nil {
@@ -300,11 +309,11 @@ func (s *Store) Open(b []byte) (string, error) {
 	return string(p), err
 }
 
-const userCols = "id,name,email,pwhash,role,must_change,totp,totp_step,last_login"
+const userCols = "id,name,email,pwhash,role,must_change,totp,totp_step,last_login,sftp"
 
 func scanUser(r interface{ Scan(...any) error }) (User, error) {
 	var u User
-	err := r.Scan(&u.ID, &u.Name, &u.Email, &u.PwHash, &u.Role, &u.MustChange, &u.TOTP, &u.TOTPStep, &u.LastLogin)
+	err := r.Scan(&u.ID, &u.Name, &u.Email, &u.PwHash, &u.Role, &u.MustChange, &u.TOTP, &u.TOTPStep, &u.LastLogin, &u.SFTP)
 	return u, err
 }
 
@@ -418,7 +427,7 @@ func (s *Store) DeleteUser(id, heir int64) error {
 }
 
 func (s *Store) Slaves() ([]Slave, error) {
-	rows, err := s.db.Query("SELECT id,name,host,port,key,max_ram FROM slaves ORDER BY name")
+	rows, err := s.db.Query("SELECT id,name,host,port,key,max_ram,sftp_port FROM slaves ORDER BY name")
 	if err != nil {
 		return nil, err
 	}
@@ -427,7 +436,7 @@ func (s *Store) Slaves() ([]Slave, error) {
 	for rows.Next() {
 		var sl Slave
 		var k []byte
-		if err := rows.Scan(&sl.ID, &sl.Name, &sl.Host, &sl.Port, &k, &sl.MaxMB); err != nil {
+		if err := rows.Scan(&sl.ID, &sl.Name, &sl.Host, &sl.Port, &k, &sl.MaxMB, &sl.SFTPPort); err != nil {
 			return nil, err
 		}
 		if sl.Key, err = s.Open(k); err != nil {
@@ -450,12 +459,12 @@ func (s *Store) Slave(id int64) (Slave, error) {
 
 func (s *Store) SaveSlave(sl Slave) error {
 	if sl.ID == 0 {
-		_, err := s.db.Exec("INSERT INTO slaves(name,host,port,key,max_ram) VALUES(?,?,?,?,?)",
-			sl.Name, sl.Host, sl.Port, s.Seal(sl.Key), sl.MaxMB)
+		_, err := s.db.Exec("INSERT INTO slaves(name,host,port,key,max_ram,sftp_port) VALUES(?,?,?,?,?,?)",
+			sl.Name, sl.Host, sl.Port, s.Seal(sl.Key), sl.MaxMB, sl.SFTPPort)
 		return err
 	}
-	_, err := s.db.Exec("UPDATE slaves SET name=?,host=?,port=?,key=?,max_ram=? WHERE id=?",
-		sl.Name, sl.Host, sl.Port, s.Seal(sl.Key), sl.MaxMB, sl.ID)
+	_, err := s.db.Exec("UPDATE slaves SET name=?,host=?,port=?,key=?,max_ram=?,sftp_port=? WHERE id=?",
+		sl.Name, sl.Host, sl.Port, s.Seal(sl.Key), sl.MaxMB, sl.SFTPPort, sl.ID)
 	return err
 }
 

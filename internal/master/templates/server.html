@@ -498,7 +498,8 @@
 <form method="post" action="{{$base}}/fm" class="box row"><input type="hidden" name="do" value="fetch"><input type="hidden" name="dir" value="{{.D.Dir}}">
   <input type="url" name="url" placeholder="https://… Download-Adresse einer Datei" aria-label="Download-Adresse" pattern="https://.*" autocomplete="off" required style="flex:1 1 360px;width:auto"><button {{if .D.Working}}disabled{{end}}>Von Adresse laden</button>
   <span class="hint" style="flex-basis:100%">Der Server lädt die Datei selbst in diesen Ordner. Das ist bei großen Dateien viel schneller als das Hochladen.</span></form>
-<form method="post" action="{{$base}}/fm" class="box row"><input type="hidden" name="do" value="mkdir"><input type="hidden" name="dir" value="{{.D.Dir}}">
+{{if and .D.Slave.SFTPPort (not .Actor)}}<p class="hint">Für viele oder große Dateien gibt es auch einen Zugang per SFTP, zum Beispiel mit FileZilla. Du findest ihn unter <a href="{{prefix .Area}}/password#sftp">Mein Konto</a>.</p>
+{{end}}<form method="post" action="{{$base}}/fm" class="box row"><input type="hidden" name="do" value="mkdir"><input type="hidden" name="dir" value="{{.D.Dir}}">
   <input name="name" placeholder="Name des neuen Ordners" aria-label="Neuer Ordner" style="width:260px" required><button>Ordner anlegen</button></form>
 {{end}}
 

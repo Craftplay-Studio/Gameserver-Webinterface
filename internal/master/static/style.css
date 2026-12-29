@@ -188,3 +188,5 @@ details.group[open]>summary{margin-bottom:14px}
 @media (max-width:700px){header{padding:10px 14px}main{padding:10px 14px 50px}.box{padding:15px}.steps span{font-size:12px}.hero{min-height:230px}.hero .in{padding:16px}h1{font-size:27px}
 header nav,.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}header nav{order:3;width:100%}header nav a,.tabs a{white-space:nowrap}.split .con{height:340px}}
 .pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.kv2{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0 0 18px}.kv2 dt{color:var(--mut)}.kv2 dd{margin:0;min-width:0;overflow-wrap:anywhere}
+#sftp{grid-column:1/-1}

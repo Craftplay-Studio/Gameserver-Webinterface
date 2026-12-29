@@ -14,6 +14,7 @@ type ownData struct {
 	HasTOTP bool
 	Setup   *enrollData // while a new app is being set up
 	Email   string      // keeps the input after an error
+	SFTP    sftpData
 }
 
 func ownPath(s *session) string {
@@ -23,8 +24,16 @@ func ownPath(s *session) string {
 	return "/password"
 }
 
-func (w *Web) showOwn(rw http.ResponseWriter, s *session, p page, setup bool) {
+func (w *Web) showOwn(rw http.ResponseWriter, s *session, p page, setup bool, sftpPassword ...string) {
 	d := ownData{HasTOTP: s.user.TOTP != nil, Email: s.user.Email}
+	var err error
+	if d.SFTP, err = w.sftpData(s.user); err != nil {
+		fatal(rw, err)
+		return
+	}
+	if len(sftpPassword) > 0 {
+		d.SFTP.Password = sftpPassword[0]
+	}
 	if setup {
 		e, err := w.enrollData(s.user)
 		if err != nil {

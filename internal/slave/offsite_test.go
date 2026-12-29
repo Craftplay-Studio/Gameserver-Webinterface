@@ -15,8 +15,8 @@ import (
 	"github.com/Craftplay-Studio/Gameserver-Webinterface/internal/proto"
 )
 
-// sftpServer serves the local file system to one password.
-func sftpServer(t *testing.T) (proto.Offsite, *int) {
+// offsiteServer serves the local file system to one password.
+func offsiteServer(t *testing.T) (proto.Offsite, *int) {
 	_, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func sftpServer(t *testing.T) (proto.Offsite, *int) {
 }
 
 func TestOffsite(t *testing.T) {
-	o, tries := sftpServer(t)
+	o, tries := offsiteServer(t)
 	_, _, seen, err := dialOffsite(o)
 	if err == nil || seen == "" || *tries != 0 {
 		t.Fatal("password sent to an unknown server", seen, *tries)

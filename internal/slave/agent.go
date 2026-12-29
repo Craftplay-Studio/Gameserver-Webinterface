@@ -11,6 +11,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -51,11 +52,13 @@ type Agent struct {
 	recordMu sync.Mutex              // one look into a database at a time
 	webMu    sync.Mutex
 	webPort  int // 0 = not started
+	sftp     sftpServer
 }
 
 func NewAgent(cfg Config, token string, r Runner, version string) (*Agent, error) {
 	a := &Agent{cfg: cfg, token: token, runner: r, Version: version, jobs: map[int64]*job{}, answers: map[int64][]string{}, playerLogs: map[int64]*playerLog{}, usage: map[int64]*usage{},
-		tracks: map[int64]*trackSession{}, records: map[int64]recordCache{}}
+		tracks: map[int64]*trackSession{}, records: map[int64]recordCache{},
+		sftp: sftpServer{conns: map[*sftpConn]bool{}, fails: map[netip.Prefix][]time.Time{}, pending: make(chan struct{}, sftpPending)}}
 	for _, d := range []string{a.serverRoot(), filepath.Join(cfg.Home, "backups"), filepath.Join(cfg.State, "run"),
 		filepath.Join(cfg.State, "logs"), filepath.Join(cfg.State, "installed"), filepath.Join(cfg.State, "desired"), filepath.Join(cfg.State, "usage")} {
 		if err := os.MkdirAll(d, 0o750); err != nil {
@@ -114,6 +117,7 @@ func (a *Agent) Handler() http.Handler {
 	m := http.NewServeMux()
 	m.HandleFunc("GET /v1/info", a.info)
 	m.HandleFunc("POST /v1/update", a.update)
+	m.HandleFunc("PUT /v1/sftp", a.setSFTP)
 	m.HandleFunc("GET /v1/servers", a.list)
 	m.HandleFunc("POST /v1/servers/{id}/install", a.withID(a.install))
 	m.HandleFunc("POST /v1/servers/{id}/start", a.withID(a.start))

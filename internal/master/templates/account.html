@@ -8,5 +8,6 @@
   {{if .D.TOTP}}<p><label class="inline"><input type="checkbox" name="reset2fa" value="1"> Authentifikator zurücksetzen (Handy verloren)</label></p>{{end}}
   <button class="p">Speichern</button>
 </form>
+{{if .D.SFTP}}<form method="post" action="/admin/accounts/{{.D.ID}}/sftp-off" class="box" style="max-width:520px"><button class="r">SFTP-Zugang abschalten</button><div class="hint">Offene Verbindungen werden getrennt. Der User kann sich unter „Mein Konto“ einen neuen Zugang anlegen.</div></form>{{end}}
 <form method="post" action="/admin/accounts/{{.D.ID}}/delete" class="box" style="max-width:520px"><button class="r">Benutzer löschen</button><div class="hint">Seine Gameserver bleiben erhalten und gehen an dich.</div></form>
 {{end}}

@@ -1,7 +1,7 @@
 # Installation auf Ubuntu 24.04
 
 Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
-`gsw-0.22.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
+`gsw-0.23.0-linux-amd64.tar.gz`, eine Domain für den Master und einen freien Port ab 1024
 (Beispiel: 8443). Ersetze `panel.example.de`, `MASTER-IP` und `SLAVE-IP` durch deine Werte.
 
 ## A. Installation als normaler User
@@ -18,8 +18,8 @@ Master und Slave lassen sich als normaler User installieren. Du brauchst dafür
 
 Melde dich direkt per SSH als dieser User an (nicht mit `su`).
 
-    scp gsw-0.22.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
-    tar xzf gsw-0.22.0-linux-amd64.tar.gz && cd gsw-0.22.0
+    scp gsw-0.23.0-linux-amd64.tar.gz DEINUSER@SERVER-IP:
+    tar xzf gsw-0.23.0-linux-amd64.tar.gz && cd gsw-0.23.0
     ./gsw-slave setup        # auf jedem Gameserver-Rechner, zeigt den Key
     ./gsw-master setup       # nur auf dem Master-Rechner
 
@@ -206,7 +206,7 @@ ein Update im Webinterface ab, solange er installiert oder sichert. Auf der Kons
 
 **Von einer Version vor 0.20.0** geht es noch einmal auf dem alten Weg:
 
-    tar xzf gsw-0.22.0-linux-amd64.tar.gz && cd gsw-0.22.0
+    tar xzf gsw-0.23.0-linux-amd64.tar.gz && cd gsw-0.23.0
     ./gsw-slave setup
     ./gsw-master setup       # nur auf dem Master-Rechner, Fragen mit Enter bestätigen
 
@@ -218,6 +218,24 @@ Bei der systemweiten Installation geht statt `update` auch das neue Paket mit `a
   Spieldateien, bei CS2 also rund 70 GB pro Backup. Der Server ist solange gestoppt.
 - **Steam-Zugänge** brauchen zum Beispiel DayZ und Arma 3 (alle stehen unter „Einstellungen“ → „Steam-Login“). Das Passwort liegt verschlüsselt auf
   dem Master und geht nur an den Slave. Der Schlüssel dazu liegt auf demselben Rechner.
+
+## SFTP-Zugang für User
+
+Mit SFTP laden deine User große Dateien direkt mit FileZilla oder WinSCP hoch. Der Slave bringt den SFTP-Server mit. Er ist
+aus, bis du ihn einschaltest:
+
+1. Auf dem Slave den Port freigeben: `sudo ufw allow 2022/tcp`. Hat dein Anbieter eine eigene Firewall, auch dort.
+2. Unter „Einstellungen“ → „Slaves“ den Slave bearbeiten und bei „Port für SFTP“ zum Beispiel 2022 eintragen.
+3. Beim Server unter „Verwaltung“ dem User das Recht „Dateien“ geben. Auch der Besitzer hat es nicht von selbst, weil er
+   damit eigene Programme hochladen kann. Gib es nur Leuten, denen du vertraust.
+4. Der User klickt unter „Mein Konto“ auf „SFTP-Zugang einschalten“ und bekommt Adresse, Port, Benutzernamen und ein
+   eigenes Passwort. In FileZilla wählt er als Protokoll „SFTP“.
+
+Jeder User sieht nur die Ordner seiner Server, Administratoren sehen alle Server des Slaves. Nimmst du jemandem ein Recht weg,
+trennt der Slave dessen Verbindung innerhalb weniger Sekunden. Ist der Slave gerade nicht erreichbar, passiert das, sobald er
+es wieder ist. Nach 10 falschen Passwörtern ist eine Adresse 15 Minuten gesperrt. Während einer Installation oder eines
+Backups sind die Dateien nur lesbar, und 1 GB der Festplatte bleibt immer frei. Liegen Server auf mehreren Slaves, braucht
+jeder Slave eine eigene Verbindung.
 
 ## Mods aus dem Steam Workshop
 

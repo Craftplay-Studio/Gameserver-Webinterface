@@ -18,7 +18,7 @@ stehen in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 ## Bauen und testen (Linux, Go 1.27)
 
     go test ./...
-    packaging/build-deb.sh 0.22.0     # erzeugt dist/*.deb und dist/*.tar.gz
+    packaging/build-deb.sh 0.23.0     # erzeugt dist/*.deb und dist/*.tar.gz
 
 ## Stand: Stufe 10
 
@@ -38,7 +38,7 @@ Don't Starve Together, DayZ, Arma 3 und 15 weitere Spiele), Steam-Zugänge,
 anpassbare Startbefehle, Installation als normaler User oder systemweit, Spielerzahl und
 Slots, Verlauf von CPU und RAM, Umzug auf einen anderen Slave, Zeitpläne für Backups, Neustarts,
 Updates und Mods, Dateimanager mit Entpacken von ZIP und tar.gz, Discord-Meldungen und
-Backup-Kopien per SFTP auf einen zweiten Ort.
+Backup-Kopien per SFTP auf einen zweiten Ort und ein SFTP-Zugang für User auf ihre eigenen Server.
 
 Die Bilder der Spiele gehören den Herstellern und liegen nicht in diesem Repository. Der Master lädt sie beim ersten
 Anzeigen von Steam oder vom Hersteller. Ein eigenes Bild lässt sich unter „Spiele“ hochladen. Die Schrift ist
