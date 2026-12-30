@@ -1,5 +1,12 @@
 # Neues in jeder Version
 
+## 0.30.0
+
+- Neuer Befehl `gsw-master password`: ändert per SSH das Passwort eines Administrators, der zweite Faktor bleibt dabei erhalten. `gsw-master reset-admin` setzt wie bisher beides zurück. Beide zeigen jetzt die vorhandenen Administratoren an.
+- Ein neues Passwort hebt die Sperre nach zu vielen falschen Versuchen sofort auf. Bisher musste man bis zu 15 Minuten warten.
+
+Bitte zuerst den Master und danach die Slaves aktualisieren.
+
 ## 0.29.0
 
 - Trackmania: neuer Reiter „Controller“ für XAseco, Trakman und PyPlanet. Dort stellst du jede Funktion und jedes Plugin einzeln ein, ohne Dateien zu bearbeiten.

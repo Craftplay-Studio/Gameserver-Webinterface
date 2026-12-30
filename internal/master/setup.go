@@ -421,30 +421,59 @@ func Setup(in io.Reader, out io.Writer) error {
 	return nil
 }
 
-// ResetAdmin is the way back in when password or phone are lost.
-func ResetAdmin(config, name string, in io.Reader, out io.Writer) error {
-	if name == "" {
-		return errors.New("Aufruf: gsw-master reset-admin NAME")
-	}
+// ChangePassword gives an administrator a new password from the console. With
+// reset the second factor has to be set up again, for a lost phone.
+func ChangePassword(config, name string, reset bool, in io.Reader, out io.Writer) error {
 	c, err := LoadConfig(config)
 	if err != nil {
 		return err
+	}
+	if _, err := os.Stat(filepath.Join(c.DataDir, "gsw.db")); err != nil {
+		return fmt.Errorf("die Daten des Masters sind nicht lesbar, bitte als root oder mit sudo aufrufen: %w", err)
 	}
 	store, err := OpenStore(c.DataDir)
 	if err != nil {
 		return err
 	}
 	defer store.Close()
+	p := prompter{bufio.NewScanner(in), out}
+	if name == "" {
+		users, err := store.Users()
+		if err != nil {
+			return err
+		}
+		var names []string
+		for _, u := range users {
+			if u.Role == RoleAdmin {
+				names = append(names, u.Name)
+			}
+		}
+		if len(names) == 0 {
+			return errors.New("es gibt noch keinen Administrator, lege ihn mit gsw-master setup an")
+		}
+		fmt.Fprintln(out, "Administratoren:", strings.Join(names, ", "))
+		def := ""
+		if len(names) == 1 {
+			def = names[0]
+		}
+		name = p.ask("Name", def)
+	}
 	u, err := store.UserByName(name)
 	if err != nil || u.Role != RoleAdmin {
 		return errors.New("diesen Administrator gibt es nicht")
 	}
-	pw, err := prompter{bufio.NewScanner(in), out}.newPassword()
+	fmt.Fprintf(out, "Neues Passwort für „%s“. Beim Tippen ist nichts zu sehen.\n", u.Name)
+	pw, err := p.newPassword()
 	if err != nil {
 		return err
 	}
 	if err := store.SetPassword(u.ID, pw, false); err != nil {
 		return err
+	}
+	if !reset {
+		store.Audit("konsole", "Passwort von Administrator „"+u.Name+"“ geändert")
+		fmt.Fprintln(out, "Das Passwort ist geändert, alle Anmeldungen dieses Kontos sind beendet. Der zweite Faktor bleibt wie er war.")
+		return nil
 	}
 	if _, err := store.db.Exec("UPDATE users SET totp=NULL, totp_step=0 WHERE id=?", u.ID); err != nil {
 		return err

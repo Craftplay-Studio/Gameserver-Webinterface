@@ -383,7 +383,8 @@ Was sich geändert hat, steht in [CHANGELOG.md](CHANGELOG.md).
     ~/.local/bin/gsw-slave status            # läuft der Slave?
     ~/.local/bin/gsw-master status           # läuft der Master?
     ~/.local/bin/gsw-slave key               # Key noch einmal anzeigen
-    ~/.local/bin/gsw-master reset-admin NAME # Administrator ausgesperrt
+    ~/.local/bin/gsw-master password         # Passwort eines Administrators ändern
+    ~/.local/bin/gsw-master reset-admin      # dazu den zweiten Faktor zurücksetzen
     journalctl --user -u gsw-master -n 50    # Protokoll
 
 Alles Weitere steht in der [ausführlichen Anleitung](docs/INSTALL.md): Zertifikate, Plesk, SFTP, Mods, Cluster, Zeitpläne und Umzug.
@@ -408,4 +409,4 @@ von Steam oder vom Hersteller. Die Schrift ist [Red Hat Display und Text](https:
 Bauen und testen (Linux, Go 1.27):
 
     go test ./...
-    packaging/build-deb.sh 0.29.0     # erzeugt dist/*.deb und dist/*.tar.gz
+    packaging/build-deb.sh 0.30.0     # erzeugt dist/*.deb und dist/*.tar.gz

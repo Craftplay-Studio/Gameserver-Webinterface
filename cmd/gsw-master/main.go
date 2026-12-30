@@ -16,7 +16,8 @@ var version = "dev"
 const usage = `gsw-master
 
   setup                                        einrichten oder Port und Zertifikat ändern
-` + service.Usage + `  reset-admin NAME                             Passwort und zweiten Faktor eines Administrators zurücksetzen
+` + service.Usage + `  password [NAME]                              Passwort eines Administrators ändern
+  reset-admin [NAME]                           Passwort und zweiten Faktor eines Administrators zurücksetzen
 `
 
 func main() {
@@ -42,8 +43,8 @@ func main() {
 		if c, err = master.LoadConfig(*config); err == nil {
 			err = master.Serve(c, version)
 		}
-	case "reset-admin":
-		err = master.ResetAdmin(*config, f.Arg(0), os.Stdin, os.Stdout)
+	case "password", "reset-admin":
+		err = master.ChangePassword(*config, f.Arg(0), os.Args[1] == "reset-admin", os.Stdin, os.Stdout)
 	case "copy-cert":
 		err = master.CopyCert(*config)
 	default:

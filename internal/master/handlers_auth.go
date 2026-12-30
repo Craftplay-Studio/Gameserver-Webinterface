@@ -30,7 +30,9 @@ func (w *Web) login(area string) http.HandlerFunc {
 		name := strings.TrimSpace(r.PostFormValue("name"))
 		pw := r.PostFormValue("password")
 		ip := clientIP(r)
-		k := source(ip) + "|" + strings.ToLower(name)
+		u, err := w.store.UserByName(name)
+		// A new password, for example from the console, ends the lock.
+		k := source(ip) + "|" + strings.ToLower(name) + "|" + u.PwHash
 		deny := func(msg string) {
 			w.render(rw, nil, "login", page{Title: "Anmelden", Area: area, Err: msg, D: loginData{Name: name}})
 		}
@@ -39,7 +41,6 @@ func (w *Web) login(area string) http.HandlerFunc {
 			deny("Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.")
 			return
 		}
-		u, err := w.store.UserByName(name)
 		hash := u.PwHash
 		if err != nil {
 			hash = dummyHash
