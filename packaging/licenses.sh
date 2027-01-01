@@ -19,4 +19,14 @@ cd "$(dirname "$0")/.."
 				cat "$f"
 			done
 		done
+	cat <<'END'
+
+==== Android-App: AndroidX, Jetpack Compose, Kotlin und kotlinx.coroutines ====
+
+Copyright The Android Open Source Project
+Copyright JetBrains s.r.o. and Kotlin Programming Language contributors
+
+Licensed under the Apache License, Version 2.0. Der vollständige Text steht
+weiter oben in dieser Datei.
+END
 } >THIRD-PARTY-LICENSES.txt
