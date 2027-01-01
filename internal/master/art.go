@@ -227,7 +227,7 @@ func checkImage(b []byte) error {
 }
 
 func (w *Web) artFile(rw http.ResponseWriter, r *http.Request) {
-	if w.session(r, areaUser) == nil && w.session(r, areaAdmin) == nil && !(r.PathValue("kind") == artCard && w.publicGame(r.PathValue("game"))) {
+	if w.session(r, areaUser) == nil && w.session(r, areaAdmin) == nil && w.appSession(r) == nil && !(r.PathValue("kind") == artCard && w.publicGame(r.PathValue("game"))) {
 		http.NotFound(rw, r)
 		return
 	}

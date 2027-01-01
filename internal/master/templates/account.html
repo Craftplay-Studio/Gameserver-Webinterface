@@ -9,5 +9,7 @@
   <button class="p">Speichern</button>
 </form>
 {{if .D.SFTP}}<form method="post" action="/admin/accounts/{{.D.ID}}/sftp-off" class="box" style="max-width:520px"><button class="r">SFTP-Zugang abschalten</button><div class="hint">Offene Verbindungen werden getrennt. Der User kann sich unter „Mein Konto“ einen neuen Zugang anlegen.</div></form>{{end}}
+{{if .D.Devices}}<div class="box" style="max-width:520px"><strong>Angemeldete Geräte</strong>{{$id := .D.ID}}
+  {{range .D.Devices}}<form method="post" action="/admin/accounts/{{$id}}/devices-off" class="row" style="margin-top:10px"><input type="hidden" name="id" value="{{.ID}}"><span><b>{{.Name}}</b><br><span class="hint">Zuletzt benutzt {{.Seen}}</span></span><button class="r right">Abmelden</button></form>{{end}}</div>{{end}}
 <form method="post" action="/admin/accounts/{{.D.ID}}/delete" class="box" style="max-width:520px"><button class="r">Benutzer löschen</button><div class="hint">Seine Gameserver bleiben erhalten und gehen an dich.</div></form>
 {{end}}

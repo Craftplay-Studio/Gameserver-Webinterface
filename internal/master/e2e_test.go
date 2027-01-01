@@ -248,6 +248,7 @@ func TestWholeFlow(t *testing.T) {
 	want(t, body, "Der Server wurde gestoppt.")
 	want(t, body, "saved")
 
+	appFlow(t, ts, store, admin, user, lid)
 	stage2(t, admin, user, web, home, sid, lid)
 	stage3(t, admin, user, web, home)
 	stage4(t, admin, home, sid)

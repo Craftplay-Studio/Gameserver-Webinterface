@@ -25,68 +25,74 @@ func (w *Web) loginForm(area string) http.HandlerFunc {
 	}
 }
 
+// checkLogin checks name, password and code. msg says why it failed. area is ""
+// where users and administrators may log in.
+func (w *Web) checkLogin(r *http.Request, area string) (u User, msg string, err error) {
+	name := strings.TrimSpace(r.PostFormValue("name"))
+	ip := clientIP(r)
+	u, unknown := w.store.UserByName(name)
+	// A new password, for example from the console, ends the lock.
+	k := source(ip) + "|" + strings.ToLower(name) + "|" + u.PwHash
+	// Counted before the check, or many attempts at once would all pass.
+	if len(name) > 100 || !w.limit.try(source(ip), 30) || !w.limit.try(k, 5) {
+		return u, "Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.", nil
+	}
+	hash := u.PwHash
+	if unknown != nil {
+		hash = dummyHash
+	}
+	ok := CheckPassword(hash, r.PostFormValue("password")) && unknown == nil && (area == "" || area == u.Role)
+	code := strings.ReplaceAll(r.PostFormValue("code"), " ", "")
+	failed := "Anmeldung fehlgeschlagen."
+	if area == "" && code == "" {
+		failed += " Administratoren brauchen auch den Code aus der Authentifikator-App."
+	}
+	var step int64
+	if ok && u.TOTP != nil { // users may do without, administrators may not
+		secret, err := w.store.Open(u.TOTP)
+		if err != nil {
+			return u, "", err
+		}
+		if step, ok = checkTOTP(secret, code, u.TOTPStep, time.Now()); code == "" && u.Role == RoleUser {
+			failed = "Dieses Konto braucht auch den Code aus der Authentifikator-App."
+		}
+	}
+	if !ok {
+		return u, failed, nil
+	}
+	w.limit.reset(k)
+	w.limit.undo(source(ip))
+	if u.Role == RoleAdmin && u.TOTP == nil {
+		return u, "", nil // not logged in yet, has to set up the second factor
+	}
+	_, err = w.store.db.Exec("UPDATE users SET last_login=?, totp_step=MAX(totp_step,?) WHERE id=?", time.Now().Unix(), step, u.ID)
+	return u, "", err
+}
+
 func (w *Web) login(area string) http.HandlerFunc {
 	return func(rw http.ResponseWriter, r *http.Request) {
-		name := strings.TrimSpace(r.PostFormValue("name"))
-		pw := r.PostFormValue("password")
-		ip := clientIP(r)
-		u, err := w.store.UserByName(name)
-		// A new password, for example from the console, ends the lock.
-		k := source(ip) + "|" + strings.ToLower(name) + "|" + u.PwHash
-		deny := func(msg string) {
-			w.render(rw, nil, "login", page{Title: "Anmelden", Area: area, Err: msg, D: loginData{Name: name}})
-		}
-		// Counted before the check, or many attempts at once would all pass.
-		if len(name) > 100 || !w.limit.try(source(ip), 30) || !w.limit.try(k, 5) {
-			deny("Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.")
-			return
-		}
-		hash := u.PwHash
+		u, msg, err := w.checkLogin(r, area)
 		if err != nil {
-			hash = dummyHash
-		}
-		ok := CheckPassword(hash, pw) && err == nil &&
-			((area == areaAdmin && u.Role == RoleAdmin) || (area == areaUser && u.Role == RoleUser))
-		target := area
-		var step int64
-		failed := "Anmeldung fehlgeschlagen."
-		if ok && u.TOTP != nil { // users may do without, administrators may not
-			secret, err := w.store.Open(u.TOTP)
-			if err != nil {
-				fatal(rw, err)
-				return
-			}
-			code := strings.ReplaceAll(r.PostFormValue("code"), " ", "")
-			if step, ok = checkTOTP(secret, code, u.TOTPStep, time.Now()); code == "" && area == areaUser {
-				failed = "Dieses Konto braucht auch den Code aus der Authentifikator-App."
-			}
-		} else if ok && area == areaAdmin {
-			target = areaEnroll
-		}
-		if !ok {
-			deny(failed)
+			fatal(rw, err)
 			return
 		}
-		w.limit.reset(k)
-		w.limit.undo(source(ip))
-		if target != areaEnroll {
-			if _, err := w.store.db.Exec("UPDATE users SET last_login=?, totp_step=MAX(totp_step,?) WHERE id=?",
-				time.Now().Unix(), step, u.ID); err != nil {
-				fatal(rw, err)
-				return
+		if msg != "" {
+			w.render(rw, nil, "login", page{Title: "Anmelden", Area: area, Err: msg, D: loginData{Name: strings.TrimSpace(r.PostFormValue("name"))}})
+			return
+		}
+		target, to := area, "/"
+		if area == areaAdmin {
+			to = "/admin"
+			if u.TOTP == nil {
+				target, to = areaEnroll, "/admin/2fa"
 			}
-			w.store.Audit(u.Name, "angemeldet von "+ip)
+		}
+		if target != areaEnroll {
+			w.store.Audit(u.Name, "angemeldet von "+clientIP(r))
 		}
 		if err := w.startSession(rw, u, target); err != nil {
 			fatal(rw, err)
 			return
-		}
-		to := "/"
-		switch target {
-		case areaAdmin:
-			to = "/admin"
-		case areaEnroll:
-			to = "/admin/2fa"
 		}
 		http.Redirect(rw, r, to, http.StatusSeeOther)
 	}
@@ -95,6 +101,7 @@ func (w *Web) login(area string) http.HandlerFunc {
 type enrollData struct {
 	Secret string
 	QR     any
+	URI    string // for an authenticator on the same phone
 }
 
 func (w *Web) enrollSession(rw http.ResponseWriter, r *http.Request) *session {

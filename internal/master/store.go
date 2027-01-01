@@ -34,6 +34,11 @@ CREATE TABLE IF NOT EXISTS users(
 CREATE TABLE IF NOT EXISTS sessions(
   token BLOB PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   area TEXT NOT NULL, expires INTEGER NOT NULL);
+-- phones that stay signed in with the app
+CREATE TABLE IF NOT EXISTS devices(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, token BLOB NOT NULL UNIQUE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, created INTEGER NOT NULL, used INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS resets(
   token BLOB PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   expires INTEGER NOT NULL);
@@ -385,6 +390,9 @@ func (s *Store) UpdateUser(id int64, name, email, role string) error {
 	}
 	if u.Role != role {
 		_, err = s.db.Exec("DELETE FROM sessions WHERE user_id=?", id)
+		if err == nil {
+			_, err = s.db.Exec("DELETE FROM devices WHERE user_id=?", id)
+		}
 	}
 	return err
 }
@@ -402,6 +410,7 @@ func (s *Store) SetPassword(id int64, password string, mustChange bool) error {
 	}{
 		{"UPDATE users SET pwhash=?,must_change=? WHERE id=?", []any{HashPassword(password), mustChange, id}},
 		{"DELETE FROM sessions WHERE user_id=? OR actor=?", []any{id, id}},
+		{"DELETE FROM devices WHERE user_id=?", []any{id}},
 		{"DELETE FROM resets WHERE user_id=?", []any{id}},
 	} {
 		if _, err := tx.Exec(q.sql, q.args...); err != nil {

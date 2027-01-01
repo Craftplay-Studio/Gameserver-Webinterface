@@ -27,6 +27,12 @@ type liveCache struct {
 	loadAt time.Time
 }
 
+func (c *liveCache) forget() {
+	c.mu.Lock()
+	c.st = nil
+	c.mu.Unlock()
+}
+
 // slaveLoads asks all slaves how busy they are.
 func (w *Web) slaveLoads(slaves []Slave) map[int64]proto.Info {
 	c := &w.live
@@ -260,6 +266,29 @@ func liveOf(v serverRow) liveServer {
 	return x
 }
 
+// loadedSlaves are all slaves with what they are doing. rows are all servers.
+func (w *Web) loadedSlaves(rows []serverRow) ([]slaveRow, error) {
+	slaves, err := w.slaveRows(false)
+	if err != nil {
+		return nil, err
+	}
+	list := make([]Slave, len(slaves))
+	for i := range slaves {
+		list[i] = slaves[i].Slave
+	}
+	loads := w.slaveLoads(list)
+	for i := range slaves {
+		sl := &slaves[i]
+		sl.Info, sl.Up = loads[sl.ID]
+		for _, v := range rows {
+			if v.SlaveID == sl.ID && v.Running() {
+				sl.RunningMB += v.RAMMB
+			}
+		}
+	}
+	return slaves, nil
+}
+
 // liveState is polled by the overview and by the page of a server (?id=).
 func (w *Web) liveState(rw http.ResponseWriter, r *http.Request, s *session) {
 	only, _ := strconv.ParseInt(r.URL.Query().Get("id"), 10, 64)
@@ -276,23 +305,12 @@ func (w *Web) liveState(rw http.ResponseWriter, r *http.Request, s *session) {
 		Slaves   []slaveLoad  `json:"slaves,omitempty"`
 	}{Headline: headline(rows), Servers: make([]liveServer, 0, len(rows))}
 	if s.area == areaAdmin && only == 0 {
-		slaves, err := w.slaveRows(false)
+		slaves, err := w.loadedSlaves(rows)
 		if err != nil {
 			http.Error(rw, "Interner Fehler", http.StatusInternalServerError)
 			return
 		}
-		list := make([]Slave, len(slaves))
-		for i := range slaves {
-			list[i] = slaves[i].Slave
-		}
-		loads := w.slaveLoads(list)
 		for _, sl := range slaves {
-			sl.Info, sl.Up = loads[sl.ID]
-			for _, v := range rows {
-				if v.SlaveID == sl.ID && v.Running() {
-					sl.RunningMB += v.RAMMB
-				}
-			}
 			out.Slaves = append(out.Slaves, sl.Load())
 		}
 	}
@@ -323,6 +341,14 @@ func (w *Web) bulk(rw http.ResponseWriter, r *http.Request, s *session) {
 	}
 	note := ""
 	answer := func(msg string, err error) {
+		if s.app != nil {
+			text := ""
+			if err != nil {
+				text = err.Error()
+			}
+			answerResult(rw, strings.TrimSpace(msg+" "+note), text)
+			return
+		}
 		if r.Header.Get("Accept") != "application/json" {
 			w.redirect(rw, r, s, base, strings.TrimSpace(msg+" "+note), err)
 			return
@@ -386,9 +412,7 @@ func (w *Web) bulk(rw http.ResponseWriter, r *http.Request, s *session) {
 	case <-done:
 	case <-time.After(20 * time.Second):
 	}
-	w.live.mu.Lock()
-	w.live.st = nil // the page asks right away
-	w.live.mu.Unlock()
+	w.live.forget() // the page asks right away
 	if action != "stop" {
 		var notes []string
 		for id := range touched {

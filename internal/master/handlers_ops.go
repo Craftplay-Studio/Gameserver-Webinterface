@@ -228,10 +228,7 @@ func (w *Web) serverPage(rw http.ResponseWriter, r *http.Request, s *session) {
 	var err error
 	switch d.Tab {
 	case "":
-		// The install log shows paths and Steam output, so it is for admins only.
-		if admin && (v.Working() || v.Status.State == proto.StateError && !v.Crashed() || q.Get("log") == "install") {
-			d.LogKind = "install"
-		}
+		d.LogKind = logKind(v, admin, q.Get("log"))
 		if v.Perm.Console && online {
 			d.Log = w.logLines(v, d.LogKind)
 		}

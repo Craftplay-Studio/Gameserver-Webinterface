@@ -80,7 +80,8 @@ type session struct {
 	user  User
 	area  string
 	hash  []byte
-	actor *User // set while an administrator views this user's area
+	actor *User   // set while an administrator views this user's area
+	app   *device // set when the request comes from the app, which gets JSON
 }
 
 // who names the person for the audit log.
@@ -183,6 +184,7 @@ func (w *Web) Handler() http.Handler {
 		m.HandleFunc("POST "+p+"/password/app", w.auth(area, w.changeTOTP))
 		m.HandleFunc("POST "+p+"/password/app-off", w.auth(area, w.removeTOTP))
 		m.HandleFunc("POST "+p+"/password/sftp", w.auth(area, w.changeSFTP))
+		m.HandleFunc("POST "+p+"/password/device", w.auth(area, w.dropDevice))
 		m.HandleFunc("POST "+p+"/logout", w.auth(area, w.logout))
 		m.HandleFunc("GET "+p+"/live", w.auth(area, w.liveState))
 		m.HandleFunc("POST "+p+"/bulk", w.auth(area, w.bulk))
@@ -197,6 +199,7 @@ func (w *Web) Handler() http.Handler {
 		m.HandleFunc("GET "+p+"/server/{id}/backup/{name}", w.auth(area, w.downloadBackup))
 		m.HandleFunc("POST "+p+"/server/{id}/backup/upload", w.auth(area, w.uploadBackup))
 	}
+	w.appRoutes(m)
 	m.HandleFunc("GET /art/{game}/{kind}", w.artFile)
 	m.HandleFunc("GET /brand/logo", w.brandLogo)
 	m.HandleFunc("GET /brand/style.css", w.brandSheet)
@@ -235,6 +238,7 @@ func (w *Web) Handler() http.Handler {
 	admin("POST /admin/accounts/{id}", w.updateAccount)
 	admin("POST /admin/accounts/{id}/delete", w.deleteAccount)
 	admin("POST /admin/accounts/{id}/sftp-off", w.sftpOff)
+	admin("POST /admin/accounts/{id}/devices-off", w.dropDevices)
 	admin("POST /admin/accounts/{id}/view", w.viewAccount)
 	admin("GET /admin/settings", func(rw http.ResponseWriter, r *http.Request, _ *session) {
 		http.Redirect(rw, r, "/admin/look", http.StatusSeeOther)
@@ -359,6 +363,10 @@ func (w *Web) auth(area string, h func(http.ResponseWriter, *http.Request, *sess
 }
 
 func (w *Web) render(rw http.ResponseWriter, s *session, name string, p page) {
+	if s != nil && s.app != nil {
+		answerResult(rw, p.OK, p.Err)
+		return
+	}
 	if s != nil {
 		p.User, p.Actor = &s.user, s.actor
 		if p.Area == "" {
@@ -389,6 +397,15 @@ func (w *Web) render(rw http.ResponseWriter, s *session, name string, p page) {
 
 // redirect shows msg (or err) on the next page.
 func (w *Web) redirect(rw http.ResponseWriter, r *http.Request, s *session, to, msg string, err error) {
+	if s.app != nil {
+		w.live.forget()
+		text := ""
+		if err != nil {
+			text = err.Error()
+		}
+		answerResult(rw, msg, text)
+		return
+	}
 	f := [2]string{msg, ""}
 	if err != nil {
 		f = [2]string{"", err.Error()}

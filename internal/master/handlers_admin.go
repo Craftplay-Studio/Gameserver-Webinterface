@@ -224,9 +224,19 @@ func (w *Web) account(rw http.ResponseWriter, r *http.Request) (User, bool) {
 	return u, true
 }
 
+type accountData struct {
+	User
+	Devices []device
+}
+
 func (w *Web) accountForm(rw http.ResponseWriter, r *http.Request, s *session) {
 	if u, ok := w.account(rw, r); ok {
-		w.render(rw, s, "account", page{Title: "Benutzer " + u.Name, Active: "accounts", D: u})
+		list, err := w.store.devices(u.ID)
+		if err != nil {
+			fatal(rw, err)
+			return
+		}
+		w.render(rw, s, "account", page{Title: "Benutzer " + u.Name, Active: "accounts", D: accountData{u, list}})
 	}
 }
 
@@ -255,6 +265,9 @@ func (w *Web) updateAccount(rw http.ResponseWriter, r *http.Request, s *session)
 		_, err = w.store.db.Exec("UPDATE users SET totp=NULL, totp_step=0 WHERE id=?", u.ID)
 		if err == nil {
 			_, err = w.store.db.Exec("DELETE FROM sessions WHERE user_id=? OR actor=?", u.ID, u.ID)
+		}
+		if err == nil {
+			_, err = w.store.db.Exec("DELETE FROM devices WHERE user_id=?", u.ID)
 		}
 		if err == nil { // whoever saw the old QR code must not know the next one
 			_, err = w.store.db.Exec("DELETE FROM settings WHERE k=?", pendingKey(u.ID))

@@ -15,6 +15,7 @@ type ownData struct {
 	Setup   *enrollData // while a new app is being set up
 	Email   string      // keeps the input after an error
 	SFTP    sftpData
+	Devices []device
 }
 
 func ownPath(s *session) string {
@@ -25,9 +26,20 @@ func ownPath(s *session) string {
 }
 
 func (w *Web) showOwn(rw http.ResponseWriter, s *session, p page, setup bool, note ...sftpNote) {
+	if s.app != nil {
+		if len(note) > 0 {
+			p.OK, p.Err = note[0].OK, note[0].Err
+		}
+		answerResult(rw, p.OK, p.Err)
+		return
+	}
 	d := ownData{HasTOTP: s.user.TOTP != nil, Email: s.user.Email}
 	var err error
 	if d.SFTP, err = w.sftpData(s.user); err != nil {
+		fatal(rw, err)
+		return
+	}
+	if d.Devices, err = w.store.devices(s.user.ID); err != nil {
 		fatal(rw, err)
 		return
 	}
@@ -80,7 +92,12 @@ func (w *Web) changePassword(rw http.ResponseWriter, r *http.Request, s *session
 		return
 	}
 	// SetPassword ended all sessions, so open a new one.
-	if err := w.startSession(rw, s.user, s.area); err != nil {
+	if s.app != nil {
+		err = w.store.addDevice(*s.app)
+	} else {
+		err = w.startSession(rw, s.user, s.area)
+	}
+	if err != nil {
 		fatal(rw, err)
 		return
 	}
@@ -128,7 +145,7 @@ func (w *Web) enrollData(u User) (enrollData, error) {
 	secret, err := w.pendingSecret(u)
 	name := w.brand().Name
 	uri := "otpauth://totp/" + url.PathEscape(name+":"+u.Name) + "?secret=" + secret + "&issuer=" + url.PathEscape(name)
-	return enrollData{secret, qrDataURL(uri)}, err
+	return enrollData{secret, qrDataURL(uri), uri}, err
 }
 
 // setTOTP stores the confirmed secret, or none, and forgets the pending one.
@@ -189,6 +206,9 @@ func (w *Web) removeTOTP(rw http.ResponseWriter, r *http.Request, s *session) {
 
 func (w *Web) endOtherSessions(s *session) {
 	if _, err := w.store.db.Exec("DELETE FROM sessions WHERE (user_id=? AND actor=0 OR actor=?) AND token<>?", s.user.ID, s.user.ID, s.hash); err != nil {
+		log.Print(err)
+	}
+	if _, err := w.store.db.Exec("DELETE FROM devices WHERE user_id=? AND token<>?", s.user.ID, s.hash); err != nil {
 		log.Print(err)
 	}
 }
