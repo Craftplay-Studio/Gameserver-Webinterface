@@ -1,0 +1,8 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+# Der Schlüssel für die Unterschrift gehört nie ins Repository.
+*.jks
+*.keystore
+signing.properties

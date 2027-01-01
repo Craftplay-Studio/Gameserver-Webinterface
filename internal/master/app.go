@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -150,7 +151,7 @@ func (w *Web) appAuth(admin bool, h handler) http.HandlerFunc {
 			answer(rw, http.StatusForbidden, appResult{Error: "Dafür fehlt das Recht."})
 			return
 		}
-		if s.user.MustChange && !strings.HasPrefix(r.URL.Path, appPath+"account") && r.URL.Path != appPath+"logout" {
+		if s.user.MustChange && !slices.Contains([]string{"account", "account/password", "logout"}, strings.TrimPrefix(r.URL.Path, appPath)) {
 			answer(rw, http.StatusForbidden, appResult{Error: "Bitte vergib zuerst ein eigenes Passwort.", Code: "password"})
 			return
 		}
@@ -533,10 +534,6 @@ func (w *Web) appAccount(rw http.ResponseWriter, _ *http.Request, s *session) {
 
 // appTOTP starts the setup of a new authenticator.
 func (w *Web) appTOTP(rw http.ResponseWriter, _ *http.Request, s *session) {
-	if s.user.MustChange {
-		answerResult(rw, "", "Bitte vergib zuerst ein eigenes Passwort.")
-		return
-	}
 	d, err := w.enrollData(s.user)
 	if err != nil {
 		fatal(rw, err)

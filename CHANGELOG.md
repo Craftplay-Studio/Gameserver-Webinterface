@@ -1,5 +1,13 @@
 # Neues in jeder Version
 
+## 0.31.0
+
+- Erste Version der Android-App: anmelden, Serverliste, Start und Stopp, Konsole, Spieler, Auslastung und „Mein Konto“. Administratoren sehen dazu die Übersicht mit allen Slaves. Der Master erkennt am Konto, welcher Bereich sich öffnet.
+- Der Master hat dafür einen eigenen Zugang mit denselben Rechten wie im Browser. Die App speichert nie das Passwort, sondern einen Schlüssel je Handy.
+- „Mein Konto“ und die Benutzerverwaltung zeigen die Handys, auf denen die App angemeldet ist. Jedes lässt sich einzeln abmelden. Ein neues Passwort meldet alle anderen ab.
+
+Bitte zuerst den Master und danach die Slaves aktualisieren.
+
 ## 0.30.0
 
 - Neuer Befehl `gsw-master password`: ändert per SSH das Passwort eines Administrators, der zweite Faktor bleibt dabei erhalten. `gsw-master reset-admin` setzt wie bisher beides zurück. Beide zeigen jetzt die vorhandenen Administratoren an.

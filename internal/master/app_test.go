@@ -165,6 +165,7 @@ func appFlow(t *testing.T, ts *httptest.Server, store *Store, admin, user *brows
 	}
 	lena.fails(403, "eigenes Passwort", "GET", "home")
 	lena.fails(403, "eigenes Passwort", "POST", "server/1001/start")
+	lena.fails(403, "eigenes Passwort", "POST", "account/email")
 	if _, err := store.db.Exec("UPDATE users SET must_change=0 WHERE name='lena'"); err != nil {
 		t.Fatal(err)
 	}

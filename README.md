@@ -23,6 +23,7 @@ Beide können auf demselben Rechner laufen.
 - **Dateien:** Dateimanager im Browser und SFTP-Zugang pro User.
 - **User:** Rechte pro Server, Zwei-Faktor-Anmeldung, „Passwort vergessen“ per E-Mail. Steam-Zugänge sehen die User nicht.
 - **Eigener Auftritt:** Name, Logo und Farbe änderst du im Webinterface. Auf Wunsch gibt es eine öffentliche Statusseite.
+- **Android-App:** Server starten und stoppen, Konsole, Spieler und Auslastung auf dem Handy. Sie braucht ab Version 0.31.0 nur die Adresse des Webinterface und deine Zugangsdaten. Mehr dazu in [docs/android.md](docs/android.md).
 - **Betrieb:** Updates per Klick, Umzug auf einen anderen Slave, Meldungen in Discord.
 
 ## Voraussetzungen
@@ -404,9 +405,10 @@ von Steam oder vom Hersteller. Die Schrift ist [Red Hat Display und Text](https:
 - `cmd/gsw-master`, `internal/master`: Weboberfläche, Accounts, Datenbank (SQLite)
 - `cmd/gsw-slave`, `internal/slave`: Agent auf den Gameserver-Rechnern (SteamCMD, systemd)
 - `internal/games`: Spielvorlagen und Spielekatalog
+- `android/`: die Android-App (Kotlin, Jetpack Compose), siehe [docs/android.md](docs/android.md)
 - `packaging/`: Pakete für Ubuntu und Debian. Konzept: [docs/Konzept.pdf](docs/Konzept.pdf)
 
 Bauen und testen (Linux, Go 1.27):
 
     go test ./...
-    packaging/build-deb.sh 0.30.0     # erzeugt dist/*.deb und dist/*.tar.gz
+    packaging/build-deb.sh 0.31.0     # erzeugt dist/*.deb und dist/*.tar.gz
